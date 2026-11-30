@@ -186,9 +186,10 @@ export interface TangiblePlacementModeMsg extends BaseMsg { type: 'TangiblePlace
 export interface TangiblePrepareMsg extends BaseMsg { type: 'TangiblePrepare'; id: TangibleId }
 /** Décrit l’annulation de l’annonce de pose dans le protocole partagé. */
 export interface TangiblePlacementCancelMsg extends BaseMsg { type: 'TangiblePlacementCancel' }
-/** Décrit la confirmation du tangible par deux contacts dans le protocole partagé. */
+/** Décrit la confirmation du tangible par ses contacts physiques dans le protocole partagé
+ * (2 points pour un pylône, 3 pour le mur — voir tangibleTouchCount). */
 export interface TangibleTouchPlacedMsg extends BaseMsg {
-  type: 'TangibleTouchPlaced'; id: TangibleId; token: number; a: Vec2; b: Vec2;
+  type: 'TangibleTouchPlaced'; id: TangibleId; token: number; points: Vec2[];
 }
 
 /** Décrit le changement d’activation du tangible dans le protocole partagé. */

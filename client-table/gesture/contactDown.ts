@@ -9,7 +9,7 @@ import { LOGICAL_W, padLocal, panelWidth, PANEL_H, PEDAL_LOCAL, POWER_BTN_LOCAL,
 import { trackTangent, nearestTrackEdge } from '../../server/geometry.js';
 import { RESULT_BUTTON, START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, START_TANGIBLE_TEST_BUTTON, START_WIIMOTE_BUTTON, PAUSE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from '../renderer/Renderer.js';
 import { inTutorialCard, tutorialButtonAt, tutorialIdentifying } from '../ui/TutorialOverlay.js';
-import { tangibleTouchPose, TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
+import { tangibleTouchPose, tangibleTouchCount, TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
 import { tangibleDefinition } from '../../server/tangibles/tangibles.js';
 import { setupHit } from '../setup/setupLayout.js';
 import { otherThemeId } from '../../server/protocol/theme.js';
@@ -191,12 +191,15 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
     c.zone='tangible';
     if(e.pointerType==='mouse'){
       c.consumed=true;
-      if(recognizer.placementMousePoint){
-        const valid=!!tangibleTouchPose(tangibleDefinition(pendingPlacement.id)!.kind,recognizer.placementMousePoint,p,state.params,tablePanels(state));
-        recognizer.view.tangibleTouch={points:[recognizer.placementMousePoint,p],valid};
-        recognizer.sendTangiblePlacement(recognizer.placementMousePoint,p);
-        recognizer.placementMousePoint=null;
-      }else {recognizer.placementMousePoint=p;recognizer.view.tangibleTouch={points:[p],valid:false};}
+      const definition=tangibleDefinition(pendingPlacement.id)!;
+      const expected=tangibleTouchCount(definition.kind);
+      const points=[...recognizer.placementMousePoints,p];
+      if(points.length>=expected){
+        const valid=!!tangibleTouchPose(definition.kind,points,state.params,tablePanels(state));
+        recognizer.view.tangibleTouch={points,valid};
+        recognizer.sendTangiblePlacement(points);
+        recognizer.placementMousePoints=[];
+      }else {recognizer.placementMousePoints=points;recognizer.view.tangibleTouch={points,valid:false};}
     }else{
       if(recognizer.placementLatchTimer)clearTimeout(recognizer.placementLatchTimer);recognizer.placementLatchTimer=null;
       recognizer.placementRecent=recognizer.placementRecent.filter(/* Oublie les doigts trop anciens avant de chercher la paire du tangible. */ old=>old.releasedAt===undefined||performance.now()-old.releasedAt<=TANGIBLE_CONTACT_GRACE_MS);

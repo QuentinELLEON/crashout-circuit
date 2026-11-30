@@ -10,7 +10,7 @@ import { createInitialState, GameRules } from '../../server/rules/GameRules.js';
 import { PhysicsLoop } from '../../server/PhysicsLoop.js';
 import { tangibleTouchPose, TANGIBLE_WAIT_MS } from '../../server/tangibles/tangibleTouch.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
-import type { TangibleTouchPlacedMsg } from '../../server/types.js';
+import type { TangibleTouchPlacedMsg, Vec2 } from '../../server/types.js';
 
 const dom=globalThis as Record<string,unknown>;
 dom.document={/* Remplace la recherche d’élément HTML lorsque le scénario utilise seulement un canvas simulé. */ getElementById:()=>null,/* Fournit un élément minimal permettant d’initialiser le rendu hors navigateur. */ createElement:()=>({/* Fournit le contexte Canvas de contrôle à la place du dessin réel. */ getContext:()=>null,style:{}})};
@@ -21,14 +21,18 @@ const sleep=(ms:number)=>new Promise(/* Attend le délai nécessaire au traiteme
 let passed=0;
 /** Enregistre ou exécute le scénario et l’ajoute au bilan de vérification. */
 async function test(name:string,run:()=>void|Promise<void>){await run();console.log(`  ✓ ${name}`);passed++;}
+/** 3 contacts par défaut pour le mur (2 extrémités + 1 pied décalé plus proche de la 1ère), 2 pour un pylône. */
+function defaultTouchPoints(id:1|2|3):Vec2[]{
+  return id===1?[{x:880,y:540},{x:980,y:540},{x:900,y:560}]:[{x:880,y:540},{x:980,y:540}];
+}
 /** Prépare l’état, l’horloge et les dépendances contrôlées nécessaires au scénario. */
 function rig(){
   const s=createInitialState(),clock={now:1_000_000};
   const rules=new GameRules(s,{/* Applique la phase demandée à l’état contrôlé du test. */ transition:p=>{s.phase=p;},/* Remplace la diffusion réseau inutile dans ce test de règles locales. */ broadcastFull(){},/* Enregistre le retour des règles pour pouvoir vérifier les événements produits. */ feedback(){}},/* Fournit l’heure contrôlée du scénario au composant qui consulte son horloge. */ ()=>clock.now);
   rules.startRace(generatePreset(),true);rules.setTangiblePlacementMode('touch');
-  /** Pose le tangible avec les coordonnées du scénario en passant par les règles serveur. */
-  const place=(id:1|2|3,a={x:880,y:540},b={x:980,y:540},token=s.tangiblePlacement?.token??0)=>
-    rules.onTangibleTouchPlaced({type:'TangibleTouchPlaced',t:clock.now,id,token,a,b});
+  /** Pose le tangible avec les contacts du scénario (3 pour le mur, 2 pour un pylône) en passant par les règles serveur. */
+  const place=(id:1|2|3,points=defaultTouchPoints(id),token=s.tangiblePlacement?.token??0)=>
+    rules.onTangibleTouchPlaced({type:'TangibleTouchPlaced',t:clock.now,id,token,points});
   return{s,clock,rules,place,/* Lit l’autorisation de pose encore présente dans l’état serveur du test. */ pending:()=>s.tangiblePlacement};
 }
 /** Relie les règles de tangibles à une reconnaissance tactile et une horloge de test. */
@@ -62,33 +66,41 @@ await test('a grant requires Oz’s explicit touch mode, a valid object and a re
   r.s.phase='READY';r.rules.prepareTangiblePlacement(1);assert.equal(r.pending()?.id,1);assert.ok(Object.values(r.s.tangibles).every(/* Vérifie que les trois tangibles commencent rangés et inactifs. */ t=>t.status==='parked'&&!t.active),'starting stock is parked, not charged');
   r.rules.onTangibleControl({type:'TangibleControl',id:1,t:0,action:'configure'});assert.equal(r.pending()?.id,1,'obsolete configure packet cannot cancel a valid grant');
 });
-/** Vérifie le centre, la perpendicularité du mur et les dimensions physiques quel que soit l’ordre des doigts. */
-await test('midpoint and orthogonal wall direction stay exact, order-independent and physically sized',()=>{
-  const r=rig(),p=r.s.params,a={x:880,y:500},b={x:960,y:580};
-  const wall=tangibleTouchPose('wall',a,b,p)!;
-  assert.deepEqual(tangibleTouchPose('wall',b,a,p),wall);
-  assert.equal(wall.x,920/1920);assert.equal(wall.y,.5);assert.equal(wall.angle,135);
-  assert.equal(tangibleTouchPose('pylon',a,b,p)?.angle,0);
-  r.rules.prepareTangiblePlacement(1);r.place(1,a,b);assert.equal(r.s.walls[0].lengthPx,p.wallLengthPx);
-  assert.equal(r.s.walls[0].widthPx,p.wallWidthPx);assert.equal(r.s.walls[0].angle,135);
+/** Vérifie que l’axe du mur vient de ses 2 pieds les plus écartés et que le 3e pied donne un angle complet, quel que soit l’ordre des contacts. */
+await test('wall axis comes from its 2 farthest feet; the offset 3rd foot gives a full 0–360° direction, order-independent',()=>{
+  const r=rig(),p=r.s.params,endA={x:880,y:540},endB={x:960,y:540},offset={x:900,y:560};
+  const wall=tangibleTouchPose('wall',[endA,endB,offset],p)!;
+  assert.equal(wall.x,920/1920);assert.equal(wall.y,.5);assert.equal(wall.angle,180);
+  for(const perm of [[endB,endA,offset],[offset,endA,endB],[endB,offset,endA]])
+    assert.deepEqual(tangibleTouchPose('wall',perm,p),wall,'the 2 farthest points are the axis whatever their order in the array');
+  assert.equal(tangibleTouchPose('pylon',[endA,endB],p)?.angle,0);
+  r.rules.prepareTangiblePlacement(1);r.place(1,[endA,endB,offset]);assert.equal(r.s.walls[0].lengthPx,p.wallLengthPx);
+  assert.equal(r.s.walls[0].widthPx,p.wallWidthPx);assert.equal(r.s.walls[0].angle,180);
 });
 /** Vérifie qu’aucun contact invalide ni jeton ancien ne peut confirmer ou déplacer un objet. */
 await test('invalid contacts, stale tokens and wrong ids cannot consume or forge a placement; replay cannot move it',()=>{
   const r=rig();r.rules.prepareTangiblePlacement(1);const token=r.pending()!.token;
-  r.place(2);r.place(1,undefined,undefined,token+1);
-  for(const [a,b] of [[{x:NaN,y:540},{x:980,y:540}],[{x:900,y:540},{x:901,y:540}],[{x:600,y:540},{x:1500,y:540}],[{x:-20,y:540},{x:80,y:540}],[{x:100,y:100},{x:200,y:100}]])r.place(1,a,b);
+  r.place(2,[{x:850,y:540},{x:950,y:540}]);r.place(1,undefined,token+1);
+  const invalidTriples:Vec2[][]=[
+    [{x:NaN,y:540},{x:980,y:540},{x:900,y:560}], // non fini
+    [{x:900,y:540},{x:901,y:540},{x:900.3,y:539.7}], // les 3 pieds collés : écart trop faible
+    [{x:600,y:540},{x:1500,y:1500},{x:650,y:560}], // extrémités beaucoup trop écartées
+    [{x:-20,y:540},{x:80,y:540},{x:40,y:560}], // hors des limites de la table
+    [{x:100,y:100},{x:200,y:100},{x:160,y:120}], // position valide mais trop près d’un poste joueur
+  ];
+  for(const points of invalidTriples)r.place(1,points);
   assert.equal(r.pending()?.token,token);assert.equal(r.s.walls.length,0);
   r.place(1);assert.equal(r.s.tangiblePlacement,null);const before=JSON.stringify(r.s.tangibles);
-  r.place(1,{x:1000,y:600},{x:1100,y:600},token);
+  r.place(1,[{x:1000,y:600},{x:1100,y:600},{x:1020,y:620}],token);
   assert.equal(JSON.stringify(r.s.tangibles),before);assert.equal(r.s.tangiblePlacement,null);
   r.rules.onTangibleRemoved({type:'TangibleRemoved',id:1,t:0});assert.equal(r.s.walls.length,0);
   r.rules.prepareTangiblePlacement(1);assert.notEqual(r.pending()?.token,token);
-  r.place(1,undefined,undefined,token);assert.equal(r.s.walls.length,0);
+  r.place(1,undefined,token);assert.equal(r.s.walls.length,0);
 });
 /** Vérifie les champs électriques neutres et leur arc réellement dommageable. */
 await test('pylons remain neutral electrical fields and form the real damaging arc',()=>{
-  const r=rig();r.rules.prepareTangiblePlacement(2);r.place(2,{x:850,y:540},{x:950,y:540});
-  r.rules.prepareTangiblePlacement(3);r.place(3,{x:1050,y:540},{x:1150,y:540});
+  const r=rig();r.rules.prepareTangiblePlacement(2);r.place(2,[{x:850,y:540},{x:950,y:540}]);
+  r.rules.prepareTangiblePlacement(3);r.place(3,[{x:1050,y:540},{x:1150,y:540}]);
   assert.equal(r.s.arcs.length,1);assert.equal(r.s.arcs[0].team,null);
   for(const team of ['A','B'] as const){const car=r.s.cars[team];car.pos={x:1000,y:540};car.invulnUntil=0;r.rules.afterMove(team,car.pos,r.clock.now);assert.ok(car.hp<r.s.params.hpMax,'neutral arc damages either team');}
 });
@@ -111,12 +123,12 @@ await test('the reserved interval blocks gameplay gestures without spending the 
   r.rules.cancelTangiblePlacement();r.rules.onBoostGate(gate);assert.equal(r.s.boostGates.length,1);
 });
 /** Vérifie une confirmation unique et rapide malgré le tremblement des contacts et un bonus déjà armé. */
-await test('two new fingers place once in about 90 ms despite jitter, ahead of the armed boost',async()=>{
-  const r=gestures();r.announce();r.down(1,880,540);r.down(2,980,540);
+await test('three new fingers place once in about 90 ms despite jitter, ahead of the armed boost',async()=>{
+  const r=gestures();r.announce();r.down(1,880,540);r.down(2,980,540);r.down(3,900,560);
   for(let i=0;i<5;i++){await sleep(15);r.move(1,881+i*.1,540);r.move(2,981+i*.1,540);}
   await sleep(45);const placements=r.sent.filter(/* Isole les confirmations de pose par les doigts pour vérifier le résultat de ce scénario. */ m=>m.type==='TangibleTouchPlaced');assert.equal(placements.length,1);
   const msg=placements[0] as unknown as TangibleTouchPlacedMsg;r.rules.onTangibleTouchPlaced(msg);r.g.syncState();
-  assert.equal(r.s.walls[0].angle,90);r.up(1,881,540);r.up(2,981,540);await sleep(200);
+  assert.equal(r.s.walls[0].angle,180);r.up(1,881,540);r.up(2,981,540);r.up(3,900,560);await sleep(200);
   assert.equal(r.sent.filter(/* Isole les créations de zone d’accélération pour vérifier le résultat de ce scénario. */ m=>m.type==='BoostGate').length,0);assert.equal(r.sent.filter(/* Isole les confirmations de pose par les doigts pour vérifier le résultat de ce scénario. */ m=>m.type==='TangibleTouchPlaced').length,1);
 });
 /** Vérifie que les anciens doigts sont exclus de l’annonce suivante sans bloquer POWER ni la réparation. */
@@ -126,33 +138,35 @@ await test('old contacts cannot join the next grant, while copilot POWER and rep
   const {panelOf,localToWorld,padLocal,POWER_BTN_LOCAL}=await import('../../server/layout.js');
   const panel=panelOf('A','copilot'),pad=padLocal('copilot'),at=localToWorld(panel,pad.x,pad.y),power=localToWorld(panel,POWER_BTN_LOCAL.x,POWER_BTN_LOCAL.y);
   r.down(3,at.x,at.y);r.down(4,power.x,power.y);r.up(4,power.x,power.y);
-  r.down(5,880,540);r.down(6,980,540);await sleep(130);
+  r.down(5,880,540);r.down(6,980,540);r.down(7,900,560);await sleep(130);
   assert.equal(r.sent.filter(/* Isole les confirmations de pose par les doigts pour vérifier le résultat de ce scénario. */ m=>m.type==='TangibleTouchPlaced').length,1);assert.equal(r.sent.filter(/* Isole les armements de bonus pour vérifier le résultat de ce scénario. */ m=>m.type==='Power').length,1);
   r.up(3,at.x,at.y);assert.deepEqual(r.sent.filter(/* Isole les changements d’appui de réparation pour vérifier le résultat de ce scénario. */ m=>m.type==='PadHold').map(/* Extrait les maintiens et relâchements des pads pour vérifier leur indépendance des poses. */ m=>m.on),[true,false]);r.g.releaseAll();
 });
-/** Vérifie qu’une prise ambiguë ou annulée ne retombe jamais sur un autre geste de jeu. */
-await test('a third contact, cancellation, a palm or a withdrawn grant never falls through to another gesture',async()=>{
-  for(const scenario of ['third','cancel','palm','withdraw','pause']){
+/** Vérifie qu’un contact en trop, une annulation, une paume ou une annonce retirée ne retombent jamais sur un autre geste de jeu. */
+await test('an extra contact, cancellation, a palm or a withdrawn grant never falls through to another gesture',async()=>{
+  for(const scenario of ['extra','cancel','palm','withdraw','pause']){
     const r=gestures();r.announce();r.down(1,880,540);r.down(2,980,540,'touch',scenario==='palm'?200:1);
-    if(scenario==='third')r.down(3,930,600);
+    r.down(3,900,560); // les 3 pieds nécessaires au mur
+    if(scenario==='extra'){r.down(4,950,620);} // un 4e contact rend la prise ambiguë
     if(scenario==='cancel')r.cancel(2);
     if(scenario==='withdraw'){r.rules.cancelTangiblePlacement();r.g.syncState();}
     if(scenario==='pause'){r.rules.togglePause();r.g.syncState();}
     await sleep(220);assert.equal(r.sent.length,0,scenario);r.g.releaseAll();
   }
 });
-/** Vérifie la pose avant le départ et sa géométrie équivalente avec deux clics de souris. */
-await test('READY accepts contact placement; mouse testing uses two clicks with the same geometry',async()=>{
+/** Vérifie la pose avant le départ et sa géométrie équivalente avec des clics de souris successifs. */
+await test('READY accepts contact placement; mouse testing uses 2 clicks for a pylon and 3 for the wall, same geometry',async()=>{
   const r=gestures();r.s.phase='READY';r.announce(2);r.down(1,880,400);r.down(2,980,400);await sleep(130);
   assert.equal(r.sent[0]?.type,'TangibleTouchPlaced');r.g.releaseAll();
-  r.s.phase='RACE';r.announce(1);r.down(3,880,400,'mouse');r.up(3,880,400);r.down(3,980,400,'mouse');r.up(3,980,400);
+  r.s.phase='RACE';r.announce(1);
+  r.down(3,880,400,'mouse');r.up(3,880,400);r.down(3,980,400,'mouse');r.up(3,980,400);r.down(3,900,420,'mouse');r.up(3,900,420);
   assert.equal(r.sent.filter(/* Isole les confirmations de pose par les doigts pour vérifier le résultat de ce scénario. */ m=>m.type==='TangibleTouchPlaced').length,2);r.g.releaseAll();
 });
 /** Vérifie le rangement neutre et la possibilité de replacer immédiatement le même objet. */
 await test('dropping into the neutral depot disables the object and it can be placed again immediately',()=>{
   const r=rig();r.rules.prepareTangiblePlacement(1);r.place(1);assert.equal(r.s.walls.length,1);
   r.rules.prepareTangiblePlacement(1);assert.equal(r.s.walls.length,0,'announcing a reposition takes the object off the road');
-  r.place(1,{x:1794,y:425},{x:1894,y:425});assert.equal(r.s.tangibles[1].status,'parked');assert.equal(r.s.tangibles[1].active,false);
+  r.place(1,[{x:1794,y:425},{x:1894,y:425},{x:1814,y:445}]);assert.equal(r.s.tangibles[1].status,'parked');assert.equal(r.s.tangibles[1].active,false);
   r.rules.onTangibleControl({type:'TangibleControl',id:1,t:0,action:'activate'});assert.equal(r.s.walls.length,0,'depot is always neutral');
   r.rules.prepareTangiblePlacement(1);r.place(1);assert.equal(r.s.walls.length,1,'no charge or cooldown is needed');
 });
@@ -169,16 +183,17 @@ await test('one continuous pull grows past a wall length, remains bounded and gi
   for(let k=0;k<5;k++){r.rules.onBorderPull({type:'BorderPull',t:0,team:'A',x:at.x,y:at.y,dx:out.x*220,dy:out.y*220,gestureId:`repeat-${k}`});r.clock.now+=100;r.rules.updateTrackDeformations(r.clock.now);}
   for(let i=0;i<track.centerline.length;i++)assert.ok(Math.hypot(track.centerline[i].x-track.baseCenterline[i].x,track.centerline[i].y-track.baseCenterline[i].y)<=r.s.params.trackDeformMaxShiftPx+1e-5,'repeated pulls cannot stack beyond the maximum');
 });
-/** Vérifie qu’une paire de touches brèves décalées reste acceptée dans la marge temporelle. */
-await test('two brief touch taps may arrive sequentially within the grace window',async()=>{
-  const r=gestures();r.announce();r.down(1,880,540);r.up(1,880,540);await sleep(450);
-  r.down(2,980,540);r.up(2,980,540);await sleep(140);
+/** Vérifie que 3 touches brèves décalées dans le temps restent acceptées dans la marge temporelle. */
+await test('three brief touch taps may arrive sequentially within the grace window',async()=>{
+  const r=gestures();r.announce();r.down(1,880,540);r.up(1,880,540);await sleep(300);
+  r.down(2,980,540);r.up(2,980,540);await sleep(300);
+  r.down(3,900,560);r.up(3,900,560);await sleep(140);
   assert.equal(r.sent.filter(/* Isole les confirmations de pose par les doigts pour vérifier le résultat de ce scénario. */ m=>m.type==='TangibleTouchPlaced').length,1);r.g.releaseAll();
 });
 /** Vérifie qu’un doigt trop ancien ne peut se joindre à un autre geste. */
 await test('a lone touch is forgotten after the grace window and cannot combine with a later gesture',async()=>{
   const r=gestures();r.announce();r.down(1,880,540);r.up(1,880,540);await sleep(1700);
-  r.down(2,980,540);r.up(2,980,540);await sleep(140);
+  r.down(2,980,540);r.up(2,980,540);r.down(3,900,560);r.up(3,900,560);await sleep(140);
   assert.equal(r.sent.length,0);r.g.releaseAll();
 });
 console.log(`\n${passed} touch-placement scenarios passed`);

@@ -44,9 +44,10 @@ for (let i = 0; i < 200; i++) {
   const tangible = prepareRemotePlacement(state, { kind: 'tangible', id, pos, angle });
   assert.ok('kind' in tangible && tangible.kind === 'tangible');
   assert.deepEqual(tangible.pose,
-    tangibleTouchPose(id === 1 ? 'wall' : 'pylon', tangible.a, tangible.b, state.params, tablePanels(state)));
+    tangibleTouchPose(id === 1 ? 'wall' : 'pylon', tangible.points, state.params, tablePanels(state)));
   assert.ok(Math.abs(tangible.pose.x * state.params.logicalWidth - pos.x) < 1e-6);
-  if (id === 1) assert.ok(Math.abs(tangible.pose.angle - ((angle % 180) + 180) % 180) < 1e-6);
+  if (id === 1) assert.ok(Math.abs(tangible.pose.angle - ((angle % 360) + 360) % 360) < 1e-6,
+    'the 3 synthetic feet reproduce the full 0–360° angle, not just its axis modulo 180°');
 
   state.cars.A.heldItem = 'slingshot';
   const shot = prepareRemotePlacement(state, { kind: 'slingshot', pos, angle, power: i % 2 ? random() : 0, arm });

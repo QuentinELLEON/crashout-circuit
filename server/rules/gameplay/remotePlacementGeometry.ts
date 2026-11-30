@@ -14,7 +14,7 @@ import { armedPickup } from '../armedPickup.js';
 
 type Failure = { reason: PlacementFailure };
 export type PreparedPlacement = Failure
-  | { kind: 'tangible'; id: TangibleId; pose: TangiblePose; a: Vec2; b: Vec2 }
+  | { kind: 'tangible'; id: TangibleId; pose: TangiblePose; points: Vec2[] }
   | { kind: 'boost'; a: Vec2; b: Vec2; gate: ReturnType<typeof orientBoostGate> }
   | { kind: 'slingshot'; anchor: Vec2; pouch: Vec2; shot: ReturnType<typeof slingshotShot> };
 
@@ -36,19 +36,30 @@ export function prepareRemotePlacement(state: GameState, target: RemotePlacement
   return target.kind === 'boost' ? prepareBoost(state, target, panels) : prepareShot(state.params, target, panels);
 }
 
-/** Calcule la prise qui donne un mur à l'angle du tracé ou un pilier centré. */
+/** Calcule les contacts synthétiques (3 pour un mur, 2 pour un pilier) qui donnent la pose visée. */
 function prepareTangible(state: GameState, target: Extract<RemotePlacementTarget, { kind: 'tangible' }>,
   panels: readonly PanelLayout[]): PreparedPlacement {
   if (state.tangiblePlacementMode !== 'touch') return { reason: 'wrong-mode' };
   const definition = tangibleDefinition(target.id);
   if (!definition) return { reason: 'invalid' };
   const grip = 60 * state.params.pylonBasePx / 32;
-  const angle = definition.kind === 'wall' ? target.angle - 90 : 0;
-  const [a, b] = opposing(target.pos, angle, grip);
-  if (![a, b].every(point => inTable(point, state.params))) return { reason: 'outside-table' };
-  const pose = tangibleTouchPose(definition.kind, a, b, state.params, panels);
-  if (!pose || [a, b].some(point => blocked(point, panels))) return { reason: 'blocked-zone' };
-  return { kind: 'tangible', id: target.id, pose, a, b };
+  // Le mur a besoin de 3 points, comme ses 3 pieds réels : les 2 extrémités le long de
+  // l'angle visé, et un 3e point décalé, plus proche de l'extrémité "avant", qui donne
+  // exactement ce sens (angle complet 0–360°, pas seulement son axe modulo 180°).
+  const points = definition.kind === 'wall' ? wallTouchPoints(target.pos, target.angle, grip) : opposing(target.pos, 0, grip);
+  if (!points.every(point => inTable(point, state.params))) return { reason: 'outside-table' };
+  const pose = tangibleTouchPose(definition.kind, points, state.params, panels);
+  if (!pose || points.some(point => blocked(point, panels))) return { reason: 'blocked-zone' };
+  return { kind: 'tangible', id: target.id, pose, points };
+}
+
+/** Place les 2 extrémités le long de l'angle visé et un 3e point décalé qui en fixe le sens. */
+function wallTouchPoints(pos: Vec2, angle: number, grip: number): [Vec2, Vec2, Vec2] {
+  const axis = unit(angle), half = grip / 2;
+  const far = { x: pos.x - axis.x * half, y: pos.y - axis.y * half };
+  const near = { x: pos.x + axis.x * half, y: pos.y + axis.y * half };
+  const offset = { x: near.x - axis.x * half * 0.3, y: near.y - axis.y * half * 0.3 };
+  return [far, near, offset];
 }
 
 /** Calcule le segment transverse puis le corridor orienté par les règles du boost. */

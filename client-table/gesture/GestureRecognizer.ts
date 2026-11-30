@@ -68,7 +68,7 @@ export class GestureRecognizer {
 
   placementTimer: ReturnType<typeof setTimeout> | null = null;
 
-  placementMousePoint: Vec2 | null = null;
+  placementMousePoints: Vec2[] = [];
 
   /** event.timeStamp of the latest pointerdown, to measure finger→frame latency. */
   lastDownTs = 0;
@@ -193,8 +193,8 @@ export class GestureRecognizer {
   tryBorderPull(c: Contact): void { borderPullGesture.tryBorderPull(this, c); }
   /** Actualise la déformation maintenue et signale la fin du geste au serveur. */
   streamBorderPull(end:boolean): void { borderPullGesture.streamBorderPull(this, end); }
-  /** Envoie une seule confirmation de pose après validation des deux contacts. */
-  sendTangiblePlacement(a: Vec2, b: Vec2): void { placementTouch.sendTangiblePlacement(this, a, b); }
+  /** Envoie une seule confirmation de pose après validation des contacts attendus. */
+  sendTangiblePlacement(points: Vec2[]): void { placementTouch.sendTangiblePlacement(this, points); }
   /** Regroupe les contacts récents du tangible et programme la confirmation si la prise est suffisamment stable. */
   updateTangibleContacts(): void { placementTouch.updateTangibleContacts(this); }
   /** Choisit le geste de test à reproduire avec une souris lorsque les outils de développement sont actifs. */

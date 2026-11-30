@@ -56,7 +56,7 @@ export function onTangibleTouchPlaced(rules: GameRules, msg: TangibleTouchPlaced
   const s=rules.state, pending=s.tangiblePlacement, definition=tangibleDefinition(msg.id);
   if(s.tangiblePlacementMode!=='touch'||!pending||!definition||pending.id!==msg.id||pending.token!==msg.token
 )return;
-  const pose=tangibleTouchPose(definition.kind,msg.a,msg.b,s.params,tablePanels(s));
+  const pose=tangibleTouchPose(definition.kind,msg.points,s.params,tablePanels(s));
   if(!pose)return;
   // The single-use grant is consumed atomically; delayed/replayed packets cannot move it.
   s.tangiblePlacement=null;
