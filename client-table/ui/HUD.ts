@@ -163,9 +163,18 @@ export class HUD {
   private drawCopilot(ctx: Ctx, panel: PanelLayout, state: GameState, view: View, now: number): void {
     const car=state.cars[panel.team],color=TEAM_COLOR[panel.team],armed=car.itemArmed&&!!car.heldItem,b=POWER_BTN_LOCAL;
     const locked=!!armedPickup(state)&&!armed;
-    const ink = powerInk(color, !!car.heldItem, armed, locked);
-    if(car.heldItem)glow(ctx,b.x,b.y,52,ink,armed?.25:.12);
-    drawPowerControl(ctx, b, { theme: view.theme, teamColor: color, ink, stocked: !!car.heldItem, armed });
+    const publicBoost = !!car.audience?.boostExpiries.length && !car.disabled && car.respawnUntil <= now && car.boostUntil <= now;
+    const stocked = !!car.heldItem || publicBoost;
+    const ink = powerInk(color, stocked, armed || publicBoost, locked);
+    if(stocked)glow(ctx,b.x,b.y,52,ink,armed?.25:.12);
+    drawPowerControl(ctx, b, { theme: view.theme, teamColor: color, ink, stocked, armed });
+    if (publicBoost) {
+      ctx.fillStyle = NEON.gold;
+      ctx.font = '700 12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BOOST PUBLIC', b.x, b.y - b.r - 10);
+    }
     if(car.heldItem){
       drawItemIcon(ctx,car.heldItem,ITEM_SLOT_LOCAL.x,ITEM_SLOT_LOCAL.y,12,ink);
       ctx.strokeStyle=ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(b.x,-30);ctx.lineTo(b.x,-25);ctx.stroke();

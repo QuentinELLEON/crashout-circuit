@@ -222,6 +222,24 @@ async function checkCommandsAndResume(): Promise<void> {
   assert.deepEqual(vibrations, [150, 150], 'un ancien stock ne déclenche pas de vibration à la reprise');
 }
 
+/** Vérifie que POWER confirme le boost du public sans modifier le bonus déjà armé. */
+function checkAudienceBoost(): void {
+  const car = state.cars.A;
+  car.audience = { boostExpiries: [12], challenges: 0, challenge: null, blurPending: 0, blurUntil: 0 };
+  snapshot();
+  assert.equal(power.disabled, false);
+  assert.match(power.getAttribute('aria-label') ?? '', /Activer le boost du public/);
+  power.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'Power');
+  assert.match(actionStatus.textContent, /confirmation/);
+  car.audience.boostExpiries.shift();
+  car.boostUntil = Date.now() + 1000;
+  snapshot();
+  assert.equal(actionStatus.textContent, '');
+  assert.equal(car.itemArmed, true);
+  assert.equal(power.disabled, true);
+}
+
 /** Vérifie que le téléphone contrôle les objets déjà posés et ne propose aucune annonce. */
 function checkTangibleControls(): void {
   const cards = elements.find(element => element.className === 'tangible-cards')!;
@@ -289,6 +307,7 @@ mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 try {
   await checkPickups();
   await checkCommandsAndResume();
+  checkAudienceBoost();
   checkTangibleControls();
   checkAccessiblePlacement();
   assert.equal(requestVibration(500), 'accepted');
