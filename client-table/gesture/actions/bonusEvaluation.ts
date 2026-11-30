@@ -51,7 +51,7 @@ export function syncState(recognizer: GestureRecognizer): void {
   if(recognizer.placementLatchTimer)clearTimeout(recognizer.placementLatchTimer);recognizer.placementLatchTimer=null;
   if(token!==null)recognizer.borderPull=null;
   if(recognizer.placementTimer)clearTimeout(recognizer.placementTimer);
-  recognizer.placementTimer=null;recognizer.placementMousePoint=null;recognizer.view.tangibleTouch=null;
+  recognizer.placementTimer=null;recognizer.placementMousePoints=[];recognizer.view.tangibleTouch=null;
   if(token!==null){
     if(recognizer.settleTimer)clearTimeout(recognizer.settleTimer);
     recognizer.settleTimer=null;

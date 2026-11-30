@@ -74,7 +74,9 @@ try{
  for(const [id,x]of [[1,900],[2,1000],[3,1200]] as const){
   oz.send({type:'TangiblePrepare',id});await oz.flush();await table.flush();
   const pending=table.state!.tangiblePlacement!;assert.equal(pending.id,id);
-  table.send({type:'TangibleTouchPlaced',id,token:pending.token,a:{x:x-40,y:540},b:{x:x+40,y:540}});await table.flush();await oz.flush();
+  // Le mur (id 1) se prend par ses 3 pieds, les pylônes (id 2/3) par leurs 2 points habituels.
+  const points=id===1?[{x:x-40,y:540},{x:x+40,y:540},{x:x-20,y:560}]:[{x:x-40,y:540},{x:x+40,y:540}];
+  table.send({type:'TangibleTouchPlaced',id,token:pending.token,points});await table.flush();await oz.flush();
   assert.equal(oz.state!.tangibles[id].status,'placed');assert.equal(oz.state!.tangibles[id].active,true);
  }
  assert.equal(oz.state!.walls.length,1);assert.equal(oz.state!.arcs.length,1,'both tutorial pylons form their real arc');

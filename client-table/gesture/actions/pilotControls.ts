@@ -91,7 +91,7 @@ export function releaseAll(recognizer: GestureRecognizer): void {
   if(recognizer.placementLatchTimer)clearTimeout(recognizer.placementLatchTimer);recognizer.placementLatchTimer=null;
   if(recognizer.borderPull){recognizer.streamBorderPull(true);recognizer.borderPull=null;}
   if(recognizer.placementTimer)clearTimeout(recognizer.placementTimer);
-  recognizer.placementTimer=null;recognizer.placementMousePoint=null;recognizer.view.tangibleTouch=null;
+  recognizer.placementTimer=null;recognizer.placementMousePoints=[];recognizer.view.tangibleTouch=null;
   if(recognizer.settleTimer)clearTimeout(recognizer.settleTimer);
   recognizer.settleTimer=null;
   recognizer.cancelSling();recognizer.simSling=null;recognizer.view.sling=null;

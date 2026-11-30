@@ -7,13 +7,14 @@
 import { tablePanels } from '../../server/tableStations.js';
 import type { View } from '../view.js';
 import { tangibleDefinition } from '../../server/tangibles/tangibles.js';
-import { tangibleTouchPose } from '../../server/tangibles/tangibleTouch.js';
+import { tangibleTouchCount, tangibleTouchPose } from '../../server/tangibles/tangibleTouch.js';
 
 /** Dessine les vrais contacts de pose et leur aperçu sans afficher l’annonce de l’opérateur. */
 export function drawTangibleTouchPreview(ctx: CanvasRenderingContext2D,view: View): void {
   const s=view.state,pending=s?.tangiblePlacement;
   if(!s||s.tangiblePlacementMode!=='touch'||!pending||pending.expiresAt<=view.now()||!['READY','RACE'].includes(s.phase))return;
   const definition=tangibleDefinition(pending.id);if(!definition)return;
+  const expected=tangibleTouchCount(definition.kind);
   const points=view.tangibleTouch?.points??[],color=points.length>1&&!view.tangibleTouch?.valid?'#ff8d77':'#a4f4ef';
   if(points.length===0)return;
   ctx.save();ctx.strokeStyle=color;ctx.fillStyle='#081620c9';ctx.lineWidth=2;
@@ -21,9 +22,13 @@ export function drawTangibleTouchPreview(ctx: CanvasRenderingContext2D,view: Vie
       ctx.beginPath();ctx.arc(p.x,p.y,15,0,Math.PI*2);ctx.fill();ctx.stroke();
       ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.stroke();
     }
-  if(points.length===2){
-      ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);ctx.lineTo(points[1].x,points[1].y);ctx.stroke();ctx.setLineDash([]);
-      const pose=tangibleTouchPose(definition.kind,points[0],points[1],s.params, tablePanels(s));
+  if(points.length===expected){
+      // Relie tous les contacts (une ligne pour 2 points, un triangle pour 3) avant la pose recalculée.
+      ctx.setLineDash([5,6]);ctx.beginPath();
+      points.forEach(/* Trace le contour des contacts pris, fermé pour 3 points ou plus. */ (p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+      if(points.length>2)ctx.closePath();
+      ctx.stroke();ctx.setLineDash([]);
+      const pose=tangibleTouchPose(definition.kind,points,s.params, tablePanels(s));
       if(pose){
         ctx.translate(pose.x*s.params.logicalWidth,pose.y*s.params.logicalHeight);ctx.rotate(pose.angle*Math.PI/180);
         ctx.fillStyle='#9ef4ed25';

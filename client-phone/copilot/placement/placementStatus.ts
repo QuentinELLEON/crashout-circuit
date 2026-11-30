@@ -39,6 +39,6 @@ export function describePreview(state: GameState, target: RemotePlacementTarget,
   }
   const at = trackPercent(state.track, target.pos);
   const detail = target.kind === 'boost' ? ` Largeur ${Math.round(target.width)} px.`
-    : preview.kind === 'tangible' && preview.id === 1 ? ` Angle ${Math.round(preview.pose.angle) % 180}°.` : '';
+    : preview.kind === 'tangible' && preview.id === 1 ? ` Angle ${Math.round(preview.pose.angle) % 360}°.` : '';
   return `✓ Emplacement valide près de ${at} % du tour.${detail}`;
 }

@@ -7,7 +7,8 @@ import type { Vec2 } from '../../server/types.js';
 import { LOGICAL_W, LOGICAL_H } from '../../server/layout.js';
 import { showMapError } from '../view.js';
 import { mapEndpointError, mapStrokeEndpoints } from '../../server/track/mapCreation.js';
-import { TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
+import { TANGIBLE_CONTACT_GRACE_MS, tangibleTouchCount } from '../../server/tangibles/tangibleTouch.js';
+import { tangibleDefinition } from '../../server/tangibles/tangibles.js';
 import { START_WIIMOTE_BUTTON } from '../renderer/rendererButtons.js';
 import { openWiimotePanel } from '../ui/wiimotePanelLink.js';
 import type { GestureRecognizer } from './GestureRecognizer.js';
@@ -74,7 +75,12 @@ export function onUp(recognizer: GestureRecognizer, e: PointerEvent): void {
     }
     const active=[...recognizer.contacts.values()].some(/* Vérifie si un autre doigt de pose est toujours maintenu sur la table. */ t=>t.zone==='tangible');
     if(!active&&recognizer.placementRejected){recognizer.placementRecent=[];recognizer.placementRejected=false;}
-    else if(!active&&!recognizer.placementTimer&&recognizer.placementRecent.length===2&&!recognizer.placementSent){recognizer.placementRecent=[];}
+    else {
+      // Le compte complet dépend du tangible en cours (3 pour le mur, 2 pour un pylône) : s'il est
+      // atteint sans qu'aucune confirmation n'ait pu partir (!placementTimer), les contacts sont figés.
+      const expected=recognizer.pendingPlacement?tangibleTouchCount(tangibleDefinition(recognizer.pendingPlacement.id)!.kind):2;
+      if(!active&&!recognizer.placementTimer&&recognizer.placementRecent.length===expected&&!recognizer.placementSent)recognizer.placementRecent=[];
+    }
   }
 
   if (c.zone === 'pad' && c.padKey) recognizer.padUp(c.padKey, c.id);

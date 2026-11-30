@@ -47,7 +47,7 @@ async function checkPlacement(table: Player, oz: Player, pilot: Player, copilot:
   await oz.flush();
   const pending = game.getState().tangiblePlacement!;
   assert.equal(pending.id, 1);
-  const contacts = { type: 'TangibleTouchPlaced', id: 1, a: { x: 900, y: 530 }, b: { x: 900, y: 610 }, token: pending.token };
+  const contacts = { type: 'TangibleTouchPlaced', id: 1, points: [{ x: 900, y: 530 }, { x: 900, y: 610 }, { x: 880, y: 550 }], token: pending.token };
   copilot.send({ type: 'TangiblePrepare', id: 2 });
   copilot.send({ type: 'TangiblePlacementCancel' });
   copilot.send({ type: 'TangibleRemoved', id: 1 });

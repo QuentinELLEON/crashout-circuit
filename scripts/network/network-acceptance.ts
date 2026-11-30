@@ -80,11 +80,12 @@ try {
   oz.send({type:'TangiblePrepare',id:1});const waiting=await table.until(/* Reconnaît l’annonce du mur dans le prochain état reçu. */ s=>s.tangiblePlacement?.id===1);
   const grant=waiting.tangiblePlacement!;
   const observer=await client('table');await observer.until(/* Reconnaît le même jeton de pose dans l’état reçu par un autre client. */ s=>s.tangiblePlacement?.token===grant.token);assert.equal(observer.snapshots[0].tangiblePlacement?.token,grant.token,'new table gets the same single-use grant');observer.ws.terminate();
-  const placement={type:'TangibleTouchPlaced',id:1,token:grant.token,a:{x:900,y:500},b:{x:900,y:580}};
+  // 2 extrémités verticales (900,500)-(900,580) + 1 pied décalé plus proche de la 1ère : les 3 pieds du mur.
+  const placement={type:'TangibleTouchPlaced',id:1,token:grant.token,points:[{x:900,y:500},{x:900,y:580},{x:880,y:520}]};
   oz.send(placement);await oz.flush();assert.equal(game.getState().walls.length,0,'Oz cannot impersonate table contacts');
   table.send({type:'TangiblePlacementCancel'});await table.flush();assert.equal(game.getState().tangiblePlacement?.token,grant.token,'table cannot cancel Oz’s grant');
   table.send(placement);await oz.until(/* Reconnaît la confirmation du mur posé dans la console. */ s=>s.tangibles[1]?.status==='placed');
-  assert.equal(game.getState().tangibles[1].angle,0,'vertical grip produces a horizontal wall');
+  assert.equal(game.getState().tangibles[1].angle,270,'the wall’s axis comes directly from its 2 farthest feet');
   assert.equal(game.getState().tangiblePlacement,null);
   table.send({type:'TangibleRemoved',id:1});table.send({type:'TangibleControl',id:1,action:'deactivate'});await table.flush();
   assert.equal(game.getState().tangibles[1].active,true,'only Oz controls removal and activation');
