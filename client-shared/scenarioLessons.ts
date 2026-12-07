@@ -63,6 +63,32 @@ export function scenarioCard(state: GameState, team: Team, role: Role): Scenario
   return { ...base, title: step.title, text: fill(own?.[role] ?? step.text[role], team), ...(hint ? { hint: fill(hint, team) } : {}), ...(step.demo ? { demo: step.demo } : {}) };
 }
 
+/** Le seul poste que tout le monde doit regarder à cet instant : une équipe, un rôle. */
+export interface ScenarioFocus { team: Team; role: Role }
+
+/**
+ * Désigne le poste à regarder pendant une étape de démonstration : l'équipe qui a encore quelque chose à faire (l'équipe visée
+ * par l'attente, sinon par l'acteur simulé, sinon cyan) et le rôle du premier acteur simulé, ou le pilote à défaut.
+ * Une seule interaction à la fois : quand cette équipe a fini, le regard passe à l'autre.
+ */
+export function scenarioFocus(state: GameState): ScenarioFocus | null {
+  const sc = state.scenario, step = currentScenarioStep(state);
+  if (!sc || !step || sc.mode !== 'demo') return null;
+  const waiting = (['A', 'B'] as const).filter(team => !sc.teams[team].done);
+  if (!waiting.length) return null;
+  const lead = step.needs.find(need => need.team && waiting.includes(need.team))?.team
+    ?? step.actors?.find(cue => cue.team && waiting.includes(cue.team))?.team;
+  const team = lead ?? waiting[0];
+  const cue = step.actors?.find(candidate => candidate.who !== 'system' && (!candidate.team || candidate.team === team));
+  return { team, role: cue && cue.who !== 'system' ? cue.who : 'pilot' };
+}
+
+/** Vrai quand le poste est celui que tout le monde doit regarder (ou quand aucun poste n'est désigné). */
+export function isScenarioFocus(state: GameState, team: Team, role: Role): boolean {
+  const focus = scenarioFocus(state);
+  return !focus || (focus.team === team && focus.role === role);
+}
+
 /** Avancement partagé des deux équipes pour l'étape courante. */
 export function scenarioProgress(state: GameState): ScenarioProgress | null {
   const sc = state.scenario, def = scenarioDefinition(state);

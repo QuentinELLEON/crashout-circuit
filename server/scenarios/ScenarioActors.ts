@@ -22,6 +22,7 @@ export class ScenarioActors {
   private override: Record<Team, number> = { A: 0, B: 0 };
   /** Instant où une voiture sans pilote humain est tombée en panne hors étape de panne. */
   private fellAt: Partial<Record<Team, number>> = {};
+  private laneUntil: Partial<Record<Team, number>> = {};
 
   constructor(private readonly engine: ScenarioEngine) {}
 
@@ -96,10 +97,15 @@ export class ScenarioActors {
     const n = track.centerline.length, at = track.featureIndices.pickups[pickup.id] ?? nearestOnTrack(pickup.pos, track).index;
     const i = (at - 7 + n) % n, a = track.centerline[i], b = track.centerline[(i + 1) % n];
     const car = s.cars[team];
-    car.pos = { x: a.x, y: a.y };
-    car.angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const heading = Math.atan2(b.y - a.y, b.x - a.x), centre = track.centerline[at % n];
+    // La voiture roule dans la voie du ramassable (le côté où il se trouve), pas dans sa voie habituelle : elle le prend.
+    const lane = (pickup.pos.x - centre.x) * -Math.sin(heading) + (pickup.pos.y - centre.y) * Math.cos(heading);
+    car.pos = { x: a.x - Math.sin(heading) * lane, y: a.y + Math.cos(heading) * lane };
+    car.angle = heading;
     car.speed = 0;
     rules.automaticPilot.forget(team);
+    rules.automaticPilot.setLane(team, lane);
+    this.laneUntil[team] = rules.now + 6000;
   }
 
   /** Repère un point de la piste devant la voiture, avec sa tangente et la demi-largeur de la piste. */
@@ -185,6 +191,7 @@ export class ScenarioActors {
       if (s.cars[team].disabled) { this.rescue(team); continue; }
       this.fellAt[team] = undefined;
       if (rules.now < this.override[team]) continue;
+      if (this.laneUntil[team] !== undefined && rules.now > this.laneUntil[team]!) { rules.automaticPilot.setLane(team, undefined); this.laneUntil[team] = undefined; }
       const command = rules.automaticPilot.command(s.cars[team], track, s.trackVersion);
       rules.inputs[team] = { throttle: s.driveMode[team] === 'pedal' ? Math.min(1, command.throttle * config.vMaxFwd / config.vMaxPedal) : 1, steer: command.steer };
       rules.lastPilotInputAt[team] = rules.now;

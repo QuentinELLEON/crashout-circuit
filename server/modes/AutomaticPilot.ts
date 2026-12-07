@@ -1,5 +1,5 @@
 /**
- * Produit les commandes des voitures autonomes du mode d’essai en suivant le centre du circuit sans éviter
+ * Produit les commandes des voitures autonomes du mode d’essai en suivant leur voie du circuit (centre décalé de ±24 px selon l’équipe) sans éviter
  * les obstacles.
  * Liens : server/geometry.ts, server/types.ts, server/config.ts.
  * Référencé par server/rules/GameRules.ts.
@@ -10,6 +10,10 @@ import { config } from '../config.js';
 
 /** Décrit la direction et l’accélération calculées par le pilote autonome. */
 export interface PilotCommand { throttle: number; steer: number }
+/** Décalage latéral des deux voies de conduite automatique : les voitures roulent côte à côte, jamais superposées. */
+const LANE_OFFSET_PX = 24;
+/** Voie suivie par une équipe : A à gauche du sens de marche, B à droite. */
+export const laneOf = (team: Team): number => team === 'A' ? LANE_OFFSET_PX : -LANE_OFFSET_PX;
 /** Borne la valeur dans l’intervalle autorisé. */
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -20,11 +24,15 @@ export class AutomaticPilot {
   private cumulative: number[] = [];
   private length = 0;
   private indices: Partial<Record<Team, number>> = {};
+  private lanes: Partial<Record<Team, number>> = {};
 
   /** Oublie le circuit et les repères des voitures au début d’un nouvel essai. */
   reset(): void {
-    this.track = null; this.version = -1; this.indices = {};
+    this.track = null; this.version = -1; this.indices = {}; this.lanes = {};
   }
+
+  /** Impose une voie (décalage signé en px) à une équipe, ou rend sa voie habituelle avec `undefined`. */
+  setLane(team: Team, offset: number | undefined): void { if (offset === undefined) delete this.lanes[team]; else this.lanes[team] = offset; }
 
   /** Oublie le point de suivi d’une voiture repositionnée ou réparée. */
   forget(team: Team): void { delete this.indices[team]; }
@@ -65,7 +73,8 @@ export class AutomaticPilot {
     this.indices[car.team] = hit.index;
     const progress = this.cumulative[hit.index] + dist(points[hit.index], hit.point);
     const lookAhead = Math.min(110, 55 + car.speed * .22);
-    const target = this.at(progress + lookAhead);
+    const center = this.at(progress + lookAhead), lane = this.lanes[car.team] ?? laneOf(car.team);
+    const target = { point: { x: center.point.x - Math.sin(center.heading) * lane, y: center.point.y + Math.cos(center.heading) * lane }, heading: center.heading };
     const error = wrapAngle(Math.atan2(target.point.y - car.pos.y, target.point.x - car.pos.x) - car.angle);
     const heading = Math.atan2(points[(hit.index + 1) % n].y - points[hit.index].y,
       points[(hit.index + 1) % n].x - points[hit.index].x);

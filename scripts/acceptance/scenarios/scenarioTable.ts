@@ -10,6 +10,7 @@ import { LOGICAL_W, LOGICAL_H } from '../../../server/layout.js';
 import { START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON } from '../../../client-table/renderer/Renderer.js';
 import { scenarioCardRect, SCENARIO_MODES, SCENARIO_BACK } from '../../../client-table/ui/scenarioMenu.js';
 import { scenarioChoiceCenter, scenarioSkipCenter } from '../../../client-table/ui/ScenarioOverlay.js';
+import { scenarioFocus } from '../../../client-shared/scenarioLessons.js';
 import { SCENARIOS } from '../../../server/scenarios/catalog/index.js';
 import { section, test } from '../harness.js';
 import { tableClient } from '../scenarioActions.js';
@@ -78,14 +79,29 @@ test('every scenario card fits in its half of the table and none overlaps anothe
   rects.forEach((a, i) => rects.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'cartes séparées')));
 });
 
-test('during a demonstration Passer › skips the touched team; in evaluation the table shows no button', () => {
+test('during a demonstration the single card skips the watched team; in evaluation the table shows no button', () => {
   const c = tableClient('table');
   const state = running(c);
-  tap(c, scenarioSkipCenter(state, 'B'));
-  assert.deepEqual(c.sent.pop(), { type: 'ScenarioControl', action: 'skip', team: 'B' });
+  const focus = scenarioFocus(state)!, spot = scenarioSkipCenter(state);
+  tap(c, spot);
+  assert.deepEqual(c.sent.pop(), { type: 'ScenarioControl', action: 'skip', team: focus.team });
   state.scenario!.mode = 'eval';
-  tap(c, scenarioSkipCenter(state, 'B'));
+  tap(c, spot);
   assert.ok(!c.sent.some(m => m.type === 'ScenarioControl'), 'aucune indication ni bouton en évaluation');
+});
+
+test('only one station is watched at a time and the focus moves to the other team once the first has finished', () => {
+  const state = running(tableClient('table'));
+  const first = scenarioFocus(state)!;
+  assert.ok(first.team === 'A' || first.team === 'B');
+  state.scenario!.teams[first.team].done = true;
+  const second = scenarioFocus(state)!;
+  assert.notEqual(second.team, first.team, 'le regard passe à l’autre équipe');
+  state.scenario!.teams[second.team].done = true;
+  assert.equal(scenarioFocus(state), null, 'plus rien à regarder');
+  state.scenario!.mode = 'eval';
+  state.scenario!.teams.A.done = state.scenario!.teams.B.done = false;
+  assert.equal(scenarioFocus(state), null, 'aucun poste désigné en évaluation');
 });
 
 test('a question asked on the table is answered by the touched choice for its team only', () => {

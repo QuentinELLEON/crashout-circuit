@@ -14,11 +14,11 @@ type Rect = { x: number; y: number; w: number; h: number };
 /** Cible d'un toucher dans le menu. */
 export type ScenarioMenuTarget = { kind: 'scenario'; id: string } | { kind: 'mode'; mode: ScenarioMode } | { kind: 'back' };
 
-const COLUMNS = 4, CARD_W = 440, CARD_H = 124, GAP = 16, TOP = 112, ROW = CARD_H + GAP;
+const COLUMNS = 4, CARD_W = 440, CARD_H = 112, GAP = 18, TOP = 150, ROW = CARD_H + GAP;
 const LEFT = -((COLUMNS * CARD_W + (COLUMNS - 1) * GAP) / 2);
 export const SCENARIO_MODES: ReadonlyArray<{ mode: ScenarioMode; label: string; box: Rect }> = [
-  { mode: 'demo', label: 'DÉMONSTRATION', box: { x: -300, y: 24, w: 290, h: 62 } },
-  { mode: 'eval', label: 'ÉVALUATION', box: { x: 10, y: 24, w: 290, h: 62 } },
+  { mode: 'demo', label: 'DÉMONSTRATION', box: { x: -310, y: 24, w: 300, h: 62 } },
+  { mode: 'eval', label: 'ÉVALUATION', box: { x: 10, y: 24, w: 300, h: 62 } },
 ];
 export const SCENARIO_BACK: Rect = { x: 704, y: 24, w: 200, h: 62 };
 
@@ -59,37 +59,45 @@ function wrapTwoLines(ctx: Ctx, text: string, width: number): string[] {
   return [lines[0], `${last.trimEnd()}…`];
 }
 
+/** Explication d'une ligne du mode choisi, sous le sélecteur. */
+const MODE_NOTE: Record<ScenarioMode, string> = {
+  demo: 'Le jeu montre quoi faire, un joueur à la fois.',
+  eval: 'Aucun indice : les joueurs découvrent seuls.',
+};
+
 /** Dessine une moitié du menu dans son repère local. */
 function drawHalf(ctx: Ctx, mode: ScenarioMode): void {
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#fff'; ctx.font = '800 34px system-ui';
-  ctx.fillText('SCÉNARIOS', LEFT, 66);
+  ctx.fillStyle = '#fff'; ctx.font = '800 38px system-ui';
+  ctx.fillText('SCÉNARIOS', LEFT, 70);
   for (const { mode: value, label, box } of SCENARIO_MODES) {
     const on = value === mode, color = value === 'demo' ? '#00e5ff' : '#ffce66';
-    ctx.fillStyle = on ? `${color}30` : '#ffffff0c'; ctx.strokeStyle = on ? color : '#5a7080'; ctx.lineWidth = on ? 3 : 1.5;
-    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 14); ctx.fill(); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.fillStyle = on ? '#fff' : '#9fb4c0'; ctx.font = '700 20px system-ui';
+    ctx.fillStyle = on ? color : '#ffffff0a'; ctx.strokeStyle = on ? color : '#4a5e6c'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 31); ctx.fill(); ctx.stroke();
+    ctx.textAlign = 'center'; ctx.fillStyle = on ? '#04131a' : '#9fb4c0'; ctx.font = '800 20px system-ui';
     ctx.fillText(label, box.x + box.w / 2, box.y + 39);
   }
-  ctx.strokeStyle = '#5a7080'; ctx.lineWidth = 1.5; ctx.fillStyle = '#ffffff0c';
-  ctx.beginPath(); ctx.roundRect(SCENARIO_BACK.x, SCENARIO_BACK.y, SCENARIO_BACK.w, SCENARIO_BACK.h, 14); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#c6d4db'; ctx.font = '700 20px system-ui';
+  ctx.textAlign = 'center'; ctx.fillStyle = '#8fa9b5'; ctx.font = '500 18px system-ui';
+  ctx.fillText(MODE_NOTE[mode], 0, 112);
+  ctx.strokeStyle = '#4a5e6c'; ctx.lineWidth = 2; ctx.fillStyle = '#ffffff0a';
+  ctx.beginPath(); ctx.roundRect(SCENARIO_BACK.x, SCENARIO_BACK.y, SCENARIO_BACK.w, SCENARIO_BACK.h, 31); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#c6d4db'; ctx.font = '800 20px system-ui';
   ctx.fillText('‹ RETOUR', SCENARIO_BACK.x + SCENARIO_BACK.w / 2, SCENARIO_BACK.y + 39);
   SCENARIOS.forEach((def, i) => drawCard(ctx, def, scenarioCardRect(i), mode));
 }
 
-/** Dessine la carte d'un scénario : identifiant, titre, résumé sur deux lignes, durée et appareils. */
+/** Dessine la tuile d'un scénario : un grand repère (N1, E1…), le titre et la durée, rien d'autre. */
 function drawCard(ctx: Ctx, def: (typeof SCENARIOS)[number], r: Rect, mode: ScenarioMode): void {
   const color = mode === 'demo' ? '#00e5ff' : '#ffce66';
-  ctx.fillStyle = `${color}14`; ctx.strokeStyle = `${color}99`; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 14); ctx.fill(); ctx.stroke();
-  ctx.textAlign = 'left';
-  ctx.fillStyle = color; ctx.font = '800 22px monospace'; ctx.fillText(def.id, r.x + 16, r.y + 30);
-  ctx.fillStyle = '#fff'; ctx.font = '700 20px system-ui'; ctx.fillText(def.title, r.x + 70, r.y + 30, r.w - 86);
-  ctx.fillStyle = '#c3d3dc'; ctx.font = '14px system-ui';
-  wrapTwoLines(ctx, def.summary, r.w - 32).forEach((line, i) => ctx.fillText(line, r.x + 16, r.y + 56 + i * 18));
-  ctx.fillStyle = '#8fa9b5'; ctx.font = '13px system-ui';
-  ctx.fillText(`${def.durationMin} min · ${def.devices.join(', ')}`, r.x + 16, r.y + 112, r.w - 32);
+  ctx.fillStyle = '#0c1a24'; ctx.strokeStyle = '#2d4150'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(r.x, r.y, 92, r.h, [18, 0, 0, 18]); ctx.fill();
+  ctx.textAlign = 'center'; ctx.fillStyle = '#04131a'; ctx.font = '800 34px system-ui';
+  ctx.fillText(def.id, r.x + 46, r.y + r.h / 2 + 12);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.font = '700 24px system-ui';
+  wrapTwoLines(ctx, def.title, r.w - 130).forEach((line, i, lines) => ctx.fillText(line, r.x + 112, r.y + (lines.length > 1 ? 44 : 58) + i * 30));
+  ctx.fillStyle = '#8fa9b5'; ctx.font = '600 16px system-ui';
+  ctx.fillText(`${def.durationMin} min`, r.x + 112, r.y + r.h - 16);
 }
 
 /** Dessine le menu complet : une moitié orientée vers chaque grand côté de la table. */

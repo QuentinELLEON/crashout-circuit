@@ -6,7 +6,7 @@
  */
 import type { GameState, Team } from '../../server/types.js';
 import type { Role } from '../../server/layout.js';
-import { scenarioCard, scenarioQuestion } from '../../client-shared/scenarioLessons.js';
+import { isScenarioFocus, scenarioCard, scenarioQuestion } from '../../client-shared/scenarioLessons.js';
 import { priorityAlert } from '../../client-shared/priorityAlert.js';
 import { drawGestureDemo } from '../../client-shared/ui/gestureDemos.js';
 import { STATION_TEAM_COLOR } from '../../client-shared/ui/stationControls.js';
@@ -61,13 +61,14 @@ export class ScenarioPanel {
   private show(state: GameState): boolean {
     if (!state.scenario) { this.close(); return false; }
     this.color = STATION_TEAM_COLOR[this.team];
-    const card = scenarioCard(state, this.team, this.role);
+    // Un seul poste est à regarder : les autres téléphones se taisent et renvoient vers la table.
+    const mine = isScenarioFocus(state, this.team, this.role), card = scenarioCard(state, this.team, this.role);
     const compact = this.role === 'pilot';
-    this.set(this.title, card ? `${card.scenario} · étape ${card.step}/${card.total}` : '');
-    this.set(this.text, card?.text ?? '');
-    this.set(this.hint, card && !compact ? card.hint ?? '' : '');
+    this.set(this.title, card && mine ? `Étape ${card.step}/${card.total}` : '');
+    this.set(this.text, card ? (mine ? card.text : 'Regardez la table.') : '');
+    this.set(this.hint, card && mine && !compact ? card.hint ?? '' : '');
     this.set(this.alert, priorityAlert(state, this.team, this.role)?.text ?? '');
-    this.showDemo(compact ? undefined : card?.demo);
+    this.showDemo(compact || !mine ? undefined : card?.demo);
     this.showQuestion(state);
     return !!(card || this.alert.textContent || this.question.childElementCount);
   }

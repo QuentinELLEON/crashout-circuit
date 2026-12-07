@@ -23,11 +23,13 @@ export function startPresetRace(rules: GameRules): void {
 /** Immobilise une voiture et annonce la panne, comme une vraie défaillance qui réclame deux joueurs. */
 export function breakDown(rules: GameRules, team: Team): void {
   const car = rules.state.cars[team];
-  if (car.disabled) return;
-  car.hp = 0;
-  car.disabled = true;
-  car.speed = 0;
-  car.velocity = { x: 0, y: 0 };
+  if (!car.disabled) {
+    car.hp = 0;
+    car.disabled = true;
+    car.speed = 0;
+    car.velocity = { x: 0, y: 0 };
+  }
+  // Une voiture déjà en panne (choc précédent) annonce quand même la panne : l'étape attend cet événement.
   rules.host.feedback('carDisabled', car.pos.x, car.pos.y, team);
 }
 
