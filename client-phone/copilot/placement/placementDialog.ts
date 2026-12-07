@@ -1,7 +1,7 @@
 /** Compose la carte plein écran et ses commandes périphériques. */
 import type { PlacementControls } from './PlacementControls.js';
 
-export function composePlacementDialog(dialog: HTMLDialogElement, tools: HTMLDetailsElement, exit: HTMLElement,
+export function composePlacementDialog(dialog: HTMLDialogElement, tools: HTMLDetailsElement, settings: HTMLElement, exit: HTMLElement,
   canvas: HTMLCanvasElement, preview: HTMLElement, response: HTMLElement, controls: PlacementControls,
   decisions: HTMLElement[]): HTMLElement {
   const header = document.createElement('header');
@@ -12,8 +12,10 @@ export function composePlacementDialog(dialog: HTMLDialogElement, tools: HTMLDet
   const summary = document.createElement('summary');
   summary.textContent = 'Outils';
   tools.append(summary, controls.tools);
-  exit.classList.add('placement-exit');
-  header.append(title, tools, exit);
+  const menuActions = document.createElement('div');
+  menuActions.className = 'placement-header-actions';
+  menuActions.append(settings, exit);
+  header.append(title, tools, menuActions);
 
   const actions = document.createElement('div');
   actions.className = 'placement-buttons placement-decisions';

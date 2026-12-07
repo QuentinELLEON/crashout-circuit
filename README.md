@@ -41,7 +41,11 @@ En mode classique, **Bonus** arme le stock et **Réparer** se maintient avec le 
 
 ### HTTPS pour les téléphones
 
-Les capteurs d’orientation demandent une connexion HTTPS de confiance. Avec `npm run start:local`, le copilote peut sélectionner **Outils → Lance-pierre**, puis ouvrir **Viser avec les commandes** pour télécharger le certificat local au premier accès et choisir **Ouvrir en HTTPS pour l’inclinaison**. Le lien reprend sa place de copilote. [Spécification des capteurs web](https://www.w3.org/TR/orientation-event/#deviceorientation)
+Les capteurs d’orientation demandent une connexion HTTPS de confiance. Sur le téléphone du copilote, **Réglages → Activer le gyroscope en HTTPS** apparaît avant la course, en mode classique et sur la carte plein écran en mode accessibilité. Le bouton indique si la connexion est déjà en HTTPS ou si le serveur doit être lancé avec `npm run start:local`.
+
+Au premier accès, téléchargez et approuvez le certificat local depuis les mêmes réglages si nécessaire. Le lien reprend le même poste et conserve le mode accessibilité.
+
+Sur la carte, sélectionnez **Outils → Lance-pierre** et acceptez l’autorisation des capteurs si le navigateur la demande. Maintenez le doigt sur la carte, inclinez le téléphone pour viser et relâchez pour tirer. **Viser avec les commandes** reste disponible si l’inclinaison est indisponible. [Spécification des capteurs web](https://www.w3.org/TR/orientation-event/#deviceorientation)
 
 **Tunnel HTTPS.** Après le build, ouvrir un tunnel avec `cloudflared tunnel --url http://localhost:3000`. Copier l’adresse HTTPS annoncée, puis lancer `CRASHOUT_PUBLIC_URL=https://votre-adresse.trycloudflare.com npm start` dans un autre terminal. Cette adresse peut être ouverte sur les téléphones sans installer de certificat. Les interfaces de la séance sont accessibles aux personnes qui disposent de l’URL du tunnel. [Documentation du tunnel](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
 

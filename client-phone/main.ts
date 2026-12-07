@@ -9,6 +9,7 @@ import { RepairAlert } from './copilot/RepairAlert.js';
 import { PilotScreen } from './pilot/PilotScreen.js';
 import { actionButton as button } from './ui/press.js';
 import { EmoteToastFeed } from './ui/emoteToast.js';
+import { GyroUpgrade } from './ui/GyroUpgrade.js';
 import { ScreenMenu } from './ui/ScreenMenu.js';
 import { PhoneSession } from './session.js';
 
@@ -30,18 +31,8 @@ const accessibility = button('', () => {
   const seat = session.seat;
   if (seat) session.send({ type: 'SetAccessibility', on: !session.state?.seats[seat].accessible });
 });
-const gyroSetup = document.createElement('div');
-gyroSetup.className = 'gyro-setup';
-const secure = document.createElement('a');
-secure.textContent = 'Ouvrir le jeu en HTTPS';
-const certificate = document.createElement('a');
-certificate.href = '/certificat-local.cer';
-certificate.textContent = 'Télécharger le certificat local';
-const secureHint = document.createElement('p');
-secureHint.className = 'detail';
-secureHint.textContent = 'Le gyroscope nécessite HTTPS. Au premier accès, approuve le certificat local.';
-gyroSetup.append(secure, secureHint, certificate);
-const settings = new ScreenMenu(accessibility, gyroSetup);
+const gyroSetup = new GyroUpgrade();
+const settings = new ScreenMenu(accessibility, gyroSetup.root);
 title.parentElement!.append(settings.root);
 
 const WAITING: Record<Phase, string> = {
@@ -142,16 +133,17 @@ function showSeat(seat: SeatId, state: Phase): void {
 
 /** Limite les réglages du salon aux options disponibles pendant la navigation. */
 function updateSettings(seat: SeatId | null): void {
-  const canSetAccessibility = Boolean(seat?.endsWith('-copilot') && session.state?.phase !== 'RESULT');
+  const copilot = seat?.endsWith('-copilot');
+  const canSetAccessibility = copilot && session.state?.phase !== 'RESULT';
   accessibility.hidden = !canSetAccessibility;
   accessibility.disabled = !session.canPlay;
   if (seat && canSetAccessibility) {
     const label = session.state?.seats[seat].accessible ? 'Revenir au mode classique' : 'Activer le mode accessibilité';
     if (accessibility.textContent !== label) accessibility.textContent = label;
   }
-  gyroSetup.hidden = Boolean(seat) || !session.gyroUrl || params.get('keyboard') === '1';
-  if (!gyroSetup.hidden) secure.href = session.secureJoinUrl;
-  settings.root.hidden = accessibility.hidden && gyroSetup.hidden;
+  if (copilot) gyroSetup.updateCopilot(session);
+  else gyroSetup.update(!seat && params.get('keyboard') !== '1' ? session.secureJoinUrl : '', 'Ouvrir le jeu en HTTPS');
+  settings.root.hidden = accessibility.hidden && gyroSetup.root.hidden;
   if (settings.root.hidden) settings.close();
 }
 
@@ -165,6 +157,7 @@ function render(): void {
     if (!playerScreen || activeSeat !== seat) {
       settings.close();
       settings.root.hidden = true;
+      gyroSetup.update('');
       playerScreen?.close();
       activeSeat = seat;
       const team = playerTeam(seat);
@@ -184,7 +177,8 @@ function render(): void {
     activeSeat = null;
     screenKey = '';
   }
-  const key = JSON.stringify([room, team, online, seat, pending, session.gyroUrl, session.watchUrl, state?.soloTest, state?.developerTools, state?.seatDevices, seat ? [state?.phase, state?.seats[seat].accessible] : state?.seats]);
+  const key = JSON.stringify([room, team, online, seat, pending, session.canPlay, session.secureJoinUrl, session.watchUrl,
+    state?.soloTest, state?.developerTools, state?.seatDevices, seat ? [state?.phase, state?.seats[seat].accessible] : state?.seats]);
   if (key === screenKey) return;
   screenKey = key;
   updateSettings(seat);

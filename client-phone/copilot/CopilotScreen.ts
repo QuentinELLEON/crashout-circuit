@@ -10,6 +10,7 @@ import { createControls } from '../../client-shared/controls.js';
 import { drawPowerControl, drawRepairControl, powerInk, STATION_TEAM_COLOR } from '../../client-shared/ui/stationControls.js';
 import { armedPickup } from '../../server/rules/armedPickup.js';
 import { actionButton, holdButton } from '../ui/press.js';
+import { GyroUpgrade } from '../ui/GyroUpgrade.js';
 import type { PhoneSession } from '../session.js';
 import { CopilotAction } from './CopilotAction.js';
 import { stationButton } from './stationButton.js';
@@ -40,6 +41,7 @@ export class CopilotScreen {
   private readonly placement;
   private readonly sling;
   private readonly menu;
+  private readonly gyroSetup = new GyroUpgrade();
   private pickupTimeout: ReturnType<typeof setTimeout> | undefined;
   private visibleSince = -Infinity;
   private followingPickups = false;
@@ -91,7 +93,7 @@ export class CopilotScreen {
     stationHome.append(station);
     this.placement = new AccessiblePlacement(session, seat, station, stationHome);
     this.sling = new SlingshotPull(session);
-    this.menu = copilotMenu(this.placement.modeControl, this.tangibles.root);
+    this.menu = copilotMenu(this.placement.modeControl, this.gyroSetup.root, this.tangibles.root);
     const header = document.createElement('header');
     const title = document.createElement('h1');
     title.textContent = 'Copilote · ' + TEAM_LABEL[team];
@@ -142,7 +144,11 @@ export class CopilotScreen {
     const fork = state.hybridSlingshot;
     this.sling.update(classic, canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
       fork?.team === team && fork.version === car.itemArmVersion ? fork : undefined);
-    if (!classic) this.menu.close();
+    if (classic) this.gyroSetup.updateCopilot(this.session);
+    else {
+      this.gyroSetup.update('');
+      this.menu.close();
+    }
     this.placement.update(state, this.isActive());
     this.tangibles.update(state, canPlay);
   }

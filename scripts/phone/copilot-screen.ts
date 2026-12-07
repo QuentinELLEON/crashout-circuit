@@ -10,79 +10,7 @@ import { PhoneSession } from '../../client-shared/playerSession.js';
 import { createInitialState } from '../../server/rules/session/initialState.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
 import type { ItemKind, Team } from '../../server/types.js';
-
-class TestElement extends EventTarget {
-  textContent = '';
-  disabled = false;
-  hidden = false;
-  open = false;
-  className = '';
-  id = '';
-  parentElement: TestElement | null = null;
-  readonly children: TestElement[] = [];
-  readonly attributes = new Map<string, string>();
-  private pointer: number | null = null;
-  readonly classList = {
-    add: () => {}, remove: () => {}, toggle: () => false,
-    contains: (name: string) => this.className.split(' ').includes(name),
-  };
-
-  contains(other: TestElement | null): boolean {
-    return this === other || this.children.some(child => child.contains(other));
-  }
-
-  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
-  getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
-  getContext(): null { return null; }
-  append(...children: (TestElement | string)[]): void {
-    for (const child of children) {
-      const element = typeof child === 'string' ? Object.assign(new TestElement(), { textContent: child }) : child;
-      element.remove();
-      element.parentElement = this;
-      this.children.push(element);
-    }
-  }
-  before(element: TestElement): void {
-    if (!this.parentElement) return;
-    element.remove();
-    element.parentElement = this.parentElement;
-    const siblings = this.parentElement.children;
-    siblings.splice(siblings.indexOf(this), 0, element);
-  }
-  remove(): void {
-    if (!this.parentElement) return;
-    const siblings = this.parentElement.children;
-    siblings.splice(siblings.indexOf(this), 1);
-    this.parentElement = null;
-  }
-  showModal(): void { this.open = true; }
-  close(): void { this.open = false; this.dispatchEvent(new Event('close')); }
-  focus(): void { document.activeElement = this; }
-  setPointerCapture(id: number): void { this.pointer = id; }
-  hasPointerCapture(id: number): boolean { return this.pointer === id; }
-  releasePointerCapture(): void { this.pointer = null; }
-}
-
-class TestSocket extends EventTarget {
-  static OPEN = 1;
-  readyState = TestSocket.OPEN;
-  readonly sent: Record<string, unknown>[] = [];
-  constructor() {
-    super();
-    sockets.push(this);
-    queueMicrotask(() => this.dispatchEvent(new Event('open')));
-  }
-  send(raw: string): void { this.sent.push(JSON.parse(raw)); }
-  close(): void {
-    this.readyState = 3;
-    this.dispatchEvent(new Event('close'));
-  }
-  receive(message: unknown): void {
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
-  }
-}
-
-const sockets: TestSocket[] = [];
+import { matching, sockets, TestElement, TestSocket } from './phoneTestBrowser.js';
 const document = Object.assign(new EventTarget(), {
   hidden: false, activeElement: null as TestElement | null, createElement: () => new TestElement(),
 });
@@ -115,8 +43,6 @@ const session = new PhoneSession(
 );
 const screen = new CopilotScreen(session, 'A-copilot');
 const elements = (screen.root as unknown as TestElement).children;
-const matching = (root: TestElement, filter: (el: TestElement) => boolean): TestElement | undefined =>
-  filter(root) ? root : root.children.map(child => matching(child, filter)).find(Boolean);
 const elementWith = (className: string) => matching(screen.root as unknown as TestElement, el => el.className === className)!;
 const station = elements.flatMap(element => element.children).find(element => element.className === 'copilot-station')!.children;
 const controls = station.find(element => element.className === 'copilot-controls')!;
@@ -285,6 +211,14 @@ function checkAccessiblePlacement(): void {
   snapshot();
   assert.equal(dialog.open, true);
   assert.equal(sling.hidden, true);
+  const menu = matching(dialog, child => child.className === 'screen-menu')!;
+  assert.equal(menu.hidden, false, 'les réglages restent visibles sans adresse HTTPS');
+  const [trigger, settings] = menu.children;
+  trigger.dispatchEvent(new Event('click'));
+  const upgrade = matching(settings, el => el.textContent === 'Activer le gyroscope en HTTPS' && !el.hidden)!;
+  assert.equal(upgrade.disabled, true);
+  assert.ok(matching(settings, el => el.textContent.includes('npm run start:local')));
+  matching(settings, el => el.textContent === 'Fermer')!.dispatchEvent(new Event('click'));
   assert.ok(dialog.children.some(child => child.className === 'copilot-station'));
 
   const tools = matching(dialog, child => child.children.some(button => button.textContent === 'Mur'))!;

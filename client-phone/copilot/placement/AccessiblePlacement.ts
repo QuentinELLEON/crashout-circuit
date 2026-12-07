@@ -6,6 +6,8 @@ import type { GameState, RemotePlacementTarget, SeatId } from '../../../server/t
 import { armedPickup } from '../../../server/rules/armedPickup.js';
 import { prepareRemotePlacement } from '../../../server/rules/gameplay/remotePlacementGeometry.js';
 import { actionButton } from '../../ui/press.js';
+import { GyroUpgrade } from '../../ui/GyroUpgrade.js';
+import { ScreenMenu } from '../../ui/ScreenMenu.js';
 import type { PhoneSession } from '../../session.js';
 import { PlacementMap, type MapGesture } from './PlacementMap.js';
 import { PlacementControls, type PlacementTool } from './PlacementControls.js';
@@ -27,6 +29,8 @@ export class AccessiblePlacement {
   private readonly gesture = new PlacementGesture(this.tilt);
   private readonly toolsMenu = document.createElement('details');
   private readonly toolsSummary: HTMLElement;
+  private readonly gyroSetup = new GyroUpgrade();
+  private readonly settings = new ScreenMenu(this.gyroSetup.root);
   private readonly exit = actionButton('Mode classique', () => this.exitMap());
   private readonly confirm = actionButton('Confirmer', () => this.submit(), 'primary placement-confirm');
   private readonly cancel = actionButton('Annuler l’aperçu', () => this.clearDraft());
@@ -44,6 +48,7 @@ export class AccessiblePlacement {
     },
     power: power => { if (this.draft?.kind === 'slingshot') this.edit({ ...this.draft, power }); },
     tilt: () => void this.tilt.enable(),
+    openSettings: () => this.settings.open(),
   });
   private state: GameState | null = null;
   private enabled = false;
@@ -63,6 +68,7 @@ export class AccessiblePlacement {
     this.dialog.className = 'placement-dialog';
     this.dialog.setAttribute('aria-labelledby', 'placement-title');
     this.dialog.addEventListener('cancel', event => {
+      if (event.target !== this.dialog) return;
       event.preventDefault();
       this.exitMap();
     });
@@ -75,8 +81,9 @@ export class AccessiblePlacement {
     this.preview.setAttribute('role', 'status');
     this.response.setAttribute('role', 'status');
     this.controls.precision.addEventListener('toggle', () => this.refresh());
-    this.toolsSummary = composePlacementDialog(this.dialog, this.toolsMenu, this.exit, this.map.canvas, this.preview, this.response,
-      this.controls, [this.confirm, this.cancel]);
+    this.settings.onOpen(() => this.map.cancel());
+    this.toolsSummary = composePlacementDialog(this.dialog, this.toolsMenu, this.settings.root, this.exit,
+      this.map.canvas, this.preview, this.response, this.controls, [this.confirm, this.cancel]);
     this.root.append(this.dialog);
   }
 
@@ -89,6 +96,7 @@ export class AccessiblePlacement {
     this.toggle.checked = accessible;
     this.toggle.disabled = !connected;
     this.exit.disabled = !connected;
+    this.gyroSetup.updateCopilot(this.session);
     if (!accessible || !state.track) this.close();
     else if (show && !this.dialog.open) this.showMap();
     if (!this.enabled) {
@@ -103,6 +111,7 @@ export class AccessiblePlacement {
   close(): void {
     this.map.cancel();
     this.tilt.stop();
+    this.settings.close();
     if (this.dialog.open) this.dialog.close();
   }
 
@@ -164,7 +173,9 @@ export class AccessiblePlacement {
       this.controls.setPosition(this.along);
       if (release.action === 'confirm') this.submit();
       else if (release.action === 'short-press') this.response.textContent = 'Maintenez le doigt sur la carte pour viser.';
-      else if (release.action === 'manual-aim') this.response.textContent = 'Inclinaison indisponible. Activez-la ou ouvrez la visée avec les commandes.';
+      else if (release.action === 'manual-aim') this.response.textContent = this.gyroSetup.available
+        ? 'Inclinaison indisponible. Ouvrez Réglages pour passer en HTTPS ou visez avec les commandes.'
+        : 'Inclinaison indisponible. Activez-la ou ouvrez la visée avec les commandes.';
     }
     this.refresh();
   }
@@ -267,7 +278,7 @@ export class AccessiblePlacement {
       : target && preview ? describePreview(state, target, preview, held) : 'Choisissez un objet ou un bonus armé.';
     if (message !== this.preview.textContent) this.preview.textContent = message;
     this.controls.update(tool, target, ready, id => this.canUse(id));
-    this.controls.updateTilt(this.tilt.status, this.session.secureJoinUrl, ready);
+    this.controls.updateTilt(this.tilt.status, this.gyroSetup.available, ready);
     this.controls.precision.hidden = !target;
     this.confirm.hidden = !target || (target.kind === 'slingshot' && !this.controls.precision.open);
     this.cancel.hidden = !target;

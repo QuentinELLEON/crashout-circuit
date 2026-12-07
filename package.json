@@ -40,7 +40,7 @@
     "test:seats": "tsx scripts/network/seats.ts",
     "test:mixed-table": "tsx scripts/network/local/mixed-table.ts",
     "test:copilot-seat": "tsx scripts/network/copilot-seat.ts",
-    "test:copilot-phone": "tsx scripts/phone/copilot-screen.ts && tsx scripts/phone/repair-alert.ts",
+    "test:copilot-phone": "tsx scripts/phone/copilot-screen.ts && tsx scripts/phone/gyro-settings.ts && tsx scripts/phone/repair-alert.ts",
     "test:remote-placement": "tsx scripts/phone/remote-placement.ts && tsx scripts/network/accessibility/remote-placement.ts",
     "test:hybrid-slingshot": "tsx scripts/network/accessibility/hybrid-slingshot.ts",
     "test:phone-session": "tsx scripts/network/phone-session.ts && tsx scripts/phone/secure-upgrade.ts",

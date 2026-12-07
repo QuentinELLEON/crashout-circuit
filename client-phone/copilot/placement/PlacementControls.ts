@@ -18,6 +18,7 @@ type Actions = {
   width(delta: number): void;
   power(power: number): void;
   tilt(): void;
+  openSettings(): void;
 };
 
 const TOOLS = [[1, 'Mur'], [2, 'Pilier 1'], [3, 'Pilier 2'], ['boost', 'Zone de boost'], ['slingshot', 'Lance-pierre']] as const;
@@ -29,8 +30,7 @@ export class PlacementControls {
   readonly sensor = document.createElement('div');
   readonly sensorStatus = document.createElement('p');
   readonly enableTilt;
-  readonly secureLink = document.createElement('a');
-  private readonly certificate = document.createElement('a');
+  private readonly gyroSettings;
   private readonly choices;
   private readonly position = document.createElement('input');
   private readonly force = document.createElement('input');
@@ -66,14 +66,10 @@ export class PlacementControls {
       this.rotate.root, this.width.root, this.forceField);
 
     this.enableTilt = actionButton('Activer l’inclinaison', actions.tilt);
-    this.secureLink.className = 'spectator-link';
-    this.secureLink.rel = 'noreferrer';
-    this.secureLink.textContent = 'Ouvrir en HTTPS pour l’inclinaison';
-    this.certificate.className = 'spectator-link';
-    this.certificate.textContent = 'Télécharger le certificat local';
-    this.certificate.href = '/certificat-local.cer';
+    this.gyroSettings = actionButton('Ouvrir les réglages du gyroscope', actions.openSettings);
+    this.gyroSettings.setAttribute('aria-haspopup', 'dialog');
     this.sensorStatus.setAttribute('role', 'status');
-    this.sensor.append(this.enableTilt, this.certificate, this.secureLink, this.sensorStatus);
+    this.sensor.append(this.enableTilt, this.gyroSettings, this.sensorStatus);
   }
 
   /** Synchronise les boutons, les curseurs et les outils disponibles. */
@@ -108,15 +104,14 @@ export class PlacementControls {
   }
 
   /** Propose la visée par capteur quand le contexte le permet, avec un chemin HTTPS si disponible. */
-  updateTilt(status: TiltAim['status'], secureUrl: string, enabled: boolean): void {
+  updateTilt(status: TiltAim['status'], canUpgrade: boolean, enabled: boolean): void {
     if (this.sensor.hidden) return;
     const secure = window.isSecureContext;
-    this.secureLink.hidden = this.certificate.hidden = secure || !secureUrl;
-    if (!this.secureLink.hidden && this.secureLink.href !== secureUrl) this.secureLink.href = secureUrl;
+    this.gyroSettings.hidden = secure || !canUpgrade;
     this.enableTilt.hidden = !secure || status === 'ready';
     this.enableTilt.disabled = !enabled || status === 'permission' || status === 'waiting' || status === 'ready';
     const message = secure ? TILT_HINTS[status]
-      : secureUrl ? 'Ouvrez la session en HTTPS pour activer le capteur.'
+      : canUpgrade ? 'Passez en HTTPS dans Réglages pour activer l’inclinaison.'
       : 'Cette session ne propose pas de lien HTTPS pour le capteur. Vous pouvez viser avec les commandes.';
     if (message !== this.sensorStatus.textContent) this.sensorStatus.textContent = message;
   }

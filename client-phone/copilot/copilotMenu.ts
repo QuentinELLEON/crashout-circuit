@@ -1,8 +1,8 @@
-/** Regroupe le changement de mode et les objets dans les réglages du copilote. */
+/** Regroupe le mode, le gyroscope et les objets dans les réglages du copilote. */
 import { ScreenMenu } from '../ui/ScreenMenu.js';
 import { actionButton } from '../ui/press.js';
 
-export function copilotMenu(mode: HTMLElement, cards: HTMLElement): ScreenMenu {
+export function copilotMenu(mode: HTMLElement, gyro: HTMLElement, cards: HTMLElement): ScreenMenu {
   const menu = new ScreenMenu();
   const choices = document.createElement('div');
   const objects = document.createElement('div');
@@ -20,7 +20,7 @@ export function copilotMenu(mode: HTMLElement, cards: HTMLElement): ScreenMenu {
     reset();
     open.focus();
   });
-  choices.append(mode, open);
+  choices.append(mode, gyro, open);
   objects.append(back, cards);
   menu.body.append(choices, objects);
   menu.onClose(reset);
