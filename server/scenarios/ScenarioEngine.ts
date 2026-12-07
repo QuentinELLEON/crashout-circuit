@@ -13,7 +13,7 @@ import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, Scenar
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
 const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'boostGate', 'boostHit',
-  'trackDeformed', 'repairDone', 'carDisabled', 'checkpoint', 'wallHit']);
+  'trackDeformed', 'repairDone', 'carDisabled', 'checkpoint', 'wallHit', 'inkSplat']);
 const STEER_THRESHOLD = 0.5;
 const HUMAN_WINDOW_MS = 6000;
 const NOTE_MAX = 200;

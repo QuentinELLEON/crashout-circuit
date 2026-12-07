@@ -21,7 +21,7 @@ export function expire(rules: GameRules, now: number): void {
 
   for (const p of s.pickups) {
     if (p.respawnAt !== 0 && p.respawnAt <= now) {
-      p.respawnAt = 0; p.kind = s.tutorial || s.scenario ? (p.id%2===0?'slingshot':'boost') : rules.randomItem();
+      p.respawnAt = 0; p.kind = s.tutorial || s.scenario ? (s.scenario && rules.scenario?.forcedItem('A')) || (p.id%2===0?'slingshot':'boost') : rules.randomItem();
       if (s.track) p.pos = clampToTrackRibbon(s.track.pickupPositions[p.id] ?? p.pos, s.track, 25);
     }
   }

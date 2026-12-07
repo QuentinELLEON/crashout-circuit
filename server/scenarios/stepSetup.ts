@@ -63,7 +63,8 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
   if (setup.driveMode) for (const team of TEAMS) if (s.driveMode[team] !== setup.driveMode) rules.toggleDriveMode(team);
   if (setup.pickup) {
     for (const team of TEAMS) giveStock(rules, team, null, false);
-    for (const p of s.pickups) p.respawnAt = 0;
+    // Tous les ramassables prennent le type demandé : l'étape ne laisse pas de choix aux joueurs.
+    for (const p of s.pickups) { p.respawnAt = 0; p.kind = setup.pickup; }
   }
   if (setup.stock) for (const team of TEAMS) giveStock(rules, team, setup.stock.item, !!setup.stock.armed);
   if (setup.breakdown) {

@@ -12,10 +12,11 @@ import { N5 } from './n5Migration.js';
 import { N6 } from './n6Coupure.js';
 import { N7, N9 } from './n7n9.js';
 import { N8 } from './n8PublicAnimateur.js';
+import { N10 } from './n10Encre.js';
 import { P0 } from './p0Soutenance.js';
 
 /** Scénarios dans l'ordre d'affichage du menu. */
-export const SCENARIOS: readonly ScenarioDefinition[] = [N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, P0];
+export const SCENARIOS: readonly ScenarioDefinition[] = [N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0];
 
 /** Retrouve un scénario par son identifiant, ou undefined s'il est inconnu. */
 export function scenarioById(id: unknown): ScenarioDefinition | undefined {
