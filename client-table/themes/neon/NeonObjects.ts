@@ -34,7 +34,7 @@ export class NeonObjects {
   drawPickups(ctx: Ctx, state: GameState, time: number, reduced: boolean): void {
     const ids=new Set(state.pickups.map(/* Recense les bonus encore présents pour nettoyer la mémoire de leurs apparitions. */ p=>p.id));for(const id of this.pickupLife.keys())if(!ids.has(id))this.pickupLife.delete(id);
     for (const p of state.pickups) {
-      const available = p.respawnAt === 0, color = p.kind === 'slingshot' ? '#ffb08a' : themeLook(this.theme).accent;
+      const available = p.respawnAt === 0, color = p.kind === 'slingshot' ? '#ffb08a' : p.kind === 'ink' ? '#b79cff' : themeLook(this.theme).accent;
       const previous=this.pickupLife.get(p.id),born=available&&(!previous||!previous.available)?time:previous?.born??time;
       this.pickupLife.set(p.id,{available,born});
       const birth=reduced?1:Math.max(0,Math.min(1,(time-born)/380));

@@ -30,6 +30,7 @@ Le menu de la table propose **T1 · Copilote · Mode classique** et **T2 · Copi
 | N7 | Regarder où ? | 4 | oui | oui | non |
 | N8 | Le public et l’animateur | 4 | oui | oui | non |
 | N9 | Dessiner à quatre mains | 3 | oui | n/a (dessin humain) | non |
+| N10 | Sous l’encre | 3 | oui | oui | non |
 | P0 | Parcours de soutenance | 13 | oui | n/a (démarre en préparation) | non |
 
 ## Tâche → dispositif → territoire → justification
@@ -46,6 +47,7 @@ Le menu de la table propose **T1 · Copilote · Mode classique** et **T2 · Copi
 | N7 | Lire une information critique sur la table ou sur le téléphone | Table et téléphones | Groupe vs privé | Mesure du lieu de lecture et de la perte d'attention |
 | N8 | Public, animateur, journal | Spectateur + /admin | Public | Un seul ordinateur suffit : pause, passage d'étape, téléchargement du journal |
 | N9 | Placer deux points et dessiner chacun sa moitié | Table | Groupe | Conscience spatiale ; tâche collaborative et compétitive |
+| N10 | Ramasser une encre, la lancer, subir la tache sur son écran | Table + téléphone du pilote cyan | Privé (écran du pilote) / groupe (effet visible) | Perturbation ciblée entre équipes : la tache couvre l'écran du pilote sur téléphone et réduit sa maniabilité ; l'événement `inkSplat` valide l'étape |
 | P0 | Enchaîner les extraits de N1, E1, N2, N3, N4, N6 | Table + quatre téléphones | Tous | Démonstration de soutenance de 12 minutes |
 
 ## [À VÉRIFIER] du catalogue : résultat

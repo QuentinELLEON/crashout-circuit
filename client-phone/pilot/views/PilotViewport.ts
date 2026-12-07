@@ -4,6 +4,7 @@ import { actionButton } from '../../ui/press.js';
 import { PeripheralView } from './PeripheralView.js';
 import { RaceFrames } from '../../../client-shared/raceMap/raceFrames.js';
 import { SceneSlot } from '../../../client-shared/race3d/SceneSlot.js';
+import { InkOverlay } from '../../../client-shared/inkOverlay.js';
 
 type PilotView = 'map' | 'cockpit' | 'chase';
 const nextView: Record<PilotView, PilotView> = { map: 'cockpit', cockpit: 'chase', chase: 'map' };
@@ -26,6 +27,7 @@ export class PilotViewport {
   private readonly hp = document.createElement('progress');
   private readonly status = document.createElement('p');
   private readonly interference = document.createElement('div');
+  private readonly ink = new InkOverlay();
   private readonly frames = new RaceFrames();
   private readonly peripheral = new PeripheralView();
   private raf = 0;
@@ -81,6 +83,7 @@ export class PilotViewport {
   /** Interrompt la boucle de dessin à la fermeture de l'écran. */
   close(): void {
     cancelAnimationFrame(this.raf);
+    this.ink.close();
     this.scene.close();
   }
 
@@ -97,8 +100,9 @@ export class PilotViewport {
   /** Calcule la taille du canvas et dessine un état intermédiaire. */
   private draw = (): void => {
     this.raf = requestAnimationFrame(this.draw);
-    if (!this.state?.track || this.root.hidden || document.hidden) return;
+    if (!this.state?.track || this.root.hidden || document.hidden) { this.ink.update(0, 0, false); return; }
     const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.state.scenario?.guide?.pausedAt ?? this.now();
+    this.ink.update(this.state.cars[this.team].inkUntil, now, this.state.phase === 'RACE' || this.state.phase === 'PAUSED');
     const effects = this.state.cars[this.team].audience;
     this.interference.hidden = this.state.phase !== 'RACE' || (effects?.blurUntil ?? 0) <= now;
     const poses = this.reducedMotion.matches ? this.state.cars : this.frames.poses(now);

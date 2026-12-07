@@ -82,6 +82,7 @@ test('the menu starts the touched scenario in the chosen mode, from either side 
 test('the public menu hides N2, N3 and N4, with both phone tutorials only in demonstration', () => {
   for (const mode of ['demo', 'eval'] as const) {
     const ids = menuScenarios(mode).map(def => def.id);
+    assert.ok(ids.includes('N10'));
     for (const removed of ['N2', 'N3', 'N4']) assert.ok(!ids.includes(removed));
     assert.equal(ids.includes('T1'), mode === 'demo');
     assert.equal(ids.includes('T2'), mode === 'demo');

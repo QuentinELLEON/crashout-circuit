@@ -275,6 +275,11 @@ export interface JoinRejectedMsg extends BaseMsg {
   reason: 'seat-taken' | 'bad-token' | 'unknown-room' | 'room-full' | 'solo-seat' | 'seat-on-table' | 'seat-wiimote';
 }
 
+/** Demande une partie contre l'ordinateur depuis l'accueil : l'équipe adverse est jouée par l'IA. */
+export interface StartVsCpuMsg extends BaseMsg {
+  type: 'StartVsCpu';
+}
+
 /** Lance ou recommence une course du banc de test solo. */
 export interface StartSoloMsg extends BaseMsg {
   type: 'StartSolo';
@@ -329,6 +334,7 @@ export type ClientMessage =
   | SlingshotForkMsg
   | PhoneSlingshotMsg
   | StartSoloMsg
+  | StartVsCpuMsg
   | RaceSettingsMsg
   | SetThemeMsg
   | (BaseMsg & { type: 'StartPreset' })

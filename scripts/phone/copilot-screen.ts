@@ -9,7 +9,7 @@ import { requestVibration } from '../../client-phone/copilot/pickupVibration.js'
 import { PhoneSession } from '../../client-shared/playerSession.js';
 import { createInitialState } from '../../server/rules/session/initialState.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
-import { COPILOT_ACCESSIBLE } from '../../server/scenarios/catalog/copilotTutorials.js';
+import { COPILOT_ACCESSIBLE } from '../../server/scenarios/copilot/tutorials.js';
 import type { ItemKind, Team } from '../../server/types.js';
 import { matching, sockets, TestElement, TestSocket } from './phoneTestBrowser.js';
 const document = Object.assign(new EventTarget(), {

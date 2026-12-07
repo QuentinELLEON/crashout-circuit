@@ -4,7 +4,7 @@
  */
 import type { ScenarioMode } from '../../types.js';
 import type { ScenarioDefinition } from '../scenarioTypes.js';
-import { COPILOT_ACCESSIBLE, COPILOT_CLASSIC } from './copilotTutorials.js';
+import { COPILOT_ACCESSIBLE, COPILOT_CLASSIC } from '../copilot/tutorials.js';
 import { E1 } from './e1Evaluation.js';
 import { N1 } from './n1Connexion.js';
 import { N2 } from './n2StockSecret.js';
@@ -14,11 +14,12 @@ import { N5 } from './n5Migration.js';
 import { N6 } from './n6Coupure.js';
 import { N7, N9 } from './n7n9.js';
 import { N8 } from './n8PublicAnimateur.js';
+import { N10 } from './n10Encre.js';
 import { P0 } from './p0Soutenance.js';
 
 /** Catalogue complet, y compris les exercices réservés à l'animateur. */
-export const SCENARIOS: readonly ScenarioDefinition[] = [N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
-const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, P0];
+export const SCENARIOS: readonly ScenarioDefinition[] = [N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
+const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, N10, P0];
 const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PUBLIC_SCENARIOS];
 
 /** Cartes publiques dans l'ordre où elles sont dessinées et sélectionnées. */

@@ -141,7 +141,7 @@ Les six thèmes gardent leurs matériaux et leurs bordures ; le cache du revête
 
 ## Scénarios guidés (SCÉNARIOS)
 
-Le bouton **SCÉNARIOS** de l’accueil ouvre le menu des deux grands côtés de la table. Choisir **Démonstration** pour obtenir des consignes et des rôles simulés, ou **Évaluation** pour laisser les joueurs agir sans les consignes du tutoriel. Chaque étape se valide par une action réelle. **N2**, **N3** et **N4** se lancent depuis **/admin** et leurs étapes restent utilisées par **P0**.
+Le bouton **SCÉNARIOS** de l’accueil ouvre le menu des deux grands côtés de la table. Choisir **Démonstration** pour obtenir des consignes et des rôles simulés, ou **Évaluation** pour laisser les joueurs agir sans les consignes du tutoriel. Chaque étape se valide par une action réelle. **N10 · Sous l’encre** présente le nouveau bonus. **N2**, **N3** et **N4** se lancent depuis **/admin** et leurs étapes restent utilisées par **P0**.
 
 En **Démonstration**, choisir **Copilote · Mode classique** (T1) pour armer sur le téléphone, jouer le boost sur la table, réparer à deux et tirer au lance-pierre hybride. Choisir **Copilote · Mode accessibilité** (T2) pour agir depuis la carte du téléphone, placer le mur et les piliers et viser avec les commandes ou l’inclinaison. Le circuit prédéfini démarre dès que le poste copilote attendu est connecté. Aux étapes guidées, le jeu se fige pour afficher la consigne et reprend au premier geste attendu. Si la connexion HTTP bloque l’inclinaison, la carte indique comment choisir **Activer le gyroscope en HTTPS** dans **Réglages**.
 
@@ -149,6 +149,18 @@ En **Démonstration**, choisir **Copilote · Mode classique** (T1) pour armer su
 - **Téléphones** : le pilote reçoit une consigne minimale et une seule alerte prioritaire ; le copilote reçoit la consigne, la démonstration animée, son stock et l'état d'armement ; les questions « téléphone » s'y répondent.
 - **Spectateur** : bandeau avec le titre du scénario et l'étape (sans l'intitulé de l'étape en Évaluation).
 - Le Magicien d'Oz est hors périmètre de ces scénarios. Détails, tableau tâche → dispositif → territoire → justification et points non vérifiés : [docs/ihm-reparties/scenarios-implementation.md](docs/ihm-reparties/scenarios-implementation.md).
+
+## Mode VS CPU (2 contre IA)
+
+Le bouton **VS CPU** de l'accueil (sous COURSE) lance une partie où une équipe humaine (un pilote et un copilote) affronte une équipe **entièrement jouée par l'ordinateur**. Par défaut l'IA prend l'équipe rose ; si un humain s'est déjà installé sur une place rose, l'IA prend la cyan, et rien ne démarre si aucune équipe n'a ses deux places libres.
+
+- **Préparation** : l'écran habituel « Où jouez-vous ? » s'ouvre ; les deux fiches de l'IA affichent « ORDINATEUR » et son niveau, l'équipe humaine choisit table, téléphone ou manette Wii comme d'habitude. Le départ lance la course sur le **circuit prédéfini** (pas de création de piste).
+- **Niveau** : celui de la difficulté de la course (facile, moyen, difficile), réglé dans le panneau des réglages. Elle règle déjà la vitesse maximale des deux équipes ; l'IA y ajoute son temps de réaction, sa précision de visée et sa prudence (`server/modes/cpu/cpuLevels.ts`).
+- **Pilote IA** : suit le circuit avec `AutomaticPilot`, contourne les murs, arcs, piliers et pierres annoncées de l'équipe adverse, se décale pour ramasser un bonus tant que son stock est vide, et reprend après une chute.
+- **Copilote IA** : après un délai de réaction, il arme son stock avec POWER puis joue le geste : zone d'accélération posée devant sa voiture, pierre de lance-pierre visée sur la voiture adverse (anticipée selon le niveau), encre sur le pilote adverse. Il attend si l'autre équipe tient le geste partagé, et maintient avec le pilote IA les deux clés de réparation quand sa voiture est tombée.
+- **Pas de triche** : l'IA appelle les mêmes règles que les messages des joueurs (`onPilotInput`, `onPower`, `onSlingshot`, `onBoostGate`, `onPadHold`) ; ses bonus ne viennent que des ramassables, sa vitesse est plafonnée comme celle des humains. Aucun message de la table ou d'un téléphone ne peut la commander, et ses places sont fermées aux téléphones (`JoinRejected` « seat-taken »).
+- **Fin** : tours à parcourir et chronomètre normaux ; l'équipe humaine peut gagner ou perdre. « Rejouer » ramène à l'accueil et libère les places de l'IA.
+- Test : `npm run test:vs-cpu` (règles, réseau et touchers de la table). Code : `server/modes/cpu/`.
 
 ## Priorité des gestes et reprise après réparation
 
@@ -279,6 +291,7 @@ npm run test:network
 npm run test:visuals
 npm run test:tangibles
 npm run test:autopilot
+npm run test:vs-cpu
 npm run test:boost
 npm run test:tangible-touch
 npm run build

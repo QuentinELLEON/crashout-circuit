@@ -74,6 +74,7 @@ export class PhysicsLoop {
     this.rules.updateTrackDeformations(now);
     if (now < s.sessionStartAt) return;
     this.rules.updateAutomaticPilots(now);
+    this.rules.updateCpuTeam(now);
     for (const team of TEAMS) {
       if (s.soloTest && team === 'B') continue;
       const car = s.cars[team], prev = { ...car.pos };
@@ -122,7 +123,9 @@ export class PhysicsLoop {
 
     // Steering scales with speed so the car cannot spin on the spot.
     const grip = Math.max(-1, Math.min(1, car.speed / 100));
-    car.angle += steer * config.turnRate * grip * dt;
+    // La tache d'encre alourdit la direction : la voiture tourne moins vite pendant quelques secondes.
+    const handling = now < car.inkUntil ? config.inkTurnFactor : 1;
+    car.angle += steer * config.turnRate * handling * grip * dt;
 
     const hx = Math.cos(car.angle), hy = Math.sin(car.angle);
     car.pos = { x: car.pos.x + hx * car.speed * dt, y: car.pos.y + hy * car.speed * dt };

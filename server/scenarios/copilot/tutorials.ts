@@ -1,6 +1,6 @@
 /**
  * Parcours guidés du copilote sur téléphone, avec les actions propres aux deux modes.
- * Liens : ScenarioEngine.ts, client-phone/ui/ScenarioPanel.ts.
+ * Liens : server/scenarios/ScenarioEngine.ts, client-phone/ui/ScenarioPanel.ts.
  */
 import type { ItemKind } from '../../types.js';
 import type { Need, ScenarioDefinition, ScenarioStep } from '../scenarioTypes.js';
