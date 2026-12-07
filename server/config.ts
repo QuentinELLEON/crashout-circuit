@@ -38,6 +38,8 @@ const defaults = {
   boostGateLifeS: 8,
   boostDurationS: 2,
   boostGain: 0.8,
+  inkS: 5, // durée de la tache d'encre sur le pilote adverse
+  inkTurnFactor: 0.6, // part de la maniabilité conservée sous l'encre
   ghostS: 3,
   ghostCooldownS: 20,
   destroyDisableS: 10,

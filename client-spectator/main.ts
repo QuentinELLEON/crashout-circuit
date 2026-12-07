@@ -19,6 +19,7 @@ import { drawSpectatorEmotes } from './renderer/emoteLayer.js';
 import { CameraControlsUI } from './ui/CameraControls.js';
 import { EmoteDock } from './ui/EmoteDock.js';
 import { AudienceVote } from './ui/AudienceVote.js';
+import { InkOverlay } from '../client-shared/inkOverlay.js';
 import type { CameraMode, SpectatorView } from './spectatorState.js';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#spectator-canvas')!;
@@ -47,6 +48,8 @@ const scene = new SceneSlot(reason => {
 });
 scene.canvas.id = 'spectator-webgl';
 canvas.after(scene.canvas);
+// La vue cockpit reprend le regard du pilote : sa tache d'encre passe sous les commandes du spectateur.
+const ink = new InkOverlay({ zIndex: 1, after: scene.canvas });
 const viewport = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight) });
 let theme: ThemeId | null = null;
 const modes = { pov: 'cockpit', tps: 'chase', overview: 'overview' } as const;
@@ -155,6 +158,7 @@ function draw(nowPerf: number): void {
   if (message) showIncident(null);
   if (!view.connected || document.hidden) {
     canvas.style.pointerEvents = 'none';
+    ink.update(0, 0, false);
     return;
   }
 
@@ -165,6 +169,7 @@ function draw(nowPerf: number): void {
     travelling.reset(view.followTeam);
     canvas.hidden = true;
     scene.hide();
+    ink.update(0, 0, false);
     return;
   }
   if (snapshot.phase === 'PAUSED' && raceFrameDrawn) {
@@ -178,11 +183,12 @@ function draw(nowPerf: number): void {
   prepareCanvas(vp);
   if (state.phase === 'MAP') {
     scene.hide();
+    ink.update(0, 0, false);
     canvas.style.pointerEvents = 'none';
     plan.drawDraft(ctx, state, vp.w, vp.h);
     return;
   }
-  if (!state.track) { scene.hide(); return; }
+  if (!state.track) { scene.hide(); ink.update(0, 0, false); return; }
 
   if (state.phase === 'RESULT' && !victory) victory = { orbit: new VictoryOrbit(state.track), since: nowPerf };
   const elapsed = victory && !reduced.matches ? nowPerf - victory.since : 0;
@@ -190,6 +196,7 @@ function draw(nowPerf: number): void {
   const raceNow = state.phase === 'PAUSED' ? state.pausedAt : now;
   const rendered3D = renderRaceView(state, poses, vp, raceNow, nowPerf, elapsed, message?.kind);
   if (!rendered3D) scene.hide();
+  ink.update(state.cars[view.followTeam].inkUntil, raceNow, rendered3D && view.mode === 'pov' && (state.phase === 'RACE' || state.phase === 'PAUSED'));
   const map = rendered3D ? null : victory ? victory.orbit.map(vp, elapsed) : camera.transform(vp);
   if (map) plan.draw(ctx, map, state, poses, raceNow, reduced.matches, camera.hoverTeam);
   canvas.style.pointerEvents = !message && (view.mode === 'plan' || view.mode === 'free') ? '' : 'none';

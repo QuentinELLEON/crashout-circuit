@@ -3,7 +3,7 @@
  * Reprend ce que Tutorial.enter fait pour les leçons, mais à partir de données déclaratives.
  * Liens : server/modes/Tutorial.ts, server/scenarios/ScenarioEngine.ts.
  */
-import type { Team } from '../types.js';
+import type { Team, ItemKind } from '../types.js';
 import { config } from '../config.js';
 import { lockTableFormat, playAreaFor } from '../tableStations.js';
 import { generatePreset } from '../track/MapGenerator.js';
@@ -48,7 +48,7 @@ export function restoreCar(rules: GameRules, team: Team): void {
 }
 
 /** Donne ou retire le stock d'une équipe, armé ou non. */
-export function giveStock(rules: GameRules, team: Team, item: 'slingshot' | 'boost' | null, armed: boolean): void {
+export function giveStock(rules: GameRules, team: Team, item: ItemKind | null, armed: boolean): void {
   const car = rules.state.cars[team];
   car.heldItem = item;
   car.itemArmed = false;
@@ -63,7 +63,8 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
   if (setup.driveMode) for (const team of TEAMS) if (s.driveMode[team] !== setup.driveMode) rules.toggleDriveMode(team);
   if (setup.pickup) {
     for (const team of TEAMS) giveStock(rules, team, null, false);
-    for (const p of s.pickups) p.respawnAt = 0;
+    // Tous les ramassables prennent le type demandé : l'étape ne laisse pas de choix aux joueurs.
+    for (const p of s.pickups) { p.respawnAt = 0; p.kind = setup.pickup; }
   }
   if (setup.stock) for (const team of TEAMS) giveStock(rules, team, setup.stock.item, !!setup.stock.armed);
   if (setup.breakdown) {

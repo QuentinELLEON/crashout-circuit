@@ -106,7 +106,7 @@ function drawStart(ctx: Ctx, state: GameState, look: Look): void {
   bothSides(ctx, center, () => {
     ctx.fillStyle = ready ? look.ink : look.ink + '88';
     ctx.font = '800 28px system-ui';
-    ctx.fillText('CRÉER LE CIRCUIT', 28, 36);
+    ctx.fillText(state.vsCpu ? 'LANCER LA COURSE' : 'CRÉER LE CIRCUIT', 28, 36);
     if (!ready) {
       ctx.fillStyle = look.accent;
       ctx.font = '600 21px system-ui';

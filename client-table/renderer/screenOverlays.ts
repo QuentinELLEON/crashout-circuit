@@ -12,7 +12,7 @@ import { drawScenarioMenu } from '../ui/scenarioMenu.js';
 import { themeLook } from '../themes/themes.js';
 import { glow, NEON, plate } from '../themes/neon/neon.js';
 import type { Ctx } from './rendererTypes.js';
-import { START_TABLE_BUTTON, START_PC_BUTTON, START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
+import { START_TABLE_BUTTON, START_VSCPU_BUTTON, START_PC_BUTTON, START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
 import { drawLobbyJoin } from './lobbyJoin.js';
 import type { Renderer } from './Renderer.js';
 
@@ -43,6 +43,7 @@ export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, 
   for (const [button, glyph, label, color] of [
     [START_SCENARIO_BUTTON, 'draw', 'SCÉNARIOS', '#ffce66'],
     [START_TABLE_BUTTON, 'flag', 'COURSE', '#00e5ff'],
+    ...(soloTest?[]:[[START_VSCPU_BUTTON, 'target', 'VS CPU', '#a5ff7a']] as const),
     ...(developerTools?[[START_PC_BUTTON, 'mouse', 'CLAVIER', '#ff4081']] as const:[]),
     ...(tutorialButton?[[START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66']] as const:[]),
   ] as const) drawLobbyButton(ctx, button, glyph, label, color);

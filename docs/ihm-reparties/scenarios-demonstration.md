@@ -2,7 +2,7 @@
 
 > Prépare le remplacement du tutoriel par des **simulations de scénarios guidées** (issue #77). Rédigé le 7 décembre 2026 d'après le cours *IHM réparties* (`IHMRéparties2627_VChristian.pdf`), [requis-ihm-reparties.md](requis-ihm-reparties.md), [perimetres-et-scenarios.md](perimetres-et-scenarios.md) et l'état du code à cette date.
 > Les termes de territoire (**Gr** groupe · **St** stockage · **Pe** personnel · **Pr** privé) et de continuité viennent du cours (diapos 30 à 36 et 50 à 52).
-> Ce que le code fait réellement est marqué **[CODE]** ; ce qui reste à construire ou à vérifier est marqué **[À FAIRE]** ou **[À VÉRIFIER]**. Aucun des scénarios N1 à N9 n'a été joué sur du matériel.
+> Ce que le code fait réellement est marqué **[CODE]** ; ce qui reste à construire ou à vérifier est marqué **[À FAIRE]** ou **[À VÉRIFIER]**. Aucun des scénarios N1 à N10 n'a été joué sur du matériel.
 
 ## 1. Inventaire de ce qui existe déjà
 
@@ -195,6 +195,16 @@ Durées indicatives, rôles tenus par des humains ; tous les autres sont simulé
 3. Révélation du revêtement et tirage de la ligne de départ. *Validation* : circuit prêt.
 
 **Observations** : chaque joueur lit-il le texte qui lui est destiné sans tourner la tête ? les refus sont-ils compris ? **Réussite** : un circuit roulable. **[CODE]** création de circuit (`server/rules/session/trackCreation.ts`, `client-table/renderer/mapCreationScreen.ts`).
+
+### N10 · Sous l'encre
+
+**Notions** : perturbation ciblée entre équipes, retour d'état sur l'écran privé du pilote, tâche compétitive. **Durée** 3 min. Le pilote cyan est sur **téléphone**.
+
+1. Rose ramasse une encre (tous les ramassables en donnent pendant l'étape). *Validation* : ramassage rose.
+2. Le copilote rose touche POWER : pas de geste, la tache part sur le pilote cyan. *Validation* : `inkSplat` sur cyan.
+3. Le pilote cyan répond sur son téléphone à ce qu'il a vu. *Validation* : réponse.
+
+**Observations** : le pilote lit-il la question malgré la tache ? la baisse de maniabilité (60 % de rotation pendant 5 s) est-elle perçue ? **[CODE]** `server/rules/gameplay/ink/inkItem.ts`, `client-shared/inkOverlay.ts`, `server/scenarios/catalog/n10Encre.ts`. **[À VÉRIFIER]** sur un vrai téléphone.
 
 ## 4. Parcours de soutenance (P0)
 

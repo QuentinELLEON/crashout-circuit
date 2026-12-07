@@ -44,7 +44,7 @@ test('scenario catalogue is declarative and every step is validated by a real ev
       assert.ok(!/magicien|\boz\b/i.test(JSON.stringify(step)), `${where} : le Magicien d'Oz est hors périmètre`);
     }
   }
-  assert.deepEqual(SCENARIOS.map(def => def.id), ['N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'P0']);
+  assert.deepEqual(SCENARIOS.map(def => def.id), ['N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0']);
 });
 
 test('the parcours P0 only reuses steps of the other scenarios', () => {

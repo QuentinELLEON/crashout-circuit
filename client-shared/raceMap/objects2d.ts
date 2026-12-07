@@ -65,7 +65,7 @@ function drawPickupsAndStones(ctx: CanvasRenderingContext2D, state: RaceViewStat
     ctx.save();
     ctx.translate(pickup.pos.x, pickup.pos.y);
     ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = pickup.kind === 'boost' ? '#ffe482' : '#f6a4ff';
+    ctx.fillStyle = pickup.kind === 'boost' ? '#ffe482' : pickup.kind === 'ink' ? '#5b3fd0' : '#f6a4ff';
     ctx.fillRect(-10, -10, 20, 20);
     ctx.restore();
   }

@@ -7,6 +7,7 @@ import { isThemeId } from '../protocol/theme.js';
 import { generatePreset } from '../track/MapGenerator.js';
 import { lockTableFormat, playAreaFor, isPhoneStation } from '../tableStations.js';
 import type { GameRules } from '../rules/GameRules.js';
+import { cpuTeamOf } from '../modes/cpu/cpuSeats.js';
 
 /** Applique les commandes de préparation, de départ et de fin de séance. */
 export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
@@ -37,6 +38,9 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
       if (phase !== 'LOBBY') break;
       if (msg.mode === undefined || msg.mode === 'table') rules.enterSetup();
       else if (msg.mode === 'pc' && developerTools) rules.enterMap('pc');
+      break;
+    case 'StartVsCpu':
+      rules.startVsCpu();
       break;
     case 'SetSeatDevice':
       rules.setSeatDevice(msg);
@@ -98,6 +102,9 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
 /** Applique la conduite, les gestes et les appuis permis depuis la table. */
 export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void {
   if (rules.state.soloTest) return;
+  // L'équipe ordinateur ne reçoit d'ordre d'aucun humain : seules ses propres règles la font jouer.
+  const cpu = cpuTeamOf(rules.state);
+  if (cpu && 'team' in msg && msg.team === cpu) return;
   switch (msg.type) {
     case 'PilotInput':
       if ((msg.team === 'A' || msg.team === 'B') && !isPhoneStation(rules.state, msg.team, 'pilot')) {

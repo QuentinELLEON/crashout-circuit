@@ -31,6 +31,7 @@ export function makeCar(team: Team): Car {
     slowUntil: 0,
     boostUntil: 0,
     boostK: 0,
+    inkUntil: 0,
   };
 }
 
@@ -42,6 +43,7 @@ export function createInitialState(): GameState {
     sessionMode: 'race',
     developerTools: false,
     soloTest: false,
+    vsCpu: null,
     driveMode: { A: 'auto', B: 'auto' },
     seats: {
       'A-pilot': { taken: false, connected: false },

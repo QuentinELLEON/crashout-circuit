@@ -1,11 +1,13 @@
 /** Limite la diffusion publique aux données de course nécessaires au rendu. */
 import type { Car, GameState, Vec2 } from '../types.js';
 import type { RaceCar, RaceViewState, SpectatorScenario } from '../protocol/raceView.js';
+import { isPhoneStation } from '../tableStations.js';
 import { scenarioById } from '../scenarios/catalog/index.js';
 
-function carView(car: Car): RaceCar {
+/** La tache d'encre n'est publique que pour un pilote sur téléphone : sur la table elle couvre ses commandes, sur la Wii elle ne se voit pas. */
+function carView(car: Car, phonePilot: boolean): RaceCar {
   const { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil } = car;
-  return { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil };
+  return { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil, inkUntil: phonePilot ? car.inkUntil : 0 };
 }
 
 /** Allège les tracés publics tout en conservant leurs extrémités. */
@@ -37,6 +39,6 @@ export function spectatorState(state: GameState, track: boolean, draft?: RaceVie
     draft: draft && { anchors: draft.anchors, strokes: { A: previewStroke(draft.strokes.A), B: previewStroke(draft.strokes.B) } },
     scenarioBanner: scenarioView(state),
     track: track ? state.track : null, walls, arcs, boostGates, stones, pickups, tangibles,
-    cars: { A: carView(state.cars.A), B: carView(state.cars.B) },
+    cars: { A: carView(state.cars.A, isPhoneStation(state, 'A', 'pilot')), B: carView(state.cars.B, isPhoneStation(state, 'B', 'pilot')) },
     params: { logicalWidth, logicalHeight, wallWidthPx, stoneRadiusPx, lapsToWin, hpMax } };
 }

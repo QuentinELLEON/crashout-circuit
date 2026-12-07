@@ -11,7 +11,7 @@ export type ScenarioStage = 'setup' | 'map' | 'race';
 /** Nomme les événements qui valident une étape : retours de jeu existants, puis événements ajoutés pour les scénarios. */
 export type ScenarioEventKind =
   | 'pickup' | 'itemArmed' | 'stoneWarning' | 'boostGate' | 'boostHit' | 'trackDeformed'
-  | 'repairDone' | 'carDisabled' | 'checkpoint' | 'wallHit'
+  | 'repairDone' | 'carDisabled' | 'checkpoint' | 'wallHit' | 'inkSplat'
   | 'itemStolen' | 'steerLeft' | 'steerRight' | 'driveMode' | 'pedalUsed' | 'paused' | 'resumed'
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'

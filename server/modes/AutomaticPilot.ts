@@ -34,6 +34,9 @@ export class AutomaticPilot {
   /** Impose une voie (décalage signé en px) à une équipe, ou rend sa voie habituelle avec `undefined`. */
   setLane(team: Team, offset: number | undefined): void { if (offset === undefined) delete this.lanes[team]; else this.lanes[team] = offset; }
 
+  /** Indice du segment suivi par la voiture lors du dernier calcul, ou `undefined` avant le premier. */
+  indexOf(team: Team): number | undefined { return this.indices[team]; }
+
   /** Oublie le point de suivi d’une voiture repositionnée ou réparée. */
   forget(team: Team): void { delete this.indices[team]; }
 

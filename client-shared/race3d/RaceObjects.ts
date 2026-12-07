@@ -35,6 +35,7 @@ export class RaceObjects {
   private readonly idlePylon = new MeshBasicMaterial({ color: 0x77748a });
   private readonly violet = new MeshBasicMaterial({ color: 0xddb1ff });
   private readonly yellow = new MeshBasicMaterial({ color: 0xffd157 });
+  private readonly ink = new MeshBasicMaterial({ color: 0x4a2fc0 });
   private readonly impact = new MeshBasicMaterial({ color: 0xff7857 });
   private readonly wall = this.pool(() => new Mesh(this.box, this.orange));
   private readonly columnShape = new CylinderGeometry(6, 10, 1, 8);
@@ -98,7 +99,7 @@ export class RaceObjects {
       if (retro) {
         m.material = this.mysteryPaints![p.kind === 'boost' ? 'boost' : 'other'];
         m.scale.setScalar(18);
-      } else m.material = p.kind === 'boost' ? this.yellow : this.violet;
+      } else m.material = p.kind === 'boost' ? this.yellow : p.kind === 'ink' ? this.ink : this.violet;
       m.rotation.y = reduced ? 0 : now * .002;
       m.position.set(p.pos.x, 14 + (reduced ? 0 : 3 * Math.sin(now * .003 + p.id)), p.pos.y);
     }

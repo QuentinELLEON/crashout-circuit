@@ -21,6 +21,8 @@ import * as tutorialFlow from './session/tutorialFlow.js';
 import * as scenarioFlow from './session/scenarioFlow.js';
 import * as sessionControl from './session/sessionControl.js';
 import * as seatSetup from './session/seatSetup.js';
+import * as vsCpuFlow from '../modes/cpu/vsCpuFlow.js';
+import type { CpuTeam } from '../modes/cpu/CpuTeam.js';
 import * as driving from './gameplay/driving.js';
 import * as armedItems from './gameplay/armedItems.js';
 import * as legacyAbilities from './gameplay/legacyAbilities.js';
@@ -61,6 +63,8 @@ export class GameRules {
   /** Dernier scénario terminé ou arrêté : son journal reste téléchargeable jusqu'au suivant. */
   scenarioArchive: ScenarioEngine | null = null;
   automaticPilot = new AutomaticPilot();
+  /** Équipe jouée par l'ordinateur pendant une partie VS CPU ; null sinon. */
+  cpu: CpuTeam | null = null;
   /** Mode solo imposé au démarrage du serveur : resetToLobby y revient, sinon le solo lancé depuis l'accueil se termine. */
   soloByDefault = false;
 
@@ -101,6 +105,12 @@ export class GameRules {
   setSeatDevice(msg: SetSeatDeviceMsg): void { seatSetup.setSeatDevice(this, msg); }
   /** Enregistre la manette Wii ouverte par la table pour le pilote d'une équipe. */
   setWiimote(msg: SetWiimoteMsg): void { seatSetup.setWiimote(this, msg); }
+  /** Ouvre la préparation d'une partie contre l'ordinateur ; refuse si aucune équipe n'a ses deux places libres. */
+  startVsCpu(): boolean { return vsCpuFlow.startVsCpu(this); }
+  /** Lance la course VS CPU sur le circuit prédéfini une fois les postes humains prêts. */
+  startVsCpuRace(): void { vsCpuFlow.startVsCpuRace(this); }
+  /** Fait jouer l'équipe ordinateur (conduite, bonus, réparation) pendant la course. */
+  updateCpuTeam(now: number): void { this.cpu?.tick(now); }
   /** Quitte la préparation pour la création du circuit lorsque tous les joueurs annoncés sont connectés. */
   confirmSetup(): void { seatSetup.confirmSetup(this); }
   /** Prépare la création à deux équipes et réinitialise les points, les tracés et les objets de session. */
