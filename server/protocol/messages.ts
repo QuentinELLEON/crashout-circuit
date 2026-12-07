@@ -152,6 +152,31 @@ export interface TutorialSkipMsg extends BaseMsg {
 /** Décrit le passage du tutoriel à une course normale dans le protocole partagé. */
 export interface TutorialRaceMsg extends BaseMsg { type: 'TutorialRace' }
 
+/** Lance un scénario guidé du menu SCÉNARIOS en démonstration ou en évaluation. */
+export interface StartScenarioMsg extends BaseMsg {
+  type: 'StartScenario';
+  id: string;
+  mode: 'demo' | 'eval';
+}
+
+/** Pilote le scénario en cours : « Passer » d'une équipe, aide, observation de l'animateur ou arrêt. */
+export interface ScenarioControlMsg extends BaseMsg {
+  type: 'ScenarioControl';
+  action: 'skip' | 'aid' | 'note' | 'stop';
+  team?: Team;
+  /** Niveau d'aide de 0 à 4 pour `aid`. */
+  level?: number;
+  /** Observation libre (200 caractères au plus) pour `note`. */
+  text?: string;
+}
+
+/** Réponse d'une équipe à la question de compréhension affichée par le scénario. */
+export interface ScenarioAnswerMsg extends BaseMsg {
+  type: 'ScenarioAnswer';
+  team: Team;
+  choice: number;
+}
+
 /** Décrit la pause ou la reprise dans le protocole partagé. */
 export interface PauseMsg extends BaseMsg {
   type: 'Pause';
@@ -321,6 +346,9 @@ export type ClientMessage =
   | StartTutorialMsg
   | TutorialSkipMsg
   | TutorialRaceMsg
+  | StartScenarioMsg
+  | ScenarioControlMsg
+  | ScenarioAnswerMsg
   | PauseMsg
   | ToggleDriveModeMsg
   | TangibleMovedMsg

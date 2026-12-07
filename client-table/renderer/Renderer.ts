@@ -6,11 +6,12 @@
  * Référencé par client-table/gesture/GestureRecognizer.ts, client-table/main.ts, scripts/acceptance.ts.
  * Façade : les couches par thème et la composition des écrans (render) restent ici ; les écrans et surcouches sont dans client-table/renderer/ (chaque méthode délègue à une fonction du même nom).
  */
-import type { GameState, Team } from '../../server/types.js';
+import type { GameState, ScenarioMode, Team } from '../../server/types.js';
 import { HUD } from '../ui/HUD.js';
 import { type View, type SlingPreview } from '../view.js';
 import { type Icon } from '../ui/icons.js';
 import { drawTutorial } from '../ui/TutorialOverlay.js';
+import { drawScenario } from '../ui/ScenarioOverlay.js';
 import { TangibleTransitions } from '../ui/TangibleTransitions.js';
 import { playFeedback } from '../sound/Sound.js';
 import { ScrapBackdrop } from '../themes/scrap/ScrapBackdrop.js';
@@ -36,7 +37,7 @@ import * as screenOverlays from './screenOverlays.js';
 import * as mapCreationScreen from './mapCreationScreen.js';
 
 // Réexports : les noms publics gardent leur chemin d’import.
-export { START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, DRIVE_MODE_BUTTONS, DRIVE_MODE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
+export { START_TABLE_BUTTON, START_PC_BUTTON, START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, DRIVE_MODE_BUTTONS, DRIVE_MODE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
 
 /** Compose les écrans de la table et choisit les couches de piste, d’objets, de voitures et d’interface selon la phase. */
 
@@ -117,9 +118,9 @@ export class Renderer {
     else (industrial?this.scrapBackdrop:this.backdrop).draw(ctx,this.time,view.reducedMotion,state?.phase==='MAP');
     if (!state) return;
 
-    if (state.phase === 'LOBBY') { vehicles.clear(); objects.clearPickups(); this.drawLobby(ctx, state.developerTools, state.seats, state.soloTest); return; }
-    if (state.phase === 'SETUP') { vehicles.clear(); objects.clearPickups(); drawSetup(ctx, state, this.setupLinks, this.theme, this.time, view.wiimotes); return; }
-    if (state.phase === 'MAP') { vehicles.clear(); objects.clearPickups(); this.drawMap(ctx, state, view);  return; }
+    if (state.phase === 'LOBBY') { vehicles.clear(); objects.clearPickups(); this.drawLobby(ctx, state.developerTools, state.seats, state.soloTest, view.scenarioMenu, state.tutorialButton); return; }
+    if (state.phase === 'SETUP') { vehicles.clear(); objects.clearPickups(); drawSetup(ctx, state, this.setupLinks, this.theme, this.time, view.wiimotes); drawScenario(ctx, state, this.reducedMotion ? 0 : this.time); return; }
+    if (state.phase === 'MAP') { vehicles.clear(); objects.clearPickups(); this.drawMap(ctx, state, view); drawScenario(ctx, state, this.reducedMotion ? 0 : this.time); return; }
     if (state.phase !== 'READY' && state.phase !== 'RACE' && state.phase !== 'PAUSED' && state.phase !== 'RESULT') return;
     const now = state.phase === 'PAUSED' ? state.pausedAt : view.now();
 
@@ -160,6 +161,7 @@ export class Renderer {
     if (state.phase === 'PAUSED') { this.drawPaused(ctx); this.drawPauseButton(ctx, 'REPRENDRE'); }
     if (state.phase === 'RESULT') this.drawResult(ctx, state);
     drawTutorial(ctx, state, this.reducedMotion ? 0 : this.time, DRIVE_MODE_BUTTONS);
+    drawScenario(ctx, state, this.reducedMotion ? 0 : this.time);
 
   }
 
@@ -176,8 +178,8 @@ export class Renderer {
   /** Indique la panne au poste de la voiture concernée avec une lecture orientée vers ses joueurs. */
   drawDisabledAlerts(ctx: Ctx, state: GameState): void { raceOverlays.drawDisabledAlerts(this, ctx, state); }
   /** Dessine l’accueil et ses boutons sans révéler les modes de test lors d’une séance publique. */
-  drawLobby(ctx: Ctx, developerTools?: boolean, seats?: GameState['seats'], soloTest = false): void {
-    screenOverlays.drawLobby(this, ctx, developerTools, seats, soloTest);
+  drawLobby(ctx: Ctx, developerTools?: boolean, seats?: GameState['seats'], soloTest = false, menu?: { open: boolean; mode: ScenarioMode }, tutorialButton = false): void {
+    screenOverlays.drawLobby(this, ctx, developerTools, seats, soloTest, menu, tutorialButton);
   }
   /** Affiche les feux de départ une fois les postes du tutoriel prêts. */
   drawCountdown(ctx: Ctx, state: GameState, now: number): void { screenOverlays.drawCountdown(this, ctx, state, now); }

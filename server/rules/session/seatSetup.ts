@@ -51,6 +51,7 @@ export function enterSetup(rules: GameRules): void {
 export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
   const s = rules.state;
   if (s.phase !== 'SETUP' || !isSeatId(msg.seat) || !deviceAllowed(msg.seat, msg.device)) return;
+  rules.scenario?.emit({ kind: 'deviceChosen', team: msg.seat.startsWith('A-') ? 'A' : 'B', seat: msg.seat });
   if (s.seatDevices[msg.seat] === msg.device) return;
   s.seatDevices[msg.seat] = msg.device;
   rules.host.broadcastFull();
@@ -59,5 +60,6 @@ export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
 /** Ouvre la création du circuit, à condition que tous les joueurs annoncés hors de la table soient connectés. */
 export function confirmSetup(rules: GameRules): void {
   if (rules.state.phase !== 'SETUP' || seatsWaiting(rules.state).length) return;
+  if (rules.scenario?.onSetupConfirmed()) return;
   rules.enterMap('table');
 }

@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 import { TEAM_COLOR, TEAM_NAME } from '../view.js';
 import { themeLook, type ThemeId } from '../themes/themes.js';
 import { armedPickup } from '../../server/rules/armedPickup.js';
-import { drawGestureDemo } from './TutorialGestures.js';
+import { drawGestureDemo } from '../../client-shared/ui/gestureDemos.js';
 import { lessonOf, type Lesson } from '../../client-shared/tutorialLessons.js';
 import { isPhoneStation, tablePanels } from '../../server/tableStations.js';
 
@@ -23,13 +23,13 @@ type Ctx = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
 /** Distingue les commandes et l’orientation du pilote et du copilote. */
 type Role = 'pilot' | 'copilot';
-const CARD = { w: 390, h: 144 };
+export const CARD = { w: 390, h: 144 };
 /** Place la carte d’aide à côté du poste concerné en respectant son orientation. */
-function cardAt(team: Team, role: Role): PanelLayout {
+export function cardAt(team: Team, role: Role): PanelLayout {
   const panel=panelOf(team,role);
   return {...panel,cx:role==='pilot'?740:1220,cy:panel.cy<LOGICAL_H/2?145:935};
 }
-const SKIP: Rect = { x: 90, y: -65, w: 88, h: 28 };
+export const SKIP: Rect = { x: 90, y: -65, w: 88, h: 28 };
 export const TUTORIAL_END_BUTTON: Rect = { x: LOGICAL_W/2-200,y:LOGICAL_H/2-45,w:400,h:90 };
 /** Associe le toucher du tutoriel au passage d’étape d’une équipe ou au départ de création. */
 export type TutorialButton = { kind:'skip';team:Team } | {kind:'end'};
@@ -62,7 +62,7 @@ export function inTutorialCard(state:GameState,p:Vec2):boolean {
 }
 
 /** Répartit les mots sur plusieurs lignes sans dépasser la largeur disponible. */
-function wrap(ctx:Ctx,text:string,width:number):string[]{const lines:string[]=[];let line='';for(const word of text.split(' ')){const next=line?`${line} ${word}`:word;if(line&&ctx.measureText(next).width>width){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;}
+export function wrap(ctx:Ctx,text:string,width:number):string[]{const lines:string[]=[];let line='';for(const word of text.split(' ')){const next=line?`${line} ${word}`:word;if(line&&ctx.measureText(next).width>width){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;}
 
 /** Affiche les repères de couleur et de rôle aux quatre places pendant la création. */
 export function drawStationLabels(ctx:Ctx,theme:ThemeId,state:GameState):void {
@@ -92,7 +92,7 @@ export function drawTutorial(ctx:Ctx,state:GameState,now:number,driveMode:Record
   }
 }
 /** Donne la position du contrôle d'étape lorsqu'aucun poste pilote n'est affiché. */
-function sharedSkip(team: Team): Rect {
+export function sharedSkip(team: Team): Rect {
   return { x: 12, y: team === 'A' ? 770 : 250, w: 108, h: 46 };
 }
 

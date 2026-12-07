@@ -3,15 +3,16 @@
  * Liens : client-table/ui/icons.ts, client-table/ui/HUD.ts.
  * Fonctions appelées par les méthodes de Renderer (server/Renderer.ts), qui garde l'état et délègue ici.
  */
-import type { GameState } from '../../server/types.js';
+import type { GameState, ScenarioMode } from '../../server/types.js';
 import { LOGICAL_W, LOGICAL_H } from '../../server/layout.js';
 import { TEAM_COLOR } from '../view.js';
 import { icon, type Icon } from '../ui/icons.js';
 import { tutorialIdentifying } from '../ui/TutorialOverlay.js';
+import { drawScenarioMenu } from '../ui/scenarioMenu.js';
 import { themeLook } from '../themes/themes.js';
 import { glow, NEON, plate } from '../themes/neon/neon.js';
 import type { Ctx } from './rendererTypes.js';
-import { START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
+import { START_TABLE_BUTTON, START_PC_BUTTON, START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
 import { drawLobbyJoin } from './lobbyJoin.js';
 import type { Renderer } from './Renderer.js';
 
@@ -28,7 +29,8 @@ function drawLobbyButton(ctx: Ctx, button: { x: number; y: number; w: number; h:
 }
 
 /** Dessine l’accueil et ses boutons sans révéler les modes de test lors d’une séance publique. */
-export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, seats?: GameState['seats'], soloTest = false): void {
+export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, seats?: GameState['seats'], soloTest = false, menu?: { open: boolean; mode: ScenarioMode }, tutorialButton = false): void {
+  if (menu?.open && !soloTest) { drawScenarioMenu(ctx, menu.mode); return; }
   ctx.save(); ctx.textAlign = 'center';
   for (const rot of [0, Math.PI]) {
     ctx.save(); ctx.translate(LOGICAL_W / 2, LOGICAL_H / 2); ctx.rotate(rot);
@@ -39,9 +41,10 @@ export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, 
     ctx.fillStyle = '#96bacd'; ctx.font = '500 22px monospace'; ctx.fillText('C I R C U I T', 0, -165); ctx.restore();
   }
   for (const [button, glyph, label, color] of [
-    [START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66'],
+    [START_SCENARIO_BUTTON, 'draw', 'SCÉNARIOS', '#ffce66'],
     [START_TABLE_BUTTON, 'flag', 'COURSE', '#00e5ff'],
     ...(developerTools?[[START_PC_BUTTON, 'mouse', 'CLAVIER', '#ff4081']] as const:[]),
+    ...(tutorialButton?[[START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66']] as const:[]),
   ] as const) drawLobbyButton(ctx, button, glyph, label, color);
   ctx.restore();
   // Le QR du salon reste accessible à côté des commandes de lancement.

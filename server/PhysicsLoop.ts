@@ -58,6 +58,7 @@ export class PhysicsLoop {
 
     this.rules.tickMap(now);
     this.rules.tickTangiblePlacement(now);
+    this.rules.scenario?.tick(now);
 
     if (s.phase === 'RACE' && s.track) {
       this.rules.expire(now);

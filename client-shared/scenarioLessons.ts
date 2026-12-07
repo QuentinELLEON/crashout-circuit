@@ -1,0 +1,89 @@
+/**
+ * Consignes des scénarios guidés partagées entre la table, les téléphones et /admin : texte par rôle et par équipe,
+ * démonstration, progression commune et question de l'étape. Généralise client-shared/tutorialLessons.ts.
+ * Liens : server/scenarios/catalog/index.ts, server/protocol/gameState.ts (ScenarioState), client-shared/seatLabels.ts.
+ * Référencé par client-table/ui/ScenarioOverlay.ts, client-phone/pilot/PilotScreen.ts, client-phone/copilot/CopilotScreen.ts, client-admin/main.ts.
+ */
+import type { GameState, ScenarioQuestion, SeatId, Team } from '../server/types.js';
+import type { Role } from '../server/layout.js';
+import { scenarioById } from '../server/scenarios/catalog/index.js';
+import type { ScenarioDefinition, ScenarioDemo, ScenarioStep } from '../server/scenarios/scenarioTypes.js';
+import { TEAM_LABEL } from './seatLabels.js';
+
+/** Consigne affichée à un poste : titre de l'étape, texte, complément et démonstration. */
+export interface ScenarioCard {
+  scenario: string;
+  title: string;
+  step: number;
+  total: number;
+  text: string;
+  hint?: string;
+  demo?: ScenarioDemo;
+}
+
+/** Progression commune lue sur la table : rien de privé, seulement l'étape et l'avancement de chaque équipe. */
+export interface ScenarioProgress {
+  title: string;
+  step: number;
+  total: number;
+  finished: boolean;
+  teams: Record<Team, { done: boolean; ratio: number }>;
+}
+
+const other = (team: Team): Team => (team === 'A' ? 'B' : 'A');
+
+/** Remplace `{team}` et `{other}` par les noms de couleur en minuscules. */
+function fill(text: string, team: Team): string {
+  return text.replace(/\{team\}/g, TEAM_LABEL[team].toLowerCase()).replace(/\{other\}/g, TEAM_LABEL[other(team)].toLowerCase());
+}
+
+/** Retrouve la définition du scénario en cours, ou undefined hors scénario. */
+export function scenarioDefinition(state: GameState): ScenarioDefinition | undefined {
+  return state.scenario ? scenarioById(state.scenario.id) : undefined;
+}
+
+/** Étape courante du scénario, ou undefined une fois le scénario terminé. */
+export function currentScenarioStep(state: GameState): ScenarioStep | undefined {
+  const sc = state.scenario;
+  return sc && !sc.finished ? scenarioDefinition(state)?.steps[sc.step] : undefined;
+}
+
+/** Consigne du poste ; absente en mode Évaluation, où l'animateur lit la consigne et où rien n'est affiché aux participants. */
+export function scenarioCard(state: GameState, team: Team, role: Role): ScenarioCard | null {
+  const sc = state.scenario, def = scenarioDefinition(state);
+  if (!sc || !def || sc.mode !== 'demo') return null;
+  const base = { scenario: def.id, step: Math.min(sc.step + 1, def.steps.length), total: def.steps.length };
+  const step = currentScenarioStep(state);
+  if (!step) return { ...base, title: def.title, text: 'Scénario terminé.' };
+  if (sc.teams[team].done) {
+    return { ...base, title: step.title, text: 'Votre équipe a terminé cette étape.', hint: 'En attente de l’autre équipe.' };
+  }
+  const own = step.byTeam?.[team];
+  const hint = own?.hint ?? step.text.hint;
+  return { ...base, title: step.title, text: fill(own?.[role] ?? step.text[role], team), ...(hint ? { hint: fill(hint, team) } : {}), ...(step.demo ? { demo: step.demo } : {}) };
+}
+
+/** Avancement partagé des deux équipes pour l'étape courante. */
+export function scenarioProgress(state: GameState): ScenarioProgress | null {
+  const sc = state.scenario, def = scenarioDefinition(state);
+  if (!sc || !def) return null;
+  const step = currentScenarioStep(state);
+  const ratio = (team: Team): number => {
+    if (!step || sc.finished) return 1;
+    const needs = step.needs.filter(need => !need.team || need.team === team);
+    if (!needs.length) return sc.teams[team].done ? 1 : 0;
+    const got = needs.reduce((sum, need) => sum + Math.min(1, sc.teams[team].progress[step.needs.indexOf(need)] / (need.count ?? 1)), 0);
+    return got / needs.length;
+  };
+  return { title: def.title, step: Math.min(sc.step + 1, def.steps.length), total: def.steps.length, finished: sc.finished,
+    teams: { A: { done: sc.finished || sc.teams.A.done, ratio: ratio('A') }, B: { done: sc.finished || sc.teams.B.done, ratio: ratio('B') } } };
+}
+
+/** Question posée à l'équipe sur l'appareil demandé, ou null. */
+export function scenarioQuestion(state: GameState, team: Team, device: 'table' | 'phone'): ScenarioQuestion | null {
+  const question = state.scenario?.question;
+  return question && question.team === team && question.device === device ? question : null;
+}
+
+/** Message ciblé (« bonus volé ») déposé sur ce poste, ou chaîne vide. */
+export const scenarioNotice = (state: GameState, seat: SeatId): string => state.scenario?.notice[seat] ?? '';

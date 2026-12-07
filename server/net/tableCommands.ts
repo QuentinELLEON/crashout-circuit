@@ -58,6 +58,15 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
     case 'TutorialRace':
       rules.tutorialRace();
       break;
+    case 'StartScenario':
+      rules.startScenario(msg.id, msg.mode);
+      break;
+    case 'ScenarioControl':
+      rules.scenarioControl(msg);
+      break;
+    case 'ScenarioAnswer':
+      rules.scenario?.answer(msg.team, msg.choice);
+      break;
     case 'TutorialSkip':
       rules.tutorialSkip(msg.team);
       break;

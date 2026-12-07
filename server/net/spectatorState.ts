@@ -1,6 +1,7 @@
 /** Limite la diffusion publique aux données de course nécessaires au rendu. */
 import type { Car, GameState, Vec2 } from '../types.js';
-import type { RaceCar, RaceViewState } from '../protocol/raceView.js';
+import type { RaceCar, RaceViewState, SpectatorScenario } from '../protocol/raceView.js';
+import { scenarioById } from '../scenarios/catalog/index.js';
 
 function carView(car: Car): RaceCar {
   const { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil } = car;
@@ -14,6 +15,15 @@ function previewStroke(points: readonly Vec2[] | null): readonly Vec2[] | null {
   return Array.from({ length: maxPoints }, (_, index) => points[Math.round(index * (points.length - 1) / (maxPoints - 1))]);
 }
 
+/** Réduit l'état du scénario à ce que le public peut voir. */
+function scenarioView(state: GameState): SpectatorScenario | null {
+  const sc = state.scenario, def = sc && scenarioById(sc.id);
+  if (!sc || !def) return null;
+  const step = def.steps[sc.step];
+  return { id: def.id, title: def.title, mode: sc.mode, step: Math.min(sc.step + 1, def.steps.length), total: def.steps.length,
+    stepTitle: sc.mode === 'demo' && step ? step.title : null, finished: sc.finished };
+}
+
 export function spectatorState(state: GameState, track: boolean, draft?: RaceViewState['draft']): RaceViewState {
   const { phase, theme, soloTest, trackVersion, pausedAt, winner, sessionStartAt, raceDeadline,
     walls, arcs, boostGates, stones, pickups, params } = state;
@@ -25,6 +35,7 @@ export function spectatorState(state: GameState, track: boolean, draft?: RaceVie
   }
   return { phase, theme, soloTest, trackVersion, pausedAt, winner, sessionStartAt, raceDeadline,
     draft: draft && { anchors: draft.anchors, strokes: { A: previewStroke(draft.strokes.A), B: previewStroke(draft.strokes.B) } },
+    scenarioBanner: scenarioView(state),
     track: track ? state.track : null, walls, arcs, boostGates, stones, pickups, tangibles,
     cars: { A: carView(state.cars.A), B: carView(state.cars.B) },
     params: { logicalWidth, logicalHeight, wallWidthPx, stoneRadiusPx, lapsToWin, hpMax } };

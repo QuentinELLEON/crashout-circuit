@@ -207,6 +207,42 @@ export interface TutorialState {
   finished: boolean;
 }
 
+/** Distingue la démonstration (acteurs simulés, consignes visibles) de l'évaluation (humains, aucun indice visible). */
+export type ScenarioMode = 'demo' | 'eval';
+
+/** Conserve la progression d'une équipe dans l'étape courante d'un scénario guidé. */
+export interface ScenarioTeamProgress {
+  /** L'équipe a validé tous les événements attendus (ou utilisé « Passer »). */
+  done: boolean;
+  /** Nombre d'occurrences déjà vues pour chaque événement attendu, dans l'ordre de l'étape. */
+  progress: number[];
+  /** Niveau d'aide courant, de 0 (aucune aide) à 4 (assistance technique). */
+  aid: number;
+}
+
+/** Question de compréhension posée à une équipe sur la table ou sur son téléphone. */
+export interface ScenarioQuestion {
+  id: string;
+  text: string;
+  choices: string[];
+  team: Team;
+  device: 'table' | 'phone';
+}
+
+/** Réunit la progression commune des deux équipes dans un scénario guidé (étapes validées par des événements réels). */
+export interface ScenarioState {
+  id: string;
+  mode: ScenarioMode;
+  /** Identifiants des étapes, dans l'ordre ; `step` vaut leur nombre une fois le scénario terminé. */
+  steps: string[];
+  step: number;
+  teams: Record<Team, ScenarioTeamProgress>;
+  finished: boolean;
+  question: ScenarioQuestion | null;
+  /** Message ciblé affiché une seule fois sur le téléphone d'un poste (par exemple « bonus volé »). */
+  notice: Partial<Record<SeatId, string>>;
+}
+
 /** Décrit les réglages de jeu et les dimensions transmis aux clients avec l’état. */
 export interface GameParams {
   difficulty: Difficulty;
@@ -310,4 +346,8 @@ export interface GameState {
   testMode: { invincible: boolean; allItems: boolean };
   /** Non-null during the guided tutorial (phase RACE, no laps, no damage). */
   tutorial: TutorialState | null;
+  /** Non-null pendant un scénario guidé (menu SCÉNARIOS, issue #77) ; le tutoriel reste exclusif de celui-ci. */
+  scenario: ScenarioState | null;
+  /** Le bouton TUTORIEL de l'accueil n'apparaît que si ce réglage serveur est actif (voir TUTORIAL_BUTTON_ENABLED). */
+  tutorialButton: boolean;
 }

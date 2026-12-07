@@ -17,6 +17,7 @@ export function onPadHold(rules: GameRules, msg: PadHoldMsg): void {
   if (!pad) return;
   pad.held = !!msg.on;
   pad.startedAt = pad.held ? rules.now : 0;
+  if (pad.held) rules.scenario?.noteHuman(msg.team, msg.role);
   if (pad.held && rules.state.phase === 'RACE' && rules.state.tutorial) {
     const wasIdentifying = rules.tutorialIdentifying();
     rules.tutorial?.onStation(msg.team, msg.role);

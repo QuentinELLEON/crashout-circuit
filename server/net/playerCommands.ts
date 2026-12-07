@@ -47,6 +47,9 @@ export function handlePlayerCommand(rules: GameRules, seat: SeatId, msg: ClientM
     case 'Power':
       if (!pilot) rules.onPower(team, { ...msg, team, role: 'copilot' });
       break;
+    case 'ScenarioAnswer':
+      rules.scenario?.answer(team, msg.choice);
+      break;
     case 'TangibleControl':
     case 'TangibleRemoved':
       if (!pilot) applyCopilotTangible(rules, msg);

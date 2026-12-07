@@ -18,6 +18,7 @@ import { requestVibration } from './pickupVibration.js';
 import { AccessiblePlacement } from './placement/AccessiblePlacement.js';
 import { copilotMenu } from './copilotMenu.js';
 import { SlingshotPull } from './SlingshotPull.js';
+import { ScenarioPanel } from '../ui/ScenarioPanel.js';
 
 const ITEM_LABEL = { boost: 'Boost', slingshot: 'Lance-pierre' } as const;
 const PICKUP_ALERT_MS = 2_000;
@@ -40,6 +41,7 @@ export class CopilotScreen {
   private readonly placement;
   private readonly sling;
   private readonly menu;
+  private readonly scenario;
   private pickupTimeout: ReturnType<typeof setTimeout> | undefined;
   private visibleSince = -Infinity;
   private followingPickups = false;
@@ -91,13 +93,14 @@ export class CopilotScreen {
     stationHome.append(station);
     this.placement = new AccessiblePlacement(session, seat, station, stationHome);
     this.sling = new SlingshotPull(session);
+    this.scenario = new ScenarioPanel(team, 'copilot', msg => session.send(msg));
     this.menu = copilotMenu(this.placement.modeControl, this.tangibles.root);
     const header = document.createElement('header');
     const title = document.createElement('h1');
     title.textContent = 'Copilote · ' + TEAM_LABEL[team];
     header.className = 'copilot-header';
     header.append(title, this.menu.root);
-    this.root.append(header, this.lesson, this.sling.root, stationHome, this.placement.root);
+    this.root.append(header, this.scenario.root, this.lesson, this.sling.root, stationHome, this.placement.root);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.suspend);
   }
@@ -130,6 +133,7 @@ export class CopilotScreen {
     const lesson = mobileLesson(state, team, 'copilot');
     if (lesson !== this.lesson.textContent) this.lesson.textContent = lesson;
     this.lesson.hidden = !lesson;
+    this.scenario.update(state);
     this.repair.button.disabled = !canPlay;
     if (!canPlay) {
       this.repair.release();
@@ -185,6 +189,7 @@ export class CopilotScreen {
 
   /** Relâche la réparation et retire l'écran à la fin de la course. */
   close(): void {
+    this.scenario.close();
     this.suspend();
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pagehide', this.suspend);

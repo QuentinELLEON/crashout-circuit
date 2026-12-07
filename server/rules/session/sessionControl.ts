@@ -37,6 +37,7 @@ export function togglePause(rules: GameRules): void {
     rules.pausedAt = rules.now;
     s.pausedAt = rules.pausedAt;
     rules.releaseAllPads();
+    rules.scenario?.emit({ kind: 'paused' });
     rules.host.transition('PAUSED');
     rules.host.broadcastFull();
   } else if (s.phase === 'PAUSED') {
@@ -59,6 +60,7 @@ export function togglePause(rules: GameRules): void {
     rules.pausedAt = 0;
     s.pausedAt = 0;
     rules.host.transition('RACE');
+    rules.scenario?.emit({ kind: 'resumed' });
     rules.host.broadcastFull();
   }
 }
@@ -90,6 +92,9 @@ export function resetToLobby(rules: GameRules): void {
   s.testMode = { invincible: false, allItems: false };
   s.tutorial = null;
   rules.tutorial = null;
+  if (rules.scenario) { rules.scenario.stop(); rules.scenarioArchive = rules.scenario; }
+  s.scenario = null;
+  rules.scenario = null;
   s.params.armWindowS = config.armWindowS;
   s.mapDeadline = 0;
   rules.generating = false;

@@ -107,6 +107,21 @@ const handleRequest: RequestListener = (req, res) => {
     return;
   }
 
+  // Journal du scénario guidé : JSON, ou CSV avec ?format=csv (téléchargement depuis /admin).
+  if (url.pathname === '/api/scenario-log') {
+    if (!hostAccess.authorize(req, res, url, encrypted(req))) return;
+    const engine = gameServer.rules.scenario ?? gameServer.rules.scenarioArchive;
+    gameServer.rules.scenarioEvent({ kind: 'logDownloaded' });
+    if (url.searchParams.get('format') === 'csv') {
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="journal-scenario.csv"', 'Cache-Control': 'no-store' });
+      res.end(engine?.csv() ?? '');
+      return;
+    }
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(engine?.log ?? []));
+    return;
+  }
+
   // Vite emits shared bundles under /assets/ for all three pages
   if (url.pathname.startsWith('/assets/')) {
     if (serveStatic(res, resolve(CLIENTS_ROOT, url.pathname.slice(1)),req.headers.range)) return;
@@ -150,6 +165,7 @@ const handleSpectatorRequest: RequestListener = (req, res) => {
 function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): void {
   if (url.pathname === '/api/spectator') {
     spectators.connect(req, res, url.searchParams.get('room'), url.searchParams.get('voter'));
+    if (spectators.enabled && url.searchParams.get('room') === gameServer.room) gameServer.rules.scenarioEvent({ kind: 'spectatorJoined' });
     return;
   }
   if (url.pathname === '/api/spectator/emotes') {
