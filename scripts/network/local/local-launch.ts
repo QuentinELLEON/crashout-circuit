@@ -31,6 +31,8 @@ try {
   const response = await fetch(url + '/');
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.match(await response.text(), /<canvas id="canvas"/, 'la racine normale sert la table');
+  assert.equal((await fetch(url + '/test')).status, 404);
   const admin = await fetch(url + '/api/admin');
   assert.equal(admin.status, 200);
   assert.equal((await fetch(url + '/oz')).status, 200);
@@ -90,8 +92,67 @@ try {
     assert.equal(after.checkIP('192.0.2.11'), undefined);
     console.log('✓ Changement d’adresse : QR actualisé et certificat remplacé sans redémarrer');
   } finally { network.https.close(); }
+  await verifySoloLinks(dir);
 } finally {
   child.kill();
   await exit;
   rmSync(dir, { recursive: true, force: true });
+}
+
+/** Démarre le serveur solo avec une interface contrôlée pour vérifier la republication réelle des liens. */
+async function verifySoloLinks(caDir: string): Promise<void> {
+  const script = `
+    const os = require('node:os');
+    let address = '192.0.2.11';
+    os.networkInterfaces = () => ({ 'Wi-Fi': [{ family: 'IPv4', internal: false, address }] });
+    require('node:module').syncBuiltinESMExports();
+    process.on('message', next => { address = next; });
+    import('./dist/server/index.js');
+  `;
+  const solo = spawn(process.execPath, ['--input-type=commonjs', '-e', script], {
+    env: { ...process.env, PORT: '0', CRASHOUT_LOCAL_HTTPS_PORT: '0', CRASHOUT_LOCAL_CA_DIR: caDir,
+      CRASHOUT_LOCAL_NETWORK: '1', CRASHOUT_SOLO_TEST: '1', CRASHOUT_DEV_TOOLS: '1', CRASHOUT_SPECTATORS: '1' },
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+  });
+  const done = once(solo, 'exit');
+  let logs = '';
+  solo.stdout!.on('data', data => { logs += data; });
+  solo.stderr!.on('data', data => { logs += data; });
+  const origin = () => logs.match(/Local:\s+(http:\/\/localhost:\d+)/)?.[1];
+  try {
+    for (let i = 0; i < 120 && !origin(); i++) await wait(50);
+    const local = origin();
+    assert.ok(local, 'le serveur solo annonce son adresse');
+    const session = async () => (await fetch(local + '/api/session')).json();
+    const { room, baseUrls } = await session();
+    assert.match(await (await fetch(local)).text(), /id="try-pc"/);
+    assert.match(await (await fetch(local + '/table')).text(), /<canvas id="canvas"/);
+    assert.match(await (await fetch(local + '/test')).text(), /id="try-pc"/);
+    assert.match(logs, /Pilote PC:\s+http:\/\/192\.0\.2\.11:\d+\/play\?room=\w+&keyboard=1&seat=A-pilot/);
+    assert.ok(logs.includes(baseUrls[0] + '/play?room=' + room + '&input=touch&seat=A-pilot'));
+    assert.ok(logs.includes(baseUrls[0] + '/certificat-local.cer'));
+    const tableHost = logs.match(/Table hôte:\s+(http:\/\/192\.0\.2\.11:\d+\/table\?host=[0-9a-f]+?)(?=\s)/)?.[1];
+    assert.ok(tableHost, 'la table distante dispose d’un lien hôte explicite');
+    const hostQuery = new URL(tableHost).search;
+    const remote = await new Promise<number | undefined>((resolve, reject) => {
+      get(local + '/table' + hostQuery, { headers: { Host: new URL(tableHost).host } }, response => {
+        response.resume();
+        resolve(response.statusCode);
+      }).on('error', reject);
+    });
+    assert.equal(remote, 303, 'le lien distant initialise les droits hôte');
+    assert.doesNotMatch(logs, /scannez le QR/i);
+
+    solo.send('192.0.2.62');
+    const updated = () => logs.split('Crashout Circuit : liens réseau mis à jour').slice(1).join('');
+    for (let i = 0; i < 160 && !updated().includes('https://192.0.2.62:'); i++) await wait(50);
+    assert.match(updated(), /https:\/\/192\.0\.2\.62:\d+\/play\?room=\w+&input=gyro&seat=A-pilot/);
+    assert.match(updated(), /http:\/\/192\.0\.2\.62:\d+\/play/);
+    assert.doesNotMatch(updated(), /192\.0\.2\.11/);
+    assert.equal((await session()).room, room);
+    console.log('✓ Accueil solo : parcours directs et liens HTTP/HTTPS annoncés après changement réseau');
+  } finally {
+    solo.kill();
+    await done;
+  }
 }

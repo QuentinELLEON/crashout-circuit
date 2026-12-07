@@ -39,6 +39,7 @@ export function setWiimote(rules: GameRules, msg: SetWiimoteMsg): void {
 export function enterSetup(rules: GameRules): void {
   const s = rules.state;
   if (s.phase !== 'LOBBY') return;
+  s.soloTest = false;
   for (const seat of Object.keys(s.seatDevices) as SeatId[]) {
     if (s.seats[seat].taken && s.seatDevices[seat] === 'table') s.seatDevices[seat] = 'phone';
   }

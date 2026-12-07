@@ -37,12 +37,15 @@ export class EmoteDock {
   private tokens = 3;
   private updatedAt = performance.now();
 
+  /** Ouvre ou replie le panneau sans déclencher un clic sur une autre commande. */
+  setExpanded(open: boolean): void {
+    this.dock.classList.toggle('collapsed', !open);
+    this.toggleBtn.setAttribute('aria-expanded', String(open));
+    if (open) this.feedEl.scrollTop = this.feedEl.scrollHeight;
+  }
+
   constructor(private readonly onSend: (emote: EmoteId, target: Team) => void) {
-    this.toggleBtn.addEventListener('click', () => {
-      const collapsed = this.dock.classList.toggle('collapsed');
-      this.toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-      if (!collapsed) this.feedEl.scrollTop = this.feedEl.scrollHeight;
-    });
+    this.toggleBtn.addEventListener('click', () => this.setExpanded(this.dock.classList.contains('collapsed')));
 
     for (const team of TEAMS) {
       const btn = document.createElement('button');

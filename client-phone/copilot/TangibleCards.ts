@@ -14,10 +14,8 @@ export class TangibleCards {
 
   constructor(private readonly session: PhoneSession, private readonly action: CopilotAction) {
     this.root.className = 'tangible-cards';
-    const title = document.createElement('h2');
-    title.textContent = 'Objets de la table';
     this.cards = TANGIBLES.map(def => this.makeCard(def.id, def.kind === 'wall' ? def.name : `Pilier ${def.id - 1}`));
-    this.root.append(title, ...this.cards.map(card => card.root));
+    this.root.append(...this.cards.map(card => card.root));
   }
 
   /** Affiche la pose et les possibilités d'action selon l'état reçu de la table. */

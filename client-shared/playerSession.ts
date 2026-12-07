@@ -62,13 +62,14 @@ export class PhoneSession {
     this.gyroUrl = '';
     this.online = false;
     this.confirmed = false;
+    this.pending = null;
     this.conn?.close();
     this.notice = 'Connexion à la séance…';
     this.refresh();
     try {
       const info = await readSession();
       if (generation !== this.generation) return;
-      this.watchUrl = spectatorUrl(info, location.hostname);
+      this.watchUrl = spectatorUrl(info);
       if (room && info.room !== room && !info.localNetwork) {
         this.notice = REJECTION['unknown-room'];
         this.refresh();
@@ -222,6 +223,9 @@ export class PhoneSession {
         this.saveReservation({ room: this.room, seat: msg.seat, token: msg.token });
         break;
       case 'Left':
+        const url = new URL(location.href);
+        url.searchParams.delete('seat');
+        history.replaceState(null, '', url);
         this.wantedSeat = null;
         this.confirmed = false;
         this.pending = null;

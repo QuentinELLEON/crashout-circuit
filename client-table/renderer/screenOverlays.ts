@@ -11,7 +11,7 @@ import { tutorialIdentifying } from '../ui/TutorialOverlay.js';
 import { themeLook } from '../themes/themes.js';
 import { glow, NEON, plate } from '../themes/neon/neon.js';
 import type { Ctx } from './rendererTypes.js';
-import { START_TABLE_BUTTON, START_WIIMOTE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, START_TANGIBLE_TEST_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
+import { START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
 import { drawLobbyJoin } from './lobbyJoin.js';
 import type { Renderer } from './Renderer.js';
 
@@ -38,21 +38,14 @@ export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, 
     ctx.fillText('CRASHOUT', 0, -202);
     ctx.fillStyle = '#96bacd'; ctx.font = '500 22px monospace'; ctx.fillText('C I R C U I T', 0, -165); ctx.restore();
   }
-  if (soloTest) {
-    ctx.fillStyle = '#fff';
-    ctx.font = '700 34px system-ui';
-    ctx.fillText('Essai pilote solo', LOGICAL_W / 2, 488);
-    ctx.font = '500 23px system-ui';
-    ctx.fillText('Scannez le QR pour lancer la course.', LOGICAL_W / 2, 536);
-  } else for (const [button, glyph, label, color] of [
+  for (const [button, glyph, label, color] of [
     [START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66'],
     [START_TABLE_BUTTON, 'flag', 'COURSE', '#00e5ff'],
-    ...(developerTools?[[START_PC_BUTTON, 'mouse', 'CLAVIER', '#ff4081'],[START_TANGIBLE_TEST_BUTTON, 'wrench', 'ESSAI OBJETS', '#61f4ba']] as const:[]),
+    ...(developerTools?[[START_PC_BUTTON, 'mouse', 'CLAVIER', '#ff4081']] as const:[]),
   ] as const) drawLobbyButton(ctx, button, glyph, label, color);
-  drawLobbyButton(ctx, START_WIIMOTE_BUTTON, 'wheel', 'MANETTE WII', '#b388ff');
   ctx.restore();
-  // Le QR de l'accueil ne sert plus qu'à l'essai solo : en course normale, chaque poste a le sien dans la préparation.
-  if (renderer.lobbyJoin && seats && soloTest) drawLobbyJoin(ctx, renderer.lobbyJoin, seats, soloTest);
+  // Le QR du salon reste accessible à côté des commandes de lancement.
+  if (renderer.lobbyJoin && seats) drawLobbyJoin(ctx, renderer.lobbyJoin, seats, soloTest);
 }
 
 // ─── Overlays ─────────────────────────────────────────────────────────────

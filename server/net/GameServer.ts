@@ -25,6 +25,7 @@ import { GameRules, createInitialState } from '../rules/GameRules.js';
 import type { RulesHost } from '../rules/GameRules.js';
 import { PhysicsLoop } from '../PhysicsLoop.js';
 import { PlayerSeats, isSeatId } from '../rules/session/playerSeats.js';
+import { soloSeatsAvailable } from '../rules/session/soloRace.js';
 import { handlePlayerCommand, releasePlayerControls } from './playerCommands.js';
 import { handleTableSession, handleTableGameplay, releaseTableSteering } from './tableCommands.js';
 import { handleOzCommand } from './ozCommands.js';
@@ -307,6 +308,7 @@ export class GameServer {
   // Synchronisation : snapshots allégés par tick, géométrie complète lors d’un changement.
   private broadcastTick(): void {
     this.playerSeats.expire(Date.now());
+    if (this.rules.soloByDefault && this.state.phase === 'LOBBY') this.state.soloTest = soloSeatsAvailable(this.state);
     this.hybridSlingshot.sync();
     const changed = this.broadcastTrackVersion !== this.state.trackVersion;
     this.broadcast({

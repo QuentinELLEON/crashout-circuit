@@ -9,6 +9,7 @@ interface SpectatorEvents {
   frame(packet: { state: RaceViewState; t: number }): void;
   incident(msg: RaceIncident): void;
   emote(msg: EmoteMsg): void;
+  join(href: string): void;
   status(connected: boolean, message: string): void;
 }
 
@@ -28,10 +29,15 @@ export class SpectatorConnection {
 
   async open(): Promise<void> {
     const info = await readSession();
+    if (info.playerUrl) {
+      const join = new URL(info.playerUrl, location.href);
+      join.searchParams.set('room', info.room);
+      this.events.join(join.href);
+    }
     const raw = new URLSearchParams(location.search).get('room');
     const room = info.localNetwork ? info.room : raw?.trim().toUpperCase() || info.room;
     if (!info.spectators || room !== info.room) {
-      this.events.status(false, 'SÉANCE INDISPONIBLE');
+      this.events.status(false, 'Séance spectateur indisponible');
       return;
     }
     this.roomQuery = '?room=' + encodeURIComponent(room);
@@ -64,7 +70,7 @@ export class SpectatorConnection {
     const stream = this.stream = new EventSource('/api/spectator' + this.roomQuery + '&voter=' + this.voter);
     stream.addEventListener('viewer', event => {
       this.viewer = JSON.parse(event.data) as string;
-      this.events.status(true, 'EN DIRECT');
+      this.events.status(true, 'En direct');
     });
     stream.addEventListener('race', event => this.events.frame(JSON.parse(event.data)));
     stream.addEventListener('incident', event => this.events.incident(JSON.parse(event.data)));
@@ -72,9 +78,13 @@ export class SpectatorConnection {
     stream.onerror = () => {
       if (this.stream !== stream) return;
       this.viewer = '';
-      this.events.status(false, 'RECONNEXION…');
-      if (stream.readyState === EventSource.CLOSED) this.retry = window.setTimeout(this.connect, 2000);
+      this.events.status(false, 'Reconnexion…');
+      if (stream.readyState === EventSource.CLOSED) this.retry = window.setTimeout(this.rediscover, 2000);
     };
+  };
+
+  private rediscover = (): void => {
+    void this.open().catch(() => { this.retry = window.setTimeout(this.rediscover, 2000); });
   };
 
   private close = (): void => {

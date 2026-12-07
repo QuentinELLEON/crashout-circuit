@@ -8,7 +8,7 @@ try {
   const [table, pilot, visitor] = await Promise.all([client('table'), client('player'), client('player')]);
   game.physics.stop();
   const state = game.getState();
-  table.send({ type: 'StartGame' });
+  visitor.send({ type: 'StartGame' });
   visitor.send({ type: 'StartSolo' });
   visitor.send({ type: 'Join', seat: 'B-pilot' });
   assert.equal((await visitor.receive('JoinRejected')).reason, 'solo-seat');
@@ -61,6 +61,42 @@ try {
   assert.equal(state.trackVersion, previousTrack + 1);
   assert.equal(state.phase, 'RACE');
   assert.ok(table.messages.filter(msg => msg.type === 'State').every(msg => !JSON.stringify(msg).includes(token)));
+
+  table.send({ type: 'StartGame' });
+  await table.flush();
+  assert.equal(state.phase, 'RACE', 'la table ne remplace pas une course solo en cours');
+  assert.equal(state.soloTest, true);
+
+  table.send({ type: 'Reset' });
+  await table.flush();
+  resumed.send({ type: 'Leave' });
+  await resumed.receive('Left');
+  table.send({ type: 'StartGame', mode: 'table' });
+  await table.flush();
+  assert.equal(state.phase, 'SETUP');
+  assert.equal(state.soloTest, false);
+  assert.ok(Object.values(state.seatDevices).every(device => device === 'table'));
+  table.send({ type: 'ConfirmSetup' });
+  await table.flush();
+  assert.equal(state.phase, 'MAP', 'quatre postes sur la table peuvent créer la piste sans téléphone');
+
+  visitor.send({ type: 'Join', seat: 'B-copilot' });
+  assert.equal((await visitor.receive('Joined')).seat, 'B-copilot');
+  table.send({ type: 'Reset' });
+  await table.flush();
+  assert.equal(state.phase, 'LOBBY');
+  assert.equal(state.soloTest, false, 'le joueur téléphone conserve sa place après le retour');
+  assert.equal(state.seats['B-copilot'].connected, true);
+  visitor.send({ type: 'Leave' });
+  await visitor.receive('Left');
+  await visitor.flush();
+  assert.equal(state.soloTest, true, 'le parcours solo revient quand les autres postes sont libres');
+
+  table.send({ type: 'StartPreset' });
+  await table.flush();
+  assert.equal(state.phase, 'RACE');
+  assert.equal(state.soloTest, false, 'la course rapide démarre directement sur la table');
+  assert.ok(state.pickups.length > 0);
 } finally {
   await fixture.close();
 }
@@ -127,4 +163,4 @@ try {
 } finally {
   await running.close();
 }
-console.log('✓ Solo : place unique, départ depuis le téléphone, conduite, reprise, relance, solo sans variable d’environnement et retour à l’accueil');
+console.log('✓ Solo : départ et conduite, création depuis la table sans téléphone, postes mixtes et retour à l’accueil');

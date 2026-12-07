@@ -8,6 +8,7 @@ import { config } from '../../config.js';
 import { TEAMS } from './rulesBasics.js';
 import { makeCar } from './initialState.js';
 import type { GameRules } from '../GameRules.js';
+import { soloSeatsAvailable } from './soloRace.js';
 
 /** Applique les aides de test uniquement dans le mode clavier hors tutoriel. */
 export function onTestToggle(rules: GameRules, msg: TestToggleMsg): void {
@@ -83,7 +84,7 @@ export function resetToLobby(rules: GameRules): void {
   s.mapMode = null;
   s.sessionMode = 'race';
   s.wideTable = false;
-  s.soloTest = rules.soloByDefault;
+  s.soloTest = rules.soloByDefault && soloSeatsAvailable(s);
   s.raceDeadline=0;
   rules.automaticPilot.reset();
   s.testMode = { invincible: false, allItems: false };

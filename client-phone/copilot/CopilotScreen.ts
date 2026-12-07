@@ -4,7 +4,7 @@
  */
 import type { Car, GameState, ItemKind, SeatId, Team } from '../../server/types.js';
 import { PAD_LOCAL_COPILOT, POWER_BTN_LOCAL } from '../../server/layout.js';
-import { playerTeam } from '../../client-shared/seatLabels.js';
+import { playerTeam, TEAM_LABEL } from '../../client-shared/seatLabels.js';
 import { mobileLesson } from '../../client-shared/tutorialLessons.js';
 import { createControls } from '../../client-shared/controls.js';
 import { drawPowerControl, drawRepairControl, powerInk, STATION_TEAM_COLOR } from '../../client-shared/ui/stationControls.js';
@@ -16,9 +16,10 @@ import { stationButton } from './stationButton.js';
 import { TangibleCards } from './TangibleCards.js';
 import { requestVibration } from './pickupVibration.js';
 import { AccessiblePlacement } from './placement/AccessiblePlacement.js';
+import { copilotMenu } from './copilotMenu.js';
 import { SlingshotPull } from './SlingshotPull.js';
 
-const ITEM_LABEL = { boost: '⚡ Boost', slingshot: '◈ Lance-pierre' } as const;
+const ITEM_LABEL = { boost: 'Boost', slingshot: 'Lance-pierre' } as const;
 const PICKUP_ALERT_MS = 2_000;
 const PICKUP_VIBRATION_MS = 150;
 const POWER_LABEL = 'POWER · Armer le bonus';
@@ -38,6 +39,7 @@ export class CopilotScreen {
   private readonly tangibles;
   private readonly placement;
   private readonly sling;
+  private readonly menu;
   private pickupTimeout: ReturnType<typeof setTimeout> | undefined;
   private visibleSince = -Infinity;
   private followingPickups = false;
@@ -81,14 +83,21 @@ export class CopilotScreen {
     this.tangibles = new TangibleCards(session, this.action);
     const buttons = document.createElement('div');
     buttons.className = 'copilot-controls';
-    buttons.append(this.power, this.repair.button);
+    buttons.append(labeledControl(this.power, 'Bonus'), labeledControl(this.repair.button, 'Réparer'));
     const station = document.createElement('div'), stationHome = document.createElement('div');
     station.className = 'copilot-station';
     station.append(buttons, this.stock, this.pickupAlert, this.actionStatus, this.progress);
+    stationHome.className = 'copilot-station-home';
     stationHome.append(station);
     this.placement = new AccessiblePlacement(session, seat, station, stationHome);
     this.sling = new SlingshotPull(session);
-    this.root.append(this.lesson, stationHome, this.sling.root, this.placement.root, this.tangibles.root);
+    this.menu = copilotMenu(this.placement.modeControl, this.tangibles.root);
+    const header = document.createElement('header');
+    const title = document.createElement('h1');
+    title.textContent = 'Copilote · ' + TEAM_LABEL[team];
+    header.className = 'copilot-header';
+    header.append(title, this.menu.root);
+    this.root.append(header, this.lesson, this.sling.root, stationHome, this.placement.root);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.suspend);
   }
@@ -129,17 +138,19 @@ export class CopilotScreen {
     this.progress.value = state.repairProgress[team];
     this.drawButtons(state, team, powerBlocked, audienceBoost);
     this.updatePickup(car.lastPickup, canPlay);
-    this.placement.update(state, this.isActive());
+    const classic = !state.seats[this.seat]?.accessible;
     const fork = state.hybridSlingshot;
-    this.sling.update(canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
+    this.sling.update(classic, canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
       fork?.team === team && fork.version === car.itemArmVersion ? fork : undefined);
+    if (!classic) this.menu.close();
+    this.placement.update(state, this.isActive());
     this.tangibles.update(state, canPlay);
   }
 
   /** Indique les parcours disponibles pour le bonus déjà armé. */
   private armedHint(state: GameState, car: Car): string {
     if (state.seats[this.seat]?.accessible) return 'Utilisez le bonus sur la carte ou la table.';
-    return car.heldItem === 'slingshot' ? 'Visée possible depuis la table ou le téléphone.' : 'Réalisez le geste sur la table.';
+    return car.heldItem === 'slingshot' ? '' : 'Réalisez le geste sur la table.';
   }
 
   /** Dessine les mêmes commandes que sur la table à partir des états de la place. */
@@ -199,6 +210,7 @@ export class CopilotScreen {
     this.action.clear();
     this.clearPickup();
     this.followingPickups = false;
+    this.menu.close();
     this.placement.close();
   };
 
@@ -210,4 +222,15 @@ export class CopilotScreen {
 
   /** Redessine depuis le dernier état serveur. */
   private refresh = (): void => { if (this.session.state) this.update(this.session.state); };
+}
+
+/** Ajoute le libellé sous le pictogramme hérité de la table. */
+function labeledControl(button: HTMLButtonElement, text: string): HTMLElement {
+  const item = document.createElement('div');
+  const label = document.createElement('span');
+  label.textContent = text;
+  label.setAttribute('aria-hidden', 'true');
+  item.className = 'copilot-control ' + (button.classList.contains('power') ? 'bonus-control' : 'repair-control');
+  item.append(button, label);
+  return item;
 }

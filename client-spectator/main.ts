@@ -70,6 +70,11 @@ const connection = new SpectatorConnection({
     if (view.mode === 'director' && view.state) director.incident(incident, view.state);
   },
   emote: receiveEmote,
+  join: href => {
+    const join = document.querySelector<HTMLAnchorElement>('#join-race')!;
+    join.href = href;
+    join.hidden = false;
+  },
   status: (connected, status) => {
     if (!connected) director.clearClips();
     view.connected = connected;
@@ -84,13 +89,22 @@ const dock = new EmoteDock((emote, target) => {
 });
 const audience = new AudienceVote((poll, bonus) => connection.vote(poll, bonus));
 
+const cameraMenu = document.querySelector<HTMLDetailsElement>('#camera-menu')!;
+const react = document.getElementById('emote-toggle')!;
+cameraMenu.addEventListener('toggle', () => {
+  if (cameraMenu.open) dock.setExpanded(false);
+});
+react.addEventListener('click', () => {
+  if (react.getAttribute('aria-expanded') === 'true') cameraMenu.open = false;
+});
+
 const updateCamera = attachCameraControls(canvas, view, camera, free, {
   onModeChange: select, onViewStep: direction => controls.step(direction), viewport, poses: currentPoses,
 });
 controls.sync(view);
 requestAnimationFrame(draw);
 void connection.open().catch(() => {
-  view.status = 'SERVEUR INJOIGNABLE';
+  view.status = 'Serveur injoignable';
   controls.sync(view);
 });
 

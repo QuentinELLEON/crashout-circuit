@@ -73,9 +73,9 @@ try {
   assert.notEqual(spectatorUrl.port, host.port);
   const announced = output.match(/^\s*Spectateur:\s+(\S+)/gm) ?? [];
   assert.equal(announced.length, 1, 'le terminal annonce un seul lien spectateur');
-  assert.ok(spectatorUrls.includes(announced[0]?.trim().split(/\s+/)[1]));
+  assert.equal(new URL(announced[0]!.trim().split(/\s+/)[1]).pathname, '/watch');
   const events = new URL('/api/spectator?room=' + room, spectatorUrl);
-  const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(6000)]);
+  const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]);
   let viewer = '', observed: unknown;
   const a = watch(events, signal, (name, data) => {
     if (name === 'viewer') viewer = data as string;
@@ -83,7 +83,10 @@ try {
   });
   const b = watch(events, signal);
   assert.equal((await fetch(spectatorUrl)).status, 200);
-  assert.equal((await fetch(new URL('/watch', host))).status, 404);
+  assert.equal((await fetch(new URL('/watch', host))).status, 200);
+  assert.equal((await fetch(new URL('/watch/?room=' + room, host))).status, 200);
+  assert.equal((await (await fetch(new URL('/api/session', host))).json()).playerUrl, '/play');
+  assert.equal(new URL((await (await fetch(new URL('/api/session', spectatorUrl))).json()).playerUrl).port, host.port);
   assert.equal((await fetch(new URL('/api/admin', spectatorUrl))).status, 404);
   assert.equal((await fetch(new URL('/api/spectator?room=XXXXX', spectatorUrl))).status, 404);
   assert.equal((await fetch(events, { method: 'POST' })).status, 405);
@@ -157,6 +160,25 @@ try {
   assert.equal(current.trackVersion, race.trackVersion);
   assert.equal(current.theme, 'neon');
   await reconnect.return(undefined);
+  let voter = '';
+  const sameOrigin = watch(new URL(events.pathname + events.search, host), signal, (name, data) => {
+    if (name === 'viewer') voter = data as string;
+  });
+  const firstFrame = await sameOrigin.next();
+  let poll = firstFrame.value?.audiencePoll;
+  while (!poll) {
+    const next = await sameOrigin.next();
+    assert.equal(next.done, false);
+    poll = next.value?.audiencePoll;
+  }
+  assert.ok(voter);
+  const voteUrl = new URL('/api/spectator/vote?room=' + room, host);
+  const vote = await fetch(voteUrl, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: host.origin }, signal,
+    body: JSON.stringify({ viewer: voter, raceId: poll.raceId, round: poll.round, bonus: 'boost' }),
+  });
+  assert.equal(vote.status, 204, 'le vote depuis /watch utilise le même port que le jeu');
+  await sameOrigin.return(undefined);
   console.log('✓ Spectateur : page, flux en lecture seule, accès hôte, thème et piste complète après reconnexion');
 } finally {
   abort.abort();

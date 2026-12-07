@@ -19,7 +19,7 @@ import { HostAccess, socketRole } from './net/hostAccess.js';
 import { SpectatorStream } from './net/SpectatorStream.js';
 import { applyAudienceBonus } from './rules/gameplay/audienceEffects.js';
 import { config } from './config.js';
-import { startupLines } from './net/startupBanner.js';
+import { startupLines, watchNetworkLinks, type BannerOptions } from './net/startupBanner.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -39,6 +39,9 @@ const MIME: Record<string, string> = {
 };
 
 const localMode = process.env.CRASHOUT_LOCAL_NETWORK === '1';
+const soloTest = process.env.CRASHOUT_SOLO_TEST === '1';
+const developerTools = process.env.CRASHOUT_DEV_TOOLS === '1';
+const soloTools = soloTest && developerTools;
 const spectatorsOpenAtStartup = process.env.CRASHOUT_SPECTATORS !== '0';
 const hostAccess = new HostAccess(spectatorsOpenAtStartup || localMode, localMode ? isLoopback : undefined);
 let localNetwork: ReturnType<typeof createLocalNetwork> | undefined;
@@ -75,6 +78,10 @@ const handleRequest: RequestListener = (req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   if (url.pathname === '/api/session') { sendSessionInfo(req, res); return; }
+  if (['/watch', '/watch/', '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
+    serveSpectator(req, res, url);
+    return;
+  }
 
   if (url.pathname === '/certificat-local.cer' && localNetwork) {
     const certificate = localNetwork.certificate;
@@ -120,9 +127,10 @@ const handleRequest: RequestListener = (req, res) => {
     return;
   }
 
-  if (url.pathname === '/test' || url.pathname === '/test/') {
-    const { soloTest, developerTools } = gameServer.getState();
-    if (soloTest && developerTools && serveStatic(res, resolve(CLIENTS_ROOT, 'client-phone/test.html'))) return;
+  const testPath = url.pathname.replace(/\/$/, '');
+  if (testPath === '/test' || testPath === '/test/mobile' || (!testPath && soloTools)) {
+    const page = testPath === '/test/mobile' ? 'client-phone/mobile-test.html' : 'client-phone/test.html';
+    if (soloTools && serveStatic(res, resolve(CLIENTS_ROOT, page))) return;
     res.writeHead(404).end();
     return;
   }
@@ -134,12 +142,16 @@ const handleRequest: RequestListener = (req, res) => {
 const handleSpectatorRequest: RequestListener = (req, res) => {
   if (!req.url?.startsWith('/') || req.url.startsWith('//')) { res.writeHead(400).end(); return; }
   const url = new URL(req.url, 'http://localhost');
-  if (url.pathname === '/api/session') { sendSessionInfo(req, res); return; }
+  if (url.pathname === '/api/session') { sendSessionInfo(req, res, true); return; }
+  if (url.pathname.startsWith('/assets/') && serveStatic(res, resolve(CLIENTS_ROOT, url.pathname.slice(1)), req.headers.range)) return;
+  serveSpectator(req, res, url);
+};
+
+function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): void {
   if (url.pathname === '/api/spectator') {
     spectators.connect(req, res, url.searchParams.get('room'), url.searchParams.get('voter'));
     return;
   }
-
   if (url.pathname === '/api/spectator/emotes') {
     void spectators.react(req, res, url.searchParams.get('room'), msg => gameServer.deliverEmote(msg));
     return;
@@ -148,23 +160,40 @@ const handleSpectatorRequest: RequestListener = (req, res) => {
     void spectators.vote(req, res, url.searchParams.get('room'));
     return;
   }
-  if (url.pathname === '/' && spectators.enabled && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator/index.html'))) return;
-  if (url.pathname.startsWith('/assets/') && serveStatic(res, resolve(CLIENTS_ROOT, url.pathname.slice(1)), req.headers.range)) return;
+  const path = url.pathname.replace(/\/$/, '');
+  if (path === '' || path === '/watch') {
+    if (spectators.enabled && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator/index.html'))) return;
+    res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Spectateurs</title><p>Les spectateurs ne sont pas ouverts pour cette partie.</p></html>');
+    return;
+  }
   res.writeHead(404).end();
-};
+}
 
-function sendSessionInfo(req: IncomingMessage, res: ServerResponse): void {
+function sendSessionInfo(req: IncomingMessage, res: ServerResponse, spectatorOnly = false): void {
   const { port } = httpServer.address() as { port: number };
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   const { baseUrls, ...connection } = announcedAddresses(port);
   const direct = localMode && !isLoopback(req) ? baseUrls.find(base => req.headers.host?.split(':')[0] === new URL(base).hostname) : undefined;
   const origins = direct ? [direct, ...baseUrls.filter(base => base !== direct)] : baseUrls;
-  res.end(JSON.stringify({ ...connection, baseUrls: origins, room: gameServer.room, spectators: spectators.enabled, viewers: spectators.count, spectatorUrls: spectatorAddresses() }));
+  const playerHost = origins.find(base => new URL(base).hostname === req.headers.host?.split(':')[0]);
+  const isLocal = /^(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(req.headers.host ?? '');
+  const playerBase = isLocal ? `${protocol}://localhost:${port}` : playerHost ?? origins[0];
+  const playerUrl = spectatorOnly ? playerBase && new URL('/play', playerBase).href : '/play';
+  res.end(JSON.stringify({
+    ...connection, baseUrls: origins, room: gameServer.room, spectators: spectators.enabled, viewers: spectators.count,
+    spectatorUrls: spectatorAddresses(), playerUrl,
+  }));
 }
+
+const interfacePages = new Map([
+  ['/', 'client-table'], ['/table', 'client-table'], ['/play', 'client-phone'],
+  ['/oz', 'client-oz'], ['/wiimote', 'client-wiimote'],
+]);
 
 function servePage(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const pathname = url.pathname.replace(/\/$/, '') || '/';
-  const page = pathname === '/wiimote' ? 'client-wiimote' : pathname === '/' ? 'client-table' : pathname === '/play' ? 'client-phone' : pathname === '/oz' ? 'client-oz' : null;
+  const page = interfacePages.get(pathname);
   if (!page) {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<!doctype html><meta charset="utf-8"><h1>Page introuvable</h1><a href="/play">Rejoindre la partie</a>');
@@ -223,9 +252,7 @@ function announcedAddresses(port: number) {
   };
 }
 const gameServer = new GameServer(wss, {
-  onFeedback: feedback => spectators.incident(feedback),
-  developerTools: process.env.CRASHOUT_DEV_TOOLS === '1',
-  soloTest: process.env.CRASHOUT_SOLO_TEST === '1',
+  onFeedback: feedback => spectators.incident(feedback), developerTools, soloTest,
 });
 gameServer.rules.setTangiblePlacementMode('touch');
 const spectators = new SpectatorStream(
@@ -255,7 +282,7 @@ function announceSpectators(enabled: boolean): void {
   const base = announcedAddresses(port).baseUrls[0] ?? `${protocol}://localhost:${port}`;
   const [spectatorUrl] = spectatorAddresses();
   if (spectatorUrl) console.log(`   Spectateur: ${spectatorUrl}`);
-  console.log(`   Table: ${hostAccess.url(base)}`);
+  console.log(`   Table: ${hostAccess.url(base, soloTools ? '/table' : '/')}`);
   console.log(`   Oz:    ${hostAccess.url(base, '/oz')}`);
 }
 
@@ -269,17 +296,22 @@ function startGameServer(): void {
 
 function announceGameServer(): void {
   const { port } = httpServer.address() as { port: number };
-  const { baseUrls, secure } = announcedAddresses(port);
-  const { developerTools, soloTest } = gameServer.getState();
   const local = `${protocol}://localhost:${port}`;
-  console.log(startupLines({
-    port, protocol, baseUrls, secure, room: gameServer.room, developerTools, soloTest,
-    adminUrl: hostAccess.url(local, '/admin', !localMode),
-    spectatorUrl: spectators.enabled ? spectatorAddresses()[0] : undefined,
-    localHttps: !!localNetwork,
-    hostUrl: (base, path = '/') => hostAccess.url(base, path, hostAccess.enabled && !(localMode && base === local)),
-    lapsToWin: config.lapsToWin, physicsHz: config.physicsHz,
-  }).join('\n'));
+  /** Relit les origines réseau et HTTPS avant de publier les liens du salon. */
+  const links = (): BannerOptions => {
+    const { baseUrls, secure, secureBaseUrls } = announcedAddresses(port);
+    return {
+      port, protocol, baseUrls, secure, secureBaseUrls, room: gameServer.room, developerTools, soloTest,
+      adminUrl: hostAccess.url(baseUrls[0] ?? local, '/admin', !localMode || baseUrls.length > 0),
+      spectatorUrl: spectators.enabled ? (baseUrls[0] ?? local) + '/watch' : undefined,
+      localHttps: !!localNetwork,
+      hostUrl: (base, path = '/') => hostAccess.url(base, path, hostAccess.enabled && !(localMode && base === local)),
+      lapsToWin: config.lapsToWin, physicsHz: config.physicsHz,
+    };
+  };
+  const initial = links();
+  console.log(startupLines(initial).join('\n'));
+  httpServer.once('close', watchNetworkLinks(links, initial));
 }
 
 if (!Number.isInteger(spectatorPort) || spectatorPort < 0 || spectatorPort > 65535 || (PORT !== 0 && spectatorPort === PORT)) {

@@ -66,6 +66,7 @@ export function beginRace(rules: GameRules): void {
 export function startTangibleTest(rules: GameRules): void {
   const s = rules.state;
   if (s.phase !== 'LOBBY') return;
+  s.soloTest = false;
   s.sessionMode = 'tangibles-test';
   s.mapMode = 'table';
   s.testMode = { invincible: false, allItems: false };

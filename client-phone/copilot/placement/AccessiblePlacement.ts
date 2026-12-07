@@ -12,10 +12,12 @@ import { PlacementControls, type PlacementTool } from './PlacementControls.js';
 import { boostWidth, pointAlong, trackPercent, transverseAngle, wrapDegrees } from './placementInput.js';
 import { TiltAim } from './TiltAim.js';
 import { aimBearing, PlacementGesture } from './PlacementGesture.js';
+import { composePlacementDialog } from './placementDialog.js';
 import { describePreview, REASONS } from './placementStatus.js';
 
 export class AccessiblePlacement {
   readonly root = document.createElement('section');
+  readonly modeControl = document.createElement('label');
   private readonly toggle = document.createElement('input');
   private readonly dialog = document.createElement('dialog');
   private readonly preview = document.createElement('p');
@@ -23,7 +25,9 @@ export class AccessiblePlacement {
   private readonly map = new PlacementMap(event => this.onGesture(event), () => this.refresh());
   private readonly tilt = new TiltAim(() => this.onTilt());
   private readonly gesture = new PlacementGesture(this.tilt);
-  private readonly openMap = actionButton('Ouvrir la carte', () => this.showMap());
+  private readonly toolsMenu = document.createElement('details');
+  private readonly toolsSummary: HTMLElement;
+  private readonly exit = actionButton('Mode classique', () => this.exitMap());
   private readonly confirm = actionButton('Confirmer', () => this.submit(), 'primary placement-confirm');
   private readonly cancel = actionButton('Annuler l’aperçu', () => this.clearDraft());
   private readonly controls = new PlacementControls({
@@ -54,33 +58,39 @@ export class AccessiblePlacement {
     this.toggle.type = 'checkbox';
     this.toggle.setAttribute('role', 'switch');
     this.toggle.addEventListener('change', () => this.session.send({ type: 'SetAccessibility', on: this.toggle.checked }));
-    const label = document.createElement('label');
-    label.className = 'accessibility-switch';
-    label.append(this.toggle, 'Mode accessibilité');
+    this.modeControl.className = 'accessibility-switch';
+    this.modeControl.append(this.toggle, 'Mode accessibilité');
     this.dialog.className = 'placement-dialog';
     this.dialog.setAttribute('aria-labelledby', 'placement-title');
+    this.dialog.addEventListener('cancel', event => {
+      event.preventDefault();
+      this.exitMap();
+    });
     this.dialog.addEventListener('close', () => {
       if (this.dialog.open) return;
       this.stationHome.append(this.station);
+      this.toolsMenu.open = this.controls.precision.open = false;
       this.clearDraft();
     });
     this.preview.setAttribute('role', 'status');
     this.response.setAttribute('role', 'status');
     this.controls.precision.addEventListener('toggle', () => this.refresh());
-    this.buildDialog();
-    this.root.append(label, this.openMap, this.dialog);
+    this.toolsSummary = composePlacementDialog(this.dialog, this.toolsMenu, this.exit, this.map.canvas, this.preview, this.response,
+      this.controls, [this.confirm, this.cancel]);
+    this.root.append(this.dialog);
   }
 
   /** Synchronise l'option de place et les contrôles avec la course et la connexion. */
   update(state: GameState, connected: boolean): void {
     this.state = state;
     const accessible = state.seats[this.seat]?.accessible === true;
-    this.enabled = connected && accessible && state.phase === 'RACE' && !!state.track;
+    const show = connected && accessible && !!state.track && (state.phase === 'RACE' || state.phase === 'PAUSED');
+    this.enabled = show && state.phase === 'RACE';
     this.toggle.checked = accessible;
     this.toggle.disabled = !connected;
-    this.openMap.hidden = !accessible;
-    this.openMap.disabled = !this.enabled;
-    if (!accessible) this.close();
+    this.exit.disabled = !connected;
+    if (!accessible || !state.track) this.close();
+    else if (show && !this.dialog.open) this.showMap();
     if (!this.enabled) {
       this.map.cancel();
       this.tilt.stop();
@@ -96,28 +106,15 @@ export class AccessiblePlacement {
     if (this.dialog.open) this.dialog.close();
   }
 
-  /** Compose la boîte de dialogue et son ordre de navigation. */
-  private buildDialog(): void {
-    const header = document.createElement('header');
-    const title = document.createElement('h2');
-    title.id = 'placement-title';
-    title.textContent = 'Carte du copilote';
-    const close = actionButton('Fermer', () => this.close());
-    close.setAttribute('aria-label', 'Fermer la carte');
-    header.append(title, close);
-    const decision = document.createElement('div');
-    decision.className = 'placement-buttons';
-    decision.append(this.confirm, this.cancel);
-    this.dialog.append(header, this.controls.tools, this.controls.instruction, this.controls.sensor,
-      this.map.canvas, this.preview, decision, this.response, this.controls.precision);
+  /** Affiche la carte dès que le serveur confirme l'accessibilité pour cette course. */
+  private showMap(): void {
+    this.dialog.append(this.station);
+    this.dialog.showModal();
   }
 
-  /** Ouvre la carte dans une surface modale et conserve les contrôles du poste à leur place. */
-  private showMap(): void {
-    if (!this.enabled || this.dialog.open) return;
-    this.controls.tools.before(this.station);
-    this.dialog.showModal();
-    this.refresh();
+  /** Rétablit le mode classique sur le serveur avant de retirer la carte. */
+  private exitMap(): void {
+    if (this.session.canPlay) this.session.send({ type: 'SetAccessibility', on: false });
   }
 
   /** Crée le brouillon de l'outil choisi avec un repère modifiable sur le circuit. */
@@ -136,7 +133,12 @@ export class AccessiblePlacement {
     } else if (typeof tool === 'number') {
       this.draft = { kind: 'tangible', id: tool, pos, angle: 0 };
     }
-    if (announce) this.response.textContent = '';
+    if (announce) {
+      this.response.textContent = '';
+      const menuHadFocus = this.toolsMenu.contains(document.activeElement);
+      this.toolsMenu.open = false;
+      if (menuHadFocus) this.toolsSummary.focus();
+    }
     this.refresh();
   }
 
@@ -199,7 +201,10 @@ export class AccessiblePlacement {
       if (pending.restoreFocus && this.dialog.open) {
         this.refresh();
         if (!result.ok && !this.confirm.disabled) this.confirm.focus();
-        else this.controls.focusTool(toolOf(this.draft ?? pending.target));
+        else {
+          this.toolsMenu.open = true;
+          this.controls.focusTool(toolOf(this.draft ?? pending.target));
+        }
       }
     } else if (!this.session.canPlay) {
       this.pending = null;
@@ -263,6 +268,7 @@ export class AccessiblePlacement {
     if (message !== this.preview.textContent) this.preview.textContent = message;
     this.controls.update(tool, target, ready, id => this.canUse(id));
     this.controls.updateTilt(this.tilt.status, this.session.secureJoinUrl, ready);
+    this.controls.precision.hidden = !target;
     this.confirm.hidden = !target || (target.kind === 'slingshot' && !this.controls.precision.open);
     this.cancel.hidden = !target;
     this.confirm.disabled = !ready || !preview || 'reason' in preview;

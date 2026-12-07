@@ -13,6 +13,7 @@ export class SlingshotPull {
   private readonly pad = document.createElement('div');
   private readonly status = document.createElement('p');
   private readonly power = document.createElement('progress');
+  private armed = false;
   private fork?: HybridSlingshot;
   private pull: Pull | null = null;
   private stream?: ReturnType<typeof setInterval>;
@@ -22,6 +23,10 @@ export class SlingshotPull {
     this.root.hidden = true;
     this.pad.className = 'copilot-sling-pad';
     this.pad.textContent = 'Tirer l’élastique';
+    this.pad.setAttribute('aria-describedby', 'hybrid-sling-status');
+    this.status.id = 'hybrid-sling-status';
+    const title = document.createElement('h2');
+    title.textContent = 'Lance-pierre';
     this.status.setAttribute('role', 'status');
     this.power.setAttribute('aria-label', 'Puissance du lance-pierre');
     this.power.max = 1;
@@ -32,13 +37,14 @@ export class SlingshotPull {
     this.pad.addEventListener('pointercancel', this.interrupt);
     this.pad.addEventListener('lostpointercapture', this.interrupt);
     this.pad.addEventListener('contextmenu', event => event.preventDefault());
-    this.root.append(this.status, this.pad, this.power);
+    this.root.append(title, this.status, this.pad, this.power);
   }
 
   /** Affiche la confirmation avant d'envoyer une traction ou de permettre le tir. */
-  update(armed: boolean, fork?: HybridSlingshot): void {
-    this.root.hidden = !armed;
-    this.fork = armed ? fork : undefined;
+  update(classic: boolean, armed: boolean, fork?: HybridSlingshot): void {
+    this.root.hidden = !classic;
+    this.armed = classic && armed;
+    this.fork = this.armed ? fork : undefined;
     const pull = this.pull;
     if (pull && (!this.fork || this.fork.id !== pull.id)) this.cancel();
     else if (pull && this.fork?.pouch && !pull.confirmed) {
@@ -117,10 +123,13 @@ export class SlingshotPull {
   private render(): void {
     const available = !!this.fork && (!this.fork.pouch || !!this.pull);
     this.pad.setAttribute('aria-disabled', String(!available));
-    const text = this.pull?.confirmed ? 'Glissez pour viser, puis relâchez pour tirer.'
+    this.power.hidden = !this.pull;
+    this.pad.classList.toggle('pulling', !!this.pull);
+    const text = !this.armed ? 'Arme un lance-pierre pour activer cette zone.'
+      : this.pull?.confirmed ? 'Tire, puis relâche pour lancer.'
       : this.pull ? 'Confirmation de la fourche…'
-      : available ? 'Maintenez le doigt pour afficher l’aperçu sur la table.'
-      : this.fork?.pouch ? 'Tir en cours…' : 'Posez deux doigts sur la table.';
+      : available ? 'Fourche prête. Pose un doigt ici.'
+      : this.fork?.pouch ? 'Tir en cours…' : 'Pose deux doigts sur la table pour former la fourche.';
     if (this.status.textContent !== text) this.status.textContent = text;
   }
 }
