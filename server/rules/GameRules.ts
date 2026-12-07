@@ -7,15 +7,18 @@
  * Façade : l'état de la partie et les points d'entrée restent ici ; la logique est découpée par responsabilité dans server/rules/ (chaque méthode délègue à une fonction du même nom).
  */
 import { startSoloRace } from './session/soloRace.js';
-import type { GameState, Team, Vec2, ItemKind, Car, Wall, TrackGeometry, Tangible, StrokeDrawMsg, MapDividerMsg, PadHoldMsg, SlingshotMsg, BoostGate, BoostGateMsg, AbilityMsg, BorderPullMsg, PilotInputMsg, PowerMsg, TangibleControlMsg, TangibleMovedMsg, TangibleRemovedMsg, TestToggleMsg, TangiblePlacementMode, TangibleTouchPlacedMsg, RaceSettingsMsg, TrackPresentation, SetSeatDeviceMsg, SetWiimoteMsg } from '../types.js';
+import type { GameState, Team, Vec2, ItemKind, Car, Wall, TrackGeometry, Tangible, StrokeDrawMsg, MapDividerMsg, PadHoldMsg, SlingshotMsg, BoostGate, BoostGateMsg, AbilityMsg, BorderPullMsg, PilotInputMsg, PowerMsg, TangibleControlMsg, TangibleMovedMsg, TangibleRemovedMsg, TestToggleMsg, TangiblePlacementMode, TangibleTouchPlacedMsg, RaceSettingsMsg, TrackPresentation, SetSeatDeviceMsg, SetWiimoteMsg, ScenarioControlMsg } from '../types.js';
 import { AutomaticPilot } from '../modes/AutomaticPilot.js';
 import { Tutorial } from '../modes/Tutorial.js';
+import type { ScenarioEngine } from '../scenarios/ScenarioEngine.js';
+import type { ScenarioEvent } from '../scenarios/scenarioTypes.js';
 import type { RulesHost, TangibleLogEntry } from './session/rulesTypes.js';
 import type { PlacementFailure, RemotePlacementTarget, SeatId } from '../types.js';
 import { placeRemotely } from './gameplay/remotePlacement.js';
 import * as trackCreation from './session/trackCreation.js';
 import * as raceStart from './session/raceStart.js';
 import * as tutorialFlow from './session/tutorialFlow.js';
+import * as scenarioFlow from './session/scenarioFlow.js';
 import * as sessionControl from './session/sessionControl.js';
 import * as seatSetup from './session/seatSetup.js';
 import * as driving from './gameplay/driving.js';
@@ -53,6 +56,10 @@ export class GameRules {
   deformCounter = 0;
   rng: () => number;
   tutorial: Tutorial | null = null;
+  /** Scénario guidé en cours (menu SCÉNARIOS) ; exclusif du tutoriel. */
+  scenario: ScenarioEngine | null = null;
+  /** Dernier scénario terminé ou arrêté : son journal reste téléchargeable jusqu'au suivant. */
+  scenarioArchive: ScenarioEngine | null = null;
   automaticPilot = new AutomaticPilot();
   /** Mode solo imposé au démarrage du serveur : resetToLobby y revient, sinon le solo lancé depuis l'accueil se termine. */
   soloByDefault = false;
@@ -73,6 +80,7 @@ export class GameRules {
       feedback: (kind, x, y, team, itemKind) => {
         base.feedback(kind, x, y, team, itemKind);
         this.tutorial?.onFeedback(kind, team);
+        this.scenario?.onFeedback(kind, team);
       },
     };
   }
@@ -126,6 +134,12 @@ export class GameRules {
   launchTutorialIfReady(wasIdentifying: boolean): void { tutorialFlow.launchTutorialIfReady(this, wasIdentifying); }
   /** Quitte l’entraînement terminé et ouvre la création d’une course normale. */
   tutorialRace(): void { tutorialFlow.tutorialRace(this); }
+  /** Lance un scénario guidé du catalogue depuis l'accueil. */
+  startScenario(id: string, mode: 'demo' | 'eval'): boolean { return scenarioFlow.startScenario(this, id, mode); }
+  /** Applique « Passer », l'aide, une observation ou l'arrêt du scénario en cours. */
+  scenarioControl(msg: ScenarioControlMsg): void { scenarioFlow.scenarioControl(this, msg); }
+  /** Transmet un événement rejouable au scénario en cours. */
+  scenarioEvent(event: ScenarioEvent): void { this.scenario?.emit(event); }
   /** Applique les aides de test uniquement dans le mode clavier hors tutoriel. */
   onTestToggle(msg: TestToggleMsg): void { sessionControl.onTestToggle(this, msg); }
   /** Fige les commandes et les échéances puis les décale ensemble lors de la reprise. */

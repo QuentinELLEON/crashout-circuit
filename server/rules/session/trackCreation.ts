@@ -55,6 +55,7 @@ export function onMapDivider(rules: GameRules, msg: MapDividerMsg): void {
   s.mapDivider = [{ x: a.x, y: a.y }, { x: b.x, y: b.y }];
   s.mapTargets = { A: [s.mapDivider[0], s.mapDivider[1]], B: [s.mapDivider[1], s.mapDivider[0]] };
   rules.host.broadcastFull();
+  rules.scenario?.emit({ kind: 'anchorPlaced' });
 }
 
 /** Vérifie le tracé de l’équipe active avant de le conserver pour la génération. */
@@ -90,6 +91,7 @@ export function onStrokeDraw(rules: GameRules, msg: StrokeDrawMsg): void {
   s.mapStrokes[team] = true;
   rules.host.broadcastFull();
   rules.host.feedback('mapAccepted', drawEnd.x, drawEnd.y, team);
+  rules.scenario?.emit({ kind: 'strokeAccepted', team });
 }
 
 /** Accepte la validation seulement lorsque les deux tracés sont disponibles. */
@@ -130,5 +132,6 @@ async function buildTrack(rules: GameRules): Promise<void> {
   const track = generate(a, b, t.A[0], t.A[1], t.B[0], t.B[1], playAreaFor(rules.state));
   console.log(`[GameRules] Track generated in ${Date.now() - started} ms`);
   const originIndex=nearestOnTrack(t.A[0],track).index;
+  rules.scenario?.emit({ kind: 'trackGenerated' });
   rules.startRace(randomizeRaceStart(track,rules.rng), true, {startedAt:rules.now+120,originIndex});
 }

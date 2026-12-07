@@ -35,6 +35,7 @@ const free = new FreeCamera();
 const travelling = new TravellingCamera();
 const director = new IncidentDirector();
 const directorCaption = document.querySelector<HTMLElement>('#director-caption')!;
+const scenarioBanner = document.querySelector<HTMLElement>('#scenario-banner')!;
 const plan = new SpectatorPlan();
 const raceScreen = new RaceScreen();
 let victory: { orbit: VictoryOrbit; since: number } | null = null;
@@ -133,6 +134,14 @@ function receiveEmote(msg: EmoteMsg): void {
   dock.pushFeed(msg);
   view.emotes.push({ emote: msg.emote, target: msg.target, at: performance.now(), dur: 2400, seed: Math.random() * 100 });
   if (view.emotes.length > 24) view.emotes.shift();
+}
+
+/** Annonce le scénario guidé en cours : titre, étape (en démonstration) ou simple mention d'évaluation. */
+function showScenario(scenario: NonNullable<typeof view.state>['scenarioBanner'] | null): void {
+  scenarioBanner.hidden = !scenario;
+  const text = !scenario ? '' : scenario.finished ? `${scenario.title} · terminé`
+    : scenario.stepTitle ? `${scenario.title} · étape ${scenario.step}/${scenario.total} · ${scenario.stepTitle}` : `${scenario.title} · évaluation en cours`;
+  if (scenarioBanner.textContent !== text) scenarioBanner.textContent = text;
 }
 
 /** Peint la scène et affiche les messages de phase sur la même horloge que la course. */
@@ -239,6 +248,7 @@ function drawRaceScene(mode: Exclude<CameraMode, 'plan'>, state: RaceViewState, 
 }
 
 function showIncident(caption: string | null): void {
+  showScenario(view.state?.scenarioBanner ?? null);
   directorCaption.hidden = !caption;
   if (directorCaption.textContent !== (caption ?? '')) directorCaption.textContent = caption ?? '';
 }

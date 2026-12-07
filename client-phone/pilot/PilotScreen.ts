@@ -11,6 +11,7 @@ import { steeringWheel, themeControl } from './pilotPanel.js';
 import { SteerStrip } from './SteerStrip.js';
 import { KeyboardDrive } from './KeyboardDrive.js';
 import { PilotViewport } from './views/PilotViewport.js';
+import { ScenarioPanel } from '../ui/ScenarioPanel.js';
 import { WheelSensor, type WheelStatus } from './wheelSensor.js';
 
 type LandscapeLock = ScreenOrientation & { lock?: (mode: 'landscape') => Promise<void> };
@@ -53,6 +54,7 @@ export class PilotScreen {
   private readonly title = document.createElement('h1');
   private readonly phase = document.createElement('p');
   private readonly hint = document.createElement('p');
+  private readonly scenario: ScenarioPanel;
   private readonly timer: number;
   private state: GameState | null = null;
   private driving = false;
@@ -115,7 +117,8 @@ export class PilotScreen {
     const instructions = document.createElement('div');
     instructions.className = 'pilot-instructions';
     this.title.textContent = solo ? 'Pilote solo' : 'Pilote · ' + TEAM_LABEL[team];
-    instructions.append(this.title, this.phase, this.hint, this.sensor, this.start);
+    this.scenario = new ScenarioPanel(team, 'pilot', msg => this.session.send(msg));
+    instructions.append(this.title, this.scenario.root, this.phase, this.hint, this.sensor, this.start);
     this.root.append(this.strip.root, this.viewport.root, this.wheelGraphic, actions, instructions, this.left.button,
       this.right.button, this.pedal.button, this.repair.button);
     if (!this.keyboard) this.wheel.start();
@@ -159,7 +162,9 @@ export class PilotScreen {
       : identifying ? 'Maintiens Réparer pour confirmer ton poste.'
       : car.disabled ? this.solo ? 'Sortie de piste. Tu peux recommencer.' : 'Voiture en panne. Répare avec ton copilote.'
       : remaining ? `Départ dans ${remaining}…` : '';
-    if (this.phase.textContent !== phase) this.phase.textContent = phase;
+    // En scénario, une seule consigne minimale et une seule alerte : le panneau remplace le texte d'état habituel.
+    const status = this.scenario.update(state) ? '' : phase;
+    if (this.phase.textContent !== status) this.phase.textContent = status;
     this.tick();
   }
 
@@ -174,6 +179,7 @@ export class PilotScreen {
     this.strip.release();
     this.wheel.close();
     this.viewport.close();
+    this.scenario.close();
     if (this.orientationLocked) screen.orientation?.unlock?.();
     if (this.ownsFullscreen && document.fullscreenElement === document.documentElement) {
       void document.exitFullscreen().catch(() => {});

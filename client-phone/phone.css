@@ -219,3 +219,19 @@ body main > header h1 { letter-spacing: -.035em; }
 .pilot-screen:not(.has-track) .pilot-instructions { inset: 42% 12% auto; }
 .pilot-screen:not(.has-track) .steer-strip { visibility: hidden; }
 .pilot-screen[data-control="touch"] .pilot-wheel { opacity: .8; }
+
+/* Scénarios guidés : consigne du rôle, démonstration, alerte prioritaire unique et question. */
+.scenario-panel { display: grid; gap: .35rem; margin: 0; padding: .55rem .75rem; border-left: 3px solid var(--accent); background: var(--card); }
+.scenario-panel p { margin: 0; }
+.scenario-title { color: var(--muted); font-size: .8rem; }
+.scenario-text { font-weight: 650; }
+.scenario-hint { color: var(--muted); font-size: .9rem; }
+.scenario-demo { justify-self: center; max-width: 100%; }
+.scenario-alert { padding: .45rem .6rem; border-radius: 6px; background: #ffbe37; color: #1d1608; font-weight: 750; }
+.scenario-alert:empty, .scenario-title:empty, .scenario-text:empty, .scenario-hint:empty { display: none; }
+.scenario-question { display: grid; gap: .4rem; }
+.scenario-question:empty { display: none; }
+.scenario-question button { min-height: 44px; }
+.pilot-instructions .scenario-panel { max-width: min(30rem, 100%); pointer-events: auto; text-align: left; background: #12202ae8; }
+.pilot-instructions .scenario-panel p { background: none; padding: 0; }
+.pilot-instructions .scenario-panel .scenario-alert { background: #ffbe37; padding: .45rem .6rem; }

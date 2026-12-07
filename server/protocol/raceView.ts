@@ -7,10 +7,22 @@ export type RaceViewState = Pick<GameState, 'phase' | 'theme' | 'soloTest' | 'tr
   | 'sessionStartAt' | 'raceDeadline' | 'walls' | 'arcs' | 'boostGates' | 'stones' | 'pickups'> & {
   cars: Record<Team, RaceCar>;
   audiencePoll?: AudiencePoll | null;
+  scenarioBanner?: SpectatorScenario | null;
   draft?: { anchors: [Vec2, Vec2] | null; strokes: Record<Team, readonly Vec2[] | null> };
   tangibles: Record<number, Pick<Tangible, 'x' | 'y' | 'kind' | 'active' | 'status'>>;
   params: Pick<GameParams, 'logicalWidth' | 'logicalHeight' | 'wallWidthPx' | 'stoneRadiusPx' | 'lapsToWin' | 'hpMax'>;
 };
+
+/** Scénario guidé en cours, tel que le public le voit : titre et étape ; l'intitulé de l'étape reste caché en Évaluation. */
+export interface SpectatorScenario {
+  id: string;
+  title: string;
+  mode: 'demo' | 'eval';
+  step: number;
+  total: number;
+  stepTitle: string | null;
+  finished: boolean;
+}
 
 /** Événement horodaté destiné à la réalisation spectateur. */
 export type RaceIncident = { t: number; team: Team; kind: 'wall' | 'fall' | 'electric' | 'stone'; x: number; y: number };

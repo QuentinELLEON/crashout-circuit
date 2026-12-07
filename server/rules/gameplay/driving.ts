@@ -19,7 +19,11 @@ export function onPilotInput(rules: GameRules, team: Team, msg: PilotInputMsg): 
     steer: steer * config.steerGain,
   };
   rules.lastPilotInputAt[team] = rules.now;
-  if (rules.now >= rules.state.sessionStartAt) rules.tutorial?.onPilotInput(team, steer, rules.inputs[team].throttle);
+  if (rules.now >= rules.state.sessionStartAt) {
+    rules.tutorial?.onPilotInput(team, steer, rules.inputs[team].throttle);
+    rules.scenario?.onPilotInput(team, steer, rules.inputs[team].throttle);
+  }
+  rules.scenario?.noteHuman(team, 'pilot');
 }
 
 /** Applique les réglages de difficulté, de tours et de durée en dehors du tutoriel. */
@@ -52,6 +56,7 @@ export function toggleDriveMode(rules: GameRules, team?: Team): void {
   }
 
   rules.tutorial?.onDriveMode();
+  for (const t of team ? [team] : TEAMS) rules.scenario?.emit({ kind: 'driveMode', team: t, value: rules.state.driveMode[t] });
   rules.host.broadcastFull();
 }
 

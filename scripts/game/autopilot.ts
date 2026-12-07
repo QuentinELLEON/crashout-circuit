@@ -11,6 +11,7 @@ import { config } from '../../server/config.js';
 import { generate, selfCrossings } from '../../server/track/MapGenerator.js';
 import { dist, nearestOnTrack, wrapAngle } from '../../server/geometry.js';
 import type { Team, Vec2 } from '../../server/types.js';
+import { laneOf } from '../../server/modes/AutomaticPilot.js';
 
 let passed = 0;
 /** Enregistre ou exécute le scénario et l’ajoute au bilan de vérification. */
@@ -61,14 +62,14 @@ test('automatic pilots complete many laps without ending the test or repairing h
   const r=rig(); let worst=0;
   for(let i=0;i<360*60;i++){
     r.step();
-    if(i%6===0)for(const car of Object.values(r.state.cars))worst=Math.max(worst,nearestOnTrack(car.pos,r.state.track!).distance);
+    if(i%6===0)for(const car of Object.values(r.state.cars))worst=Math.max(worst,Math.abs(nearestOnTrack(car.pos,r.state.track!).distance-Math.abs(laneOf(car.team))));
   }
   for(const car of Object.values(r.state.cars)){
     assert.equal(car.hp,100);assert.equal(car.disabled,false);assert.ok(car.lap>config.lapsToWin);
     assert.equal(r.state.repairPads[`${car.team}-pilot`].held,false);
     assert.ok(car.heldItem,'normal pickups remain stocked for the human copilot');
   }
-  assert.ok(worst<25,`centre-line error ${worst.toFixed(1)} px`);
+  assert.ok(worst<25,`lane error ${worst.toFixed(1)} px`);
   assert.equal(r.state.phase,'RACE','no lap or five-minute limit in the test');
 });
 /** Vérifie le retour progressif au centre d’une voiture déviée sans la téléporter. */
@@ -80,7 +81,13 @@ test('a displaced and rotated vehicle steers back gradually with no positional s
   const start={...car.pos};r.step();
   assert.ok(dist(start,car.pos)<4,'movement comes only from velocity integration');
   r.advance(3000);assert.equal(car.disabled,false);
-  assert.ok(nearestOnTrack(car.pos,track).distance<8);
+  assert.ok(Math.abs(nearestOnTrack(car.pos,track).distance-Math.abs(laneOf('A')))<8,'back on its own lane');
+});
+/** Vérifie que les deux voitures autonomes roulent côte à côte et ne se superposent jamais. */
+test('automatic cars keep two distinct lanes instead of overlapping', () => {
+  const r=rig(); let closest=Infinity;
+  for(let i=0;i<120*60;i++){r.step();if(i>600&&i%6===0)closest=Math.min(closest,dist(r.state.cars.A.pos,r.state.cars.B.pos));}
+  assert.ok(closest>30,`closest approach ${closest.toFixed(1)} px`);
 });
 /** Vérifie que le pilote autonome subit réellement le mur diagonal au lieu de l’éviter. */
 test('diagonal wall causes the real damage and rebound; pilots do not anticipate it', () => {

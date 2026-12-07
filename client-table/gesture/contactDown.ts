@@ -12,6 +12,7 @@ import { inTutorialCard, tutorialButtonAt, tutorialIdentifying } from '../ui/Tut
 import { tangibleTouchPose, TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
 import { tangibleDefinition } from '../../server/tangibles/tangibles.js';
 import { setupHit } from '../setup/setupLayout.js';
+import { lobbyScenarioContact, runningScenarioContact } from './scenarioContacts.js';
 import { otherThemeId } from '../../server/protocol/theme.js';
 import { remotePilot } from '../ui/remotePilot.js';
 import { wiimoteConnected } from '../wiimote/wiimoteView.js';
@@ -43,16 +44,20 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
 
   // 0 — lobby: start button
   if (state.phase === 'LOBBY') {
+    if (!state.soloTest && lobbyScenarioContact(recognizer, c, p)) return;
     if (hit(START_TABLE_BUTTON) || state.developerTools && hit(START_PC_BUTTON)) {
       c.zone = 'result';
       recognizer.send({ type: 'StartGame', mode: hit(START_PC_BUTTON) ? 'pc' : 'table' });
-    } else if (hit(START_TUTORIAL_BUTTON)) {
+    } else if (state.tutorialButton && hit(START_TUTORIAL_BUTTON)) {
       // Starting with a mouse must keep the four real stations and touch lessons.
       c.zone = 'result';
       recognizer.send({ type: 'StartTutorial', mode: recognizer.view.tutorialMode });
     } else c.zone = 'rejected';
     return;
   }
+
+  // 0a — scénario en cours : « Passer › », réponse à une question, sortie ; les cartes ne déclenchent aucun geste de jeu
+  if (runningScenarioContact(recognizer, c, p)) return;
 
   // 0b — préparation : appareil de chaque poste, départ de la création du circuit, retour à l'accueil
   if (state.phase === 'SETUP') {

@@ -123,6 +123,8 @@ Lorsqu’une réparation est nécessaire (voiture détruite ou moins de 60 HP), 
 
 ## Tutoriel guidé
 
+> Depuis l'issue #77, le bouton **TUTORIEL** de l'accueil est remplacé par **SCÉNARIOS** (section suivante). Tout le tutoriel est conservé (règles, surcouche, commandes `StartTutorial` / `TutorialSkip` / `TutorialRace`, tests) : il suffit de démarrer le serveur avec `CRASHOUT_TUTORIAL_BUTTON=1` pour réafficher le bouton à l'accueil et dans /admin. Ce qui suit décrit ce parcours.
+
 Le bouton **TUTORIEL** lance le parcours à quatre sur le circuit prédéfini, sans victoire ni perte de vie. Les quatre joueurs identifient leur poste en touchant leur clé de réparation avant les feux de départ. Chaque poste reçoit une consigne courte orientée vers son joueur, une démonstration animée et un rappel de sa couleur ; les coéquipiers sont en diagonale.
 
 Les équipes essaient ensuite la direction, les objets ramassés, POWER, le lance-pierre, le boost, la déformation à deux doigts et la réparation à deux. La partie tangible utilise les vrais objets : pose du mur, contact de la voiture, pose des deux piliers et essai de leur effet électrique. Les deux équipes terminent en rangeant les trois objets dans la réserve. **CRÉER LE CIRCUIT** ouvre directement la création d’une course normale, avec les paramètres choisis auparavant.
@@ -136,6 +138,15 @@ Après validation des deux tracés, le revêtement se révèle en **1,8 s**. Une
 Le serveur tire la position parmi les portions les moins courbées, en évitant les croisements pour la ligne et les voitures. Il recale ensemble les voitures, les checkpoints et les objets ramassables. La présentation partage une horloge commune : une reconnexion reprend au bon moment et ne refait pas le tirage. Un appui anticipé sur le départ est ignoré. Les circuits prédéfinis du tutoriel et du test tangibles restent immédiats.
 
 Les six thèmes gardent leurs matériaux et leurs bordures ; le cache du revêtement est réutilisé pendant toute l’animation. Le réglage de réduction des animations remplace le parcours rapide par un fondu et une ligne fixe. Pour tester : **COURSE → tracer les deux moitiés → icône de circuit**, observer la révélation et le ralentissement, puis démarrer une course avec **▶**.
+
+## Scénarios guidés (SCÉNARIOS)
+
+Le bouton **SCÉNARIOS** de l'accueil ouvre un menu lisible des deux grands côtés de la table : on choisit le **mode** (Démonstration ou Évaluation) puis un scénario parmi N1 à N9, E1 et P0. En **Démonstration**, les rôles que personne ne tient sont joués par des acteurs simulés et chaque poste affiche sa consigne, une démonstration animée et « Passer › » ; en **Évaluation**, des joueurs humains jouent sans aucune consigne visible (seules les questions de l'étape restent affichées) et l'animateur suit l'étape depuis **/admin**. Chaque étape se valide par un événement réel du jeu, jamais par une minuterie.
+
+- **/admin** : lancer un scénario dans un mode, voir la consigne à lire, les observations et l'échelle d'aide, « Passer » par équipe, niveau d'aide 0 à 4, observation libre, pause, arrêt, et **téléchargement du journal** (CSV ou JSON, `/api/scenario-log`).
+- **Téléphones** : le pilote reçoit une consigne minimale et une seule alerte prioritaire ; le copilote reçoit la consigne, la démonstration animée, son stock et l'état d'armement ; les questions « téléphone » s'y répondent.
+- **Spectateur** : bandeau avec le titre du scénario et l'étape (sans l'intitulé de l'étape en Évaluation).
+- Le Magicien d'Oz est hors périmètre de ces scénarios. Détails, tableau tâche → dispositif → territoire → justification et points non vérifiés : [docs/ihm-reparties/scenarios-implementation.md](docs/ihm-reparties/scenarios-implementation.md).
 
 ## Priorité des gestes et reprise après réparation
 

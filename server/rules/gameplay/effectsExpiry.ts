@@ -20,7 +20,7 @@ export function expire(rules: GameRules, now: number): void {
 
   for (const p of s.pickups) {
     if (p.respawnAt !== 0 && p.respawnAt <= now) {
-      p.respawnAt = 0; p.kind = s.tutorial ? (p.id%2===0?'slingshot':'boost') : rules.randomItem();
+      p.respawnAt = 0; p.kind = s.tutorial || s.scenario ? (p.id%2===0?'slingshot':'boost') : rules.randomItem();
       if (s.track) p.pos = clampToTrackRibbon(s.track.pickupPositions[p.id] ?? p.pos, s.track, 25);
     }
   }
@@ -45,11 +45,11 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
   // Ramassage des bonus ; la réapparition est réglée dans expire.
   if (car.heldItem === null) {
     for (const p of s.pickups) {
-      const expected = rules.tutorial?.forcedItem(team);
+      const expected = rules.tutorial?.forcedItem(team) ?? rules.scenario?.forcedItem(team);
       if (p.respawnAt === 0 && (!expected || p.kind===expected) && dist(car.pos, p.pos) <= PICKUP_RADIUS) {
         car.heldItem = p.kind;
         car.lastPickup = { at: now, kind: p.kind };
-        p.respawnAt = now + (s.tutorial ? TUTORIAL_PICKUP_RESPAWN_S : config.pickupRespawnS) * 1000;
+        p.respawnAt = now + (s.tutorial || s.scenario ? TUTORIAL_PICKUP_RESPAWN_S : config.pickupRespawnS) * 1000;
         rules.host.feedback('pickup', p.pos.x, p.pos.y, team, p.kind);
         break;
       }

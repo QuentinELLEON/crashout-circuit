@@ -19,6 +19,16 @@ async function command(req: IncomingMessage): Promise<Record<string, unknown>> {
   return data as Record<string, unknown>;
 }
 
+/** Applique « Passer », l'aide, l'observation ou l'arrêt du scénario en cours depuis /admin. */
+function scenarioCommand(game: GameServer, data: Record<string, unknown>): boolean {
+  if (!game.rules.scenario) return false;
+  const t = Date.now(), team = data.team === 'A' || data.team === 'B' ? data.team : undefined;
+  const action = ({ scenarioSkip: 'skip', scenarioAid: 'aid', scenarioNote: 'note', scenarioStop: 'stop' } as const)[data.action as string];
+  if (!action || (action !== 'note' && action !== 'stop' && !team)) return false;
+  game.rules.scenarioControl({ type: 'ScenarioControl', t, action, team, level: Number(data.level), text: typeof data.text === 'string' ? data.text : undefined });
+  return true;
+}
+
 function apply(game: GameServer, data: Record<string, unknown>): boolean {
   const t = Date.now();
   switch (data.action) {
@@ -30,6 +40,14 @@ function apply(game: GameServer, data: Record<string, unknown>): boolean {
     case 'home': game.rules.resetToLobby(); break;
     case 'pause': game.applyHostCommand({ type: 'Pause', t }); break;
     case 'tutorial': game.applyHostCommand({ type: 'StartTutorial', mode: 'table', t }); break;
+    case 'scenario':
+      if (typeof data.id !== 'string' || (data.mode !== 'demo' && data.mode !== 'eval')) return false;
+      return game.rules.startScenario(data.id, data.mode);
+    case 'scenarioSkip':
+    case 'scenarioAid':
+    case 'scenarioNote':
+    case 'scenarioStop':
+      return scenarioCommand(game, data);
     case 'quickRace': game.applyHostCommand({ type: 'StartPreset', t }); break;
     case 'settings': {
       const { theme, difficulty, lapsToWin, sessionMaxSeconds } = data;
@@ -47,9 +65,9 @@ function apply(game: GameServer, data: Record<string, unknown>): boolean {
 
 export async function adminRequest(req: IncomingMessage, res: ServerResponse, game: GameServer): Promise<void> {
   if (req.method === 'GET') {
-    const { phase, seats, theme, soloTest, wideTable, params } = game.getState();
+    const { phase, seats, theme, soloTest, wideTable, params, scenario, tutorialButton } = game.getState();
     const { difficulty, lapsToWin, sessionMaxSeconds } = params;
-    respond(res, 200, { room: game.room, phase, seats, theme, soloTest, wideTable, difficulty, lapsToWin, sessionMaxSeconds });
+    respond(res, 200, { room: game.room, phase, seats, theme, soloTest, wideTable, difficulty, lapsToWin, sessionMaxSeconds, scenario, tutorialButton });
     return;
   }
   if (req.method !== 'POST') { res.writeHead(405, { Allow: 'GET, POST' }).end(); return; }

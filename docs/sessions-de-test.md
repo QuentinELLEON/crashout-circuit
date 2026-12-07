@@ -7,7 +7,7 @@ Il n'y a pas de présentation : l'application est testée par des personnes qui 
 | Temps | Étape | Qui |
 |---|---|---|
 | 5 min | Accueil, une phrase de contexte : « une course à deux équipes, chaque équipe a un pilote et un copilote » | Animateur |
-| 15 min | **Tutoriel** (bouton TUTORIEL) : les deux équipes suivent leurs étapes seules, sans aide | Testeurs |
+| 15 min | **Tutoriel** (bouton TUTORIEL, réaffiché par `CRASHOUT_TUTORIAL_BUTTON=1`) ou **scénario** SCÉNARIOS en mode Évaluation (E1, N2…) : les deux équipes suivent leurs étapes seules, sans aide ; l'animateur suit l'étape et le niveau d'aide depuis /admin et télécharge le journal en fin de séance | Testeurs |
 | 15 min | **Course libre** en mode COURSE, avec l’opérateur qui pose et active les tangibles | Testeurs, Oz |
 | 5 min | Questions : qu'avez-vous compris, qu'est-ce qui vous a bloqué, que referiez-vous ? | Animateur |
 | 5 min | Téléchargement du journal dans la console, rangement, notes | Animateur |

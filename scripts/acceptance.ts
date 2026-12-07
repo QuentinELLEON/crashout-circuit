@@ -19,6 +19,10 @@ import './acceptance/race/abilitiesRepair.js';
 import './acceptance/race/testSwitchesBorderPull.js';
 import './acceptance/tangibles/ozConsole.js';
 import './acceptance/tangibles/ozFastConsole.js';
+import './acceptance/scenarios/scenarioRules.js';
+import './acceptance/scenarios/scenarioJournal.js';
+import './acceptance/scenarios/scenarioTable.js';
+import './acceptance/scenarios/scenarioLessons.js';
 
 let passed = 0;
 let failed = 0;

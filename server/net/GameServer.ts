@@ -26,7 +26,7 @@ import type { RulesHost } from '../rules/GameRules.js';
 import { PhysicsLoop } from '../PhysicsLoop.js';
 import { PlayerSeats, isSeatId } from '../rules/session/playerSeats.js';
 import { soloSeatsAvailable } from '../rules/session/soloRace.js';
-import { handlePlayerCommand, releasePlayerControls } from './playerCommands.js';
+import { handlePlayerCommand, releasePlayerControls, seatTeam } from './playerCommands.js';
 import { handleTableSession, handleTableGameplay, releaseTableSteering } from './tableCommands.js';
 import { handleOzCommand } from './ozCommands.js';
 import { HybridSlingshot } from '../rules/gameplay/HybridSlingshot.js';
@@ -136,6 +136,7 @@ export class GameServer {
       if (seat) {
         this.mobilePads.delete(seat);
         releasePlayerControls(this.rules, seat);
+        this.rules.scenarioEvent({ kind: 'seatDisconnected', team: seatTeam(seat), seat });
         this.afterPlayerDeparture();
       }
       return;
@@ -194,7 +195,9 @@ export class GameServer {
     if (msg.type === 'RemotePlacement') {
       this.hybridSlingshot.sync();
       if (!Number.isSafeInteger(msg.requestId) || msg.requestId <= 0) return;
+      const placedBefore = msg.target.kind === 'tangible' && this.state.tangibles[msg.target.id]?.status === 'placed';
       const reason = this.rules.placeRemotely(seat, msg.target);
+      this.rules.scenarioEvent({ kind: reason ? 'remoteRefused' : placedBefore ? 'remoteMoved' : 'remotePlaced', team: seatTeam(seat), seat, ...(reason ? { value: reason } : {}) });
       this.sendTo(client.ws, { type: 'RemotePlacementResult', t: Date.now(), requestId: msg.requestId,
         ...(reason ? { ok: false, reason } as const : { ok: true } as const) });
       return;
@@ -226,10 +229,14 @@ export class GameServer {
     const result = this.playerSeats.claim(client.id, msg, now);
     if ('reason' in result) {
       this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: result.reason });
+      if (msg.seat && result.reason !== 'bad-token') this.rules.scenarioEvent({ kind: 'seatRefused', team: seatTeam(msg.seat), seat: msg.seat, value: result.reason });
       return;
     }
     this.sendTo(client.ws, { type: 'Joined', t: now, seat: result.seat, token: result.token });
     if (result.changed) {
+      if (this.state.phase === 'RACE' || this.state.phase === 'PAUSED') {
+        this.rules.scenarioEvent({ kind: msg.token === result.token ? 'seatResumed' : 'seatTakenOver', team: seatTeam(result.seat), seat: result.seat });
+      }
       this.hybridSlingshot.releaseSeat(result.seat);
       this.mobilePads.delete(result.seat);
       releasePlayerControls(this.rules, result.seat);
@@ -348,6 +355,7 @@ export class GameServer {
 
   /** Affiche une réaction sur la table et sur les téléphones des postes visés. */
   deliverEmote(msg: Extract<ServerMessage, { type: 'Emote' }>): void {
+    this.rules.scenarioEvent({ kind: 'emote' });
     this.sendToRole('table', msg);
     const payload = JSON.stringify(msg);
     for (const client of this.clients) {

@@ -281,7 +281,7 @@ await test('former mode buttons and neutral settings space never toggle drive mo
 await test('the table keeps all lobby launch buttons available during solo setup', async () => {
   const { START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON } = await import('../../client-table/renderer/Renderer.js');
   for (const [button, expected] of [[START_TABLE_BUTTON,'StartGame'],[START_PC_BUTTON,'StartGame'],[START_TUTORIAL_BUTTON,'StartTutorial']] as const) {
-    const r=rig(null);r.view.state!.phase='LOBBY';r.view.state!.developerTools=true;r.view.state!.soloTest=true;
+    const r=rig(null);r.view.state!.phase='LOBBY';r.view.state!.developerTools=true;r.view.state!.soloTest=true;r.view.state!.tutorialButton=true;
     const x=button.x+button.w/2,y=button.y+button.h/2;
     r.down(1,x,y);r.up(1,x,y);assert.equal(r.sent.length,1);assert.equal(r.sent[0].type,expected);
   }

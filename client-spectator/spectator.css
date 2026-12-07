@@ -125,3 +125,17 @@ button[data-cam-team="B"].active { color: var(--rose); border-color: var(--rose)
 
 #camera-bar [data-cam-mode="director"] { grid-column: 1 / -1; }
 #audience-options button { min-height: 44px; }
+
+@media (max-width: 420px) {
+  .spectator-sidebar { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 52px); }
+}
+
+@media (prefers-reduced-motion: reduce) { .feed-item { animation: none; } }
+
+/* Scénario guidé en cours (menu SCÉNARIOS de la table). */
+#scenario-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom));
+  max-width: calc(100% - 340px); padding: 7px 12px; border-radius: 10px;
+  color: var(--gold); text-align: center; font-weight: 700; font-size: clamp(14px, 1.4vw, 18px);
+}
+#scenario-banner[hidden] { display: none; }
