@@ -18,13 +18,15 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
     }
     return;
   }
-  if (soloTest && msg.type !== 'Pause' && msg.type !== 'Reset' && msg.type !== 'NewGame') return;
+  // La table peut choisir le parcours normal depuis le salon, avant tout départ en solo.
+  if (soloTest && phase !== 'LOBBY' && msg.type !== 'Pause' && msg.type !== 'Reset' && msg.type !== 'NewGame') return;
   switch (msg.type) {
     case 'RaceSettings':
       rules.updateRaceSettings(msg);
       break;
     case 'StartPreset':
       if (phase === 'LOBBY') {
+        rules.state.soloTest = false;
         lockTableFormat(rules.state);
         rules.state.mapMode = 'table';
         rules.startRace(generatePreset(playAreaFor(rules.state)));

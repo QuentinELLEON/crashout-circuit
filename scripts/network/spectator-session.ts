@@ -73,7 +73,7 @@ try {
   assert.notEqual(spectatorUrl.port, host.port);
   const announced = output.match(/^\s*Spectateur:\s+(\S+)/gm) ?? [];
   assert.equal(announced.length, 1, 'le terminal annonce un seul lien spectateur');
-  assert.ok(spectatorUrls.includes(announced[0]?.trim().split(/\s+/)[1]));
+  assert.equal(new URL(announced[0]!.trim().split(/\s+/)[1]).pathname, '/watch');
   const events = new URL('/api/spectator?room=' + room, spectatorUrl);
   const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(6000)]);
   let viewer = '', observed: unknown;
@@ -83,7 +83,10 @@ try {
   });
   const b = watch(events, signal);
   assert.equal((await fetch(spectatorUrl)).status, 200);
-  assert.equal((await fetch(new URL('/watch', host))).status, 404);
+  assert.equal((await fetch(new URL('/watch', host))).status, 200);
+  assert.equal((await fetch(new URL('/watch/?room=' + room, host))).status, 200);
+  assert.equal((await (await fetch(new URL('/api/session', host))).json()).playerUrl, '/play');
+  assert.equal(new URL((await (await fetch(new URL('/api/session', spectatorUrl))).json()).playerUrl).port, host.port);
   assert.equal((await fetch(new URL('/api/admin', spectatorUrl))).status, 404);
   assert.equal((await fetch(new URL('/api/spectator?room=XXXXX', spectatorUrl))).status, 404);
   assert.equal((await fetch(events, { method: 'POST' })).status, 405);

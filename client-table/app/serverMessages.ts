@@ -25,6 +25,7 @@ export interface MessageHooks {
 /** Construit la fonction qui distribue les messages du serveur entre la vue, les effets et les paramètres. */
 export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: ServerMessage) => void {
   const { view, sync, gestures, urlParams } = app;
+  const soloTests = document.getElementById('solo-tests')!;
   const { selectTheme, simBar, testBar, syncDriveOptions, syncRaceOptions, syncTestBar } = hooks;
   /** Distribue les états, les phases et les retours du serveur entre la vue, les effets et les paramètres. */
   function handleMessage(msg: ServerMessage): void {
@@ -34,7 +35,8 @@ export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: 
         const prev = view.state;
         view.state = sync.apply(msg.state, msg.t);
         gestures.syncState();
-        document.getElementById('oz-link')!.hidden = view.state.soloTest;
+        document.getElementById('oz-link')!.hidden = view.state.soloTest && view.state.phase !== 'LOBBY';
+        soloTests.hidden = !(view.state.soloTest && view.state.developerTools && view.state.phase === 'LOBBY');
         app.wiimotes.sync(view.state);
         // L'ambiance est une préférence locale sûre : elle reste disponible pendant les séances publiques.
         document.getElementById('theme-settings')!.hidden=false;

@@ -1,0 +1,15 @@
+:root {
+  color-scheme: dark;
+  --background: #101415;
+  --surface: #1b2224;
+  --ink: #f0f4f3;
+  --muted: #a9b9ba;
+  --line: #405052;
+  --cyan: #79e1e6;
+  --rose: #ffa2c1;
+  --accent: var(--cyan);
+  --panel: #141a1bed;
+  --radius: .65rem;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+:where(button, a, select, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }

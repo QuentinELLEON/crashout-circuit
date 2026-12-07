@@ -1,11 +1,13 @@
 /** Relie le volant et la réparation à la place du pilote. */
+import { TEAM_LABEL } from '../../client-shared/seatLabels.js';
 import { mobileLesson } from '../../client-shared/tutorialLessons.js';
 import { createControls } from '../../client-shared/controls.js';
 import type { GameState, Team } from '../../server/types.js';
 import type { PhoneSession } from '../session.js';
+import { ScreenMenu } from '../ui/ScreenMenu.js';
 import { actionButton, holdButton } from '../ui/press.js';
 import { driveSample, shouldSendInput, WHEEL, type SentInput } from './gyro.js';
-import { settingsMenu, steeringWheel, themeControl } from './pilotPanel.js';
+import { steeringWheel, themeControl } from './pilotPanel.js';
 import { SteerStrip } from './SteerStrip.js';
 import { KeyboardDrive } from './KeyboardDrive.js';
 import { PilotViewport } from './views/PilotViewport.js';
@@ -14,7 +16,7 @@ import { WheelSensor, type WheelStatus } from './wheelSensor.js';
 type LandscapeLock = ScreenOrientation & { lock?: (mode: 'landscape') => Promise<void> };
 
 const wheelHints: Record<WheelStatus, string> = {
-  inactive: 'Active le volant pour conduire.',
+  inactive: '',
   permission: 'Autorise le capteur dans le navigateur.',
   waiting: 'Tiens le téléphone comme un volant.',
   calibrating: 'Garde le volant droit pendant la calibration.',
@@ -46,8 +48,9 @@ export class PilotScreen {
   private readonly strip = new SteerStrip();
   private readonly wheelGraphic = steeringWheel();
   private readonly theme;
-  private readonly settings: HTMLDetailsElement;
+  private readonly settings: ScreenMenu;
   private readonly repair;
+  private readonly title = document.createElement('h1');
   private readonly phase = document.createElement('p');
   private readonly hint = document.createElement('p');
   private readonly timer: number;
@@ -64,12 +67,13 @@ export class PilotScreen {
   private ownsFullscreen = false;
   private last: SentInput = { time: -Infinity, steer: 0, throttle: 0 };
 
-  constructor(private readonly session: PhoneSession, private readonly team: Team, private readonly solo: boolean, keyboard = false) {
+  constructor(private readonly session: PhoneSession, private readonly team: Team, private solo: boolean, keyboard = false) {
     this.root.className = 'pilot-screen';
-    const gyroscope = solo || new URLSearchParams(location.search).get('input') === 'gyro';
+    const source = new URLSearchParams(location.search).get('input');
+    const gyroscope = source === 'gyro' || solo && source !== 'touch';
     this.control = gyroscope && !keyboard && isSecureContext ? 'gyro' : 'touch';
     this.keyboard = keyboard ? new KeyboardDrive(this.release) : null;
-    this.viewport = new PilotViewport(team, () => session.sync.now(), solo);
+    this.viewport = new PilotViewport(team, () => session.sync.now());
     this.steer = createControls(msg => this.session.send(msg)).steer;
     this.sensor = actionButton('Activer le volant', this.activate, 'primary');
     this.fullscreen = actionButton('Plein écran', () => { void this.lockLandscape(true); });
@@ -78,7 +82,11 @@ export class PilotScreen {
     this.inputChoice = actionButton('', () => {
       this.release();
       this.control = this.control === 'touch' ? 'gyro' : 'touch';
-      if (this.control === 'gyro' && this.wheel.status === 'inactive') this.activate();
+      const url = new URL(location.href);
+      url.searchParams.set('input', this.control);
+      history.replaceState(null, '', url);
+      if (this.control === 'gyro' && this.wheel.status !== 'ready') this.activate();
+      this.settings.close();
       this.tick();
     });
     this.start = actionButton('Lancer la course', () => this.session.send({ type: 'StartSolo' }), 'solo-start');
@@ -98,15 +106,16 @@ export class PilotScreen {
     this.repair.button.classList.add('pilot-repair');
     this.quit = actionButton(solo ? 'Quitter l’essai' : 'Changer de place', () => this.session.leave());
     this.secureLink.textContent = 'Activer le gyroscope en HTTPS';
-    this.secureLink.className = 'spectator-link';
+    this.secureLink.className = 'menu-link';
     this.secureLink.rel = 'noreferrer';
-    this.settings = settingsMenu(this.inputChoice, this.secureLink, this.fullscreen, this.calibrate, this.theme, this.quit);
+    this.settings = new ScreenMenu(this.inputChoice, this.secureLink, this.mode, this.fullscreen, this.calibrate, this.theme, this.quit);
     const actions = document.createElement('div');
     actions.className = 'pilot-actions';
-    actions.append(this.mode, this.settings);
+    actions.append(this.settings.root);
     const instructions = document.createElement('div');
     instructions.className = 'pilot-instructions';
-    instructions.append(this.phase, this.hint, this.sensor, this.start);
+    this.title.textContent = solo ? 'Pilote solo' : 'Pilote · ' + TEAM_LABEL[team];
+    instructions.append(this.title, this.phase, this.hint, this.sensor, this.start);
     this.root.append(this.strip.root, this.viewport.root, this.wheelGraphic, actions, instructions, this.left.button,
       this.right.button, this.pedal.button, this.repair.button);
     if (!this.keyboard) this.wheel.start();
@@ -119,6 +128,12 @@ export class PilotScreen {
 
   /** Actualise la phase et les commandes sans remplacer les boutons maintenus. */
   update(state: GameState): void {
+    if (this.solo !== state.soloTest) {
+      this.solo = state.soloTest;
+      this.title.textContent = this.solo ? 'Pilote solo' : 'Pilote · ' + TEAM_LABEL[this.team];
+      this.quit.textContent = this.solo ? 'Quitter l’essai' : 'Changer de place';
+      this.repair.button.title = this.solo ? 'La réparation se fait à deux en équipe.' : '';
+    }
     this.state = state;
     this.secureLink.hidden = !this.session.gyroUrl || Boolean(this.keyboard);
     if (this.session.gyroUrl) this.secureLink.href = this.session.secureJoinUrl;
@@ -138,8 +153,8 @@ export class PilotScreen {
     const identifying = tutorial?.steps[tutorial.teams[this.team].step] === 'identify';
     const lesson = mobileLesson(state, this.team, 'pilot');
     const phase = state.phase === 'PAUSED' ? 'Course en pause sur la table.'
-      : state.phase === 'RESULT' ? 'Essai terminé.'
-      : state.phase !== 'RACE' ? 'Regarde le circuit sur la table.'
+      : state.phase === 'RESULT' ? 'Course terminée'
+      : state.phase !== 'RACE' ? this.solo ? 'Prêt pour le départ' : 'En attente du départ sur la table'
       : lesson ? lesson
       : identifying ? 'Maintiens Réparer pour confirmer ton poste.'
       : car.disabled ? this.solo ? 'Sortie de piste. Tu peux recommencer.' : 'Voiture en panne. Répare avec ton copilote.'
@@ -152,6 +167,7 @@ export class PilotScreen {
   close(): void {
     this.release();
     this.closed = true;
+    this.settings.close();
     clearInterval(this.timer);
     this.landscape.removeEventListener('change', this.onRotation);
     this.keyboard?.close();
@@ -172,10 +188,10 @@ export class PilotScreen {
     const state = this.state;
     if (!state) return;
     const now = performance.now();
-    const pedal = state.driveMode[this.team] === 'pedal';
-    const sensor = this.keyboard ? this.keyboard.read() : this.control === 'gyro' ? this.wheel.read(now) : this.strip.read();
-    const touch = !this.keyboard && (this.control === 'touch' || this.solo && pedal) && this.landscape.matches;
-    const ready = (sensor !== null || touch) && this.session.canPlay && !document.hidden;
+    const pedal = this.usesPedal;
+    const sensor = this.keyboard ? this.keyboard.read() : !this.landscape.matches ? null
+      : this.control === 'gyro' ? this.wheel.read(now) : this.strip.read();
+    const ready = sensor !== null && this.session.canPlay && !document.hidden;
     const racing = ready && state.phase === 'RACE';
     const driving = racing && !state.cars[this.team].disabled && state.sessionStartAt <= this.session.sync.now();
     if (!driving && this.driving) this.releaseDrive();
@@ -194,6 +210,10 @@ export class PilotScreen {
     this.last = { ...input, time: now };
   };
 
+  private get usesPedal(): boolean {
+    return (this.keyboard !== null || this.control === 'touch') && this.state?.driveMode[this.team] === 'pedal';
+  }
+
   /** Présente le blocage en portrait ou sans capteur et les commandes disponibles en paysage. */
   private refreshControls(ready: boolean, racing: boolean): void {
     const status = this.wheel.status;
@@ -201,9 +221,9 @@ export class PilotScreen {
     const touch = this.control === 'touch';
     const sideControls = this.solo && this.keyboard !== null;
     const calibrating = status === 'calibrating' || status === 'waiting';
-    const pedal = this.state?.driveMode[this.team] === 'pedal';
+    const pedal = this.usesPedal;
     const hint = this.keyboard ? '← / → pour tourner. ↑ en mode pédale.' : !landscape && status !== 'http'
-      ? 'Tourne le téléphone en paysage. Désactive le verrouillage de la rotation si nécessaire.'
+      ? 'Tourne ton téléphone en paysage.'
       : this.driving ? '' : touch || pedal ? touch ? 'Glisse le pouce sur la bande pour tourner.' : 'Incline le téléphone pour tourner.' : wheelHints[status];
     const sensorLabel = status === 'inactive' ? 'Activer le volant' : 'Réessayer le capteur';
     const modeLabel = pedal ? 'Mode pédale' : 'Avance auto';
@@ -211,14 +231,15 @@ export class PilotScreen {
     if (this.sensor.textContent !== sensorLabel) this.sensor.textContent = sensorLabel;
     if (this.mode.textContent !== modeLabel) this.mode.textContent = modeLabel;
     this.strip.root.hidden = !touch || Boolean(this.keyboard) || !landscape;
-    this.inputChoice.hidden = Boolean(this.keyboard);
-    const label = touch ? 'Direction · Joystick' : 'Direction · Gyroscope';
+    this.inputChoice.hidden = Boolean(this.keyboard) || !isSecureContext;
+    const label = touch ? 'Passer au gyroscope' : 'Passer au joystick';
+    this.mode.hidden = !touch && !this.keyboard;
     if (this.inputChoice.textContent !== label) this.inputChoice.textContent = label;
     this.sensor.hidden = touch || !!this.keyboard || status === 'ready' || status === 'http' || calibrating || (pedal && this.driving);
     this.sensor.disabled = status === 'permission';
     this.fullscreen.hidden = !document.fullscreenEnabled;
     this.calibrate.hidden = touch || !!this.keyboard || !landscape || status !== 'ready';
-    this.start.hidden = !this.solo;
+    this.start.hidden = !this.solo || this.state?.phase === 'RACE' && !this.state.cars[this.team].disabled;
     this.start.disabled = !ready;
     this.mode.disabled = !this.session.canPlay || (!this.solo && this.state?.phase !== 'RACE' && this.state?.phase !== 'SETUP');
     this.wheelGraphic.hidden = !this.state?.track || (!landscape && !this.keyboard);
@@ -229,7 +250,11 @@ export class PilotScreen {
     const canRepair = !this.solo && this.session.canPlay && this.state?.phase === 'RACE' && !document.hidden;
     if (!canRepair) this.repair.release();
     this.repair.button.disabled = !canRepair;
-    this.repair.button.hidden = !this.state?.track;
+    const car = this.state?.cars[this.team];
+    const needsRepair = car && (car.disabled || car.hp < (this.state?.params.hpMax ?? 100));
+    this.repair.button.hidden = !this.state?.track || !preview && (!!this.solo || !needsRepair && !this.state.tutorial);
+    const source = this.keyboard ? 'keyboard' : this.control;
+    if (this.root.dataset.control !== source) this.root.dataset.control = source;
     if (!pedal) this.pedal.release();
     this.pedal.button.hidden = !preview && (!pedal || !racing);
     this.pedal.button.disabled = preview || !this.driving;
@@ -260,7 +285,7 @@ export class PilotScreen {
         if (this.closed) orientation.unlock();
         else this.orientationLocked = true;
       }
-      this.settings.open = false;
+      this.settings.close();
     } catch {
       // Le navigateur peut demander une rotation manuelle.
     }

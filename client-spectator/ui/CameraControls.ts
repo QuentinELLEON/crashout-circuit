@@ -14,13 +14,7 @@ export interface CameraUiCallbacks {
 }
 
 const PHASE_LABEL: Record<string, string> = {
-  LOBBY: 'ACCUEIL',
-  SETUP: 'PRÉPARATION',
-  MAP: 'CRÉATION',
-  READY: 'PRÊT',
-  RACE: 'EN COURSE',
-  PAUSED: 'PAUSE',
-  RESULT: 'ARRIVÉE',
+  LOBBY: 'Accueil', SETUP: 'Préparation', MAP: 'Création', READY: 'Départ', RACE: 'Course', PAUSED: 'Pause', RESULT: 'Arrivée',
 };
 
 /** Synchronise les boutons de caméra, le score des deux équipes et les aides visuelles. */
@@ -28,6 +22,12 @@ export class CameraControlsUI {
   private readonly buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-cam-mode]')];
   private readonly recenter = document.getElementById('btn-recenter') as HTMLButtonElement;
   private readonly themeSelect = document.getElementById('theme-select') as HTMLSelectElement;
+  private readonly cameraMenu = document.querySelector<HTMLDetailsElement>('#camera-menu')!;
+  private readonly cameraLabel = document.getElementById('camera-label')!;
+  private readonly wait = document.getElementById('watch-wait')!;
+  private readonly waitMessage = document.getElementById('watch-message')!;
+  private readonly dock = document.getElementById('emote-dock')!;
+  private readonly rose = document.querySelector<HTMLElement>('.team-card.rose')!;
   private readonly hintEl = document.getElementById('cam-hint')!;
   private readonly statusEl = document.getElementById('conn-pill')!;
   private readonly phaseEl = document.getElementById('phase-label')!;
@@ -36,12 +36,10 @@ export class CameraControlsUI {
     A: {
       lap: document.getElementById('team-a-lap')!,
       hp: document.getElementById('team-a-hp') as HTMLElement,
-      speed: document.getElementById('team-a-speed')!,
     },
     B: {
       lap: document.getElementById('team-b-lap')!,
       hp: document.getElementById('team-b-hp') as HTMLElement,
-      speed: document.getElementById('team-b-speed')!,
     },
   };
 
@@ -62,6 +60,7 @@ export class CameraControlsUI {
         const mode = btn.dataset.camMode as CameraMode;
         const team = btn.dataset.camTeam as Team | undefined;
         callbacks.onSelectCamera(mode, team);
+        this.cameraMenu.open = false;
       });
     }
   }
@@ -76,16 +75,23 @@ export class CameraControlsUI {
 
   /** Met à jour le bandeau HTML à partir de l'état courant sans recréer le DOM. */
   sync(view: SpectatorView): void {
+    const hasTrack = Boolean(view.state?.track);
+    this.wait.hidden = hasTrack;
+    this.cameraMenu.hidden = this.dock.hidden = !hasTrack;
+    this.statusEl.hidden = view.connected || !hasTrack;
     this.statusEl.textContent = view.status;
-    this.statusEl.classList.toggle('online', view.connected);
+    this.waitMessage.textContent = view.connected ? 'En attente du départ' : view.status;
+    this.rose.hidden = !hasTrack || !!view.state?.soloTest;
+    document.body.classList.toggle('has-race', hasTrack);
     this.recenter.hidden = view.mode !== 'free';
 
     for (const btn of this.buttons) {
       const mode = btn.dataset.camMode as CameraMode;
       const team = btn.dataset.camTeam as Team | undefined;
-      btn.disabled = team === 'B' && !!view.state?.soloTest
-        || (mode !== 'plan' && (!view.state?.track || view.sceneFailed));
+      btn.hidden = team === 'B' && !!view.state?.soloTest;
+      btn.disabled = mode !== 'plan' && (!hasTrack || view.sceneFailed);
       const active = mode === view.mode && (!team || team === view.followTeam);
+      if (active) this.cameraLabel.textContent = btn.textContent;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     }
@@ -99,7 +105,7 @@ export class CameraControlsUI {
     }
 
     this.phaseEl.textContent = s.phase === 'RESULT' && s.winner
-      ? s.winner === 'draw' ? 'ÉGALITÉ' : s.winner === 'A' ? 'VICTOIRE CYAN' : 'VICTOIRE ROSE'
+      ? s.winner === 'draw' ? 'Égalité' : s.winner === 'A' ? 'Victoire Cyan' : 'Victoire Rose'
       : PHASE_LABEL[s.phase] ?? s.phase;
     this.timerEl.textContent = this.formatClock(view);
     const hint = this.hintText(view);
@@ -110,7 +116,7 @@ export class CameraControlsUI {
       const lapShown = Math.min(s.params.lapsToWin, car.lap + 1);
       this.teamMeta[team].lap.textContent = `Tour ${lapShown}/${s.params.lapsToWin}`;
       this.teamMeta[team].hp.style.width = `${Math.max(0, Math.min(100, 100 * car.hp / s.params.hpMax))}%`;
-      this.teamMeta[team].speed.textContent = car.disabled ? 'Panne' : `${Math.round(Math.abs(car.speed))} px/s`;
+      this.teamMeta[team].hp.parentElement!.title = car.disabled ? 'En panne' : `${Math.round(car.hp)} PV`;
     }
   }
 

@@ -29,7 +29,7 @@ export function setupRaceSettingsPanel(app: TableApp): { syncRaceOptions: () => 
   /** Répercute les réglages du serveur dans le menu sans écraser un champ en cours de saisie. */
   function syncRaceOptions(): void {
     const s=view.state;if(!s)return;
-    quickRace.hidden = s.phase !== 'LOBBY' || s.soloTest;
+    quickRace.hidden = s.phase !== 'LOBBY';
     raceOptions.hidden=!!s.tutorial||s.phase==='RESULT';
     const editable=!s.tutorial&&s.phase!=='RESULT';
     difficultyInput.disabled=!editable;lapsInput.disabled=!editable||s.sessionMode==='tangibles-test';timerInput.disabled=lapsInput.disabled;

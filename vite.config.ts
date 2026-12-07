@@ -3,12 +3,31 @@
  * développement.
  * Liens : client-table/index.html, client-oz/index.html, package.json.
  */
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import { resolve } from 'path';
 
 // Multi-page app: table (root), oz (/oz), phone (/play), wiimote (essai, voir docs/pilote-wiimote-decision.md)
+const devRoutes: Plugin = {
+  name: 'crashout-interface-routes',
+  configureServer(server) {
+    const pages: Record<string, string> = {
+      '/play': '/client-phone/', '/test': '/client-phone/test.html', '/test/mobile': '/client-phone/mobile-test.html',
+      '/table': '/client-table/', '/watch': '/client-spectator/',
+      '/oz': '/client-oz/', '/admin': '/client-admin/', '/wiimote': '/client-wiimote/',
+    };
+    server.middlewares.use((req, res, next) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const target = pages[url.pathname.replace(/\/$/, '')];
+      if (target) {
+        res.writeHead(302, { Location: target + url.search });
+        res.end();
+      } else next();
+    });
+  },
+};
 export default defineConfig({
   root: '.',
+  plugins: [devRoutes],
   build: {
     outDir: 'dist/clients',
     rollupOptions: {
@@ -17,6 +36,7 @@ export default defineConfig({
         table:  resolve(__dirname, 'client-table/index.html'),
         oz: resolve(__dirname, 'client-oz/index.html'),
         test: resolve(__dirname, 'client-phone/test.html'),
+        mobileTest: resolve(__dirname, 'client-phone/mobile-test.html'),
         spectator: resolve(__dirname, 'client-spectator/index.html'),
         phone: resolve(__dirname, 'client-phone/index.html'),
         wiimote: resolve(__dirname, 'client-wiimote/index.html'),
@@ -28,6 +48,7 @@ export default defineConfig({
     host: true,
     // Proxy WebSocket and API calls to the game server during dev
     proxy: {
+      '/certificat-local.cer': { target: 'http://localhost:3000' },
       '/api': { target: 'http://localhost:3000' },
       '/ws': {
         target: 'ws://localhost:3000',

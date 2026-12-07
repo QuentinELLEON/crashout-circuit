@@ -24,7 +24,7 @@ const frames = new RaceFrames();
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const view: SpectatorView = {
   state: null, mode: 'travelling', followTeam: 'A', connected: false, sceneStatus: 'idle', sceneFailed: false,
-  now: () => sync.now(), status: 'CONNEXION', emotes: [],
+  now: () => sync.now(), status: 'Connexion à la course…', emotes: [],
 };
 const camera = new SpectatorCamera();
 const free = new FreeCamera();
@@ -57,6 +57,11 @@ const connection = new SpectatorConnection({
     controls.sync(view);
   },
   emote: receiveEmote,
+  join: href => {
+    const join = document.querySelector<HTMLAnchorElement>('#join-race')!;
+    join.href = href;
+    join.hidden = false;
+  },
   status: (connected, status) => {
     view.connected = connected;
     view.status = status;
@@ -69,10 +74,19 @@ const dock = new EmoteDock((emote, target) => {
   void connection.send(emote, target).catch(() => dock.showRefusal());
 });
 
+const cameraMenu = document.querySelector<HTMLDetailsElement>('#camera-menu')!;
+const react = document.getElementById('emote-toggle')!;
+cameraMenu.addEventListener('toggle', () => {
+  if (cameraMenu.open) dock.setExpanded(false);
+});
+react.addEventListener('click', () => {
+  if (react.getAttribute('aria-expanded') === 'true') cameraMenu.open = false;
+});
+
 const updateCamera = attachCameraControls(canvas, view, camera, free, { onModeChange: select, viewport, poses: currentPoses });
 requestAnimationFrame(draw);
 void connection.open().catch(() => {
-  view.status = 'SERVEUR INJOIGNABLE';
+  view.status = 'Serveur injoignable';
   controls.sync(view);
 });
 

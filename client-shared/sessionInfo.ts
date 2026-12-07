@@ -6,6 +6,7 @@ export interface SessionInfo {
   secure: boolean;
   spectators?: boolean;
   spectatorUrls?: string[];
+  playerUrl?: string;
   localNetwork?: boolean;
   secureBaseUrls?: string[];
   /** Nombre de spectateurs connectés. */
@@ -23,9 +24,8 @@ export async function readSession(): Promise<SessionInfo> {
   } finally { clearTimeout(timeout); }
 }
 
-/** Choisit une adresse spectateur sur la même machine quand elle est annoncée. */
-export function spectatorUrl(session: SessionInfo, hostname: string): string | undefined {
+/** Donne un lien qui garde le même hôte, protocole et port lorsque la page se trouve sur le serveur du jeu. */
+export function spectatorUrl(session: SessionInfo): string | undefined {
   if (!session.spectators) return undefined;
-  const addresses = session.spectatorUrls ?? [];
-  return addresses.find(address => new URL(address).hostname === hostname) ?? addresses[0];
+  return '/watch?room=' + encodeURIComponent(session.room);
 }

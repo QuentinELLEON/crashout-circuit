@@ -1,5 +1,5 @@
 /**
- * Compose le message affiché au démarrage : une seule adresse principale, puis les remarques utiles.
+ * Publie les liens du salon au démarrage et lors des changements d'adresse.
  * Liens : server/index.ts, server/net/sessionHttp.ts.
  */
 
@@ -8,6 +8,7 @@ export interface BannerOptions {
   protocol: 'http' | 'https';
   /** Adresses joignables par les autres appareils, la plus probable en premier. */
   baseUrls: string[];
+  secureBaseUrls?: string[];
   secure: boolean;
   room: string;
   adminUrl?: string;
@@ -23,26 +24,51 @@ export interface BannerOptions {
 
 /** Aligne un libellé et sa valeur sur deux colonnes. */
 function row(label: string, value: string): string {
-  return `   ${`${label}:`.padEnd(18)}${value}`;
+  return `   ${`${label}:`.padEnd(20)}${value}`;
 }
 
-/** Construit les lignes affichées une fois le serveur lancé. */
-export function startupLines(options: BannerOptions): string[] {
+/** Produit les liens directs, avec localhost pour les commandes de l'hôte. */
+function connectionLines(options: BannerOptions): string[] {
   const { port, protocol, baseUrls, room } = options;
   const local = `${protocol}://localhost:${port}`;
   const shared = baseUrls[0] ?? local;
-  const lines = ['', 'Crashout Circuit : serveur lancé', row('Local', options.hostUrl(local))];
-  if (options.adminUrl) lines.push(row('Administration', options.adminUrl));
-  lines.push(row('Oz', options.hostUrl(shared, '/oz')));
-  lines.push(row('Joueurs', `${shared}/play?room=${room}`));
+  const soloTools = options.soloTest && options.developerTools;
+  const play = '/play?room=' + encodeURIComponent(room);
+  const phone = soloTools ? play + '&input=touch&seat=A-pilot' : play;
+  const lines = [row('Local', soloTools ? local : options.hostUrl(local))];
+  if (baseUrls.length || soloTools) lines.push(row('Table hôte', options.hostUrl(shared, soloTools ? '/table' : '/')));
+  if (soloTools) lines.push(row('Pilote PC', shared + play + '&keyboard=1&seat=A-pilot'));
+  lines.push(row(soloTools ? 'Pilote joystick' : 'Joueurs', shared + phone));
+  const secure = options.secureBaseUrls?.[0] ?? baseUrls.find(base => base.startsWith('https:'))
+    ?? (protocol === 'https' ? local : undefined);
+  if (secure) lines.push(row('Pilote gyroscope', secure + play + '&input=gyro' + (soloTools ? '&seat=A-pilot' : '')));
+  if (options.localHttps) lines.push(row('Certificat local', shared + '/certificat-local.cer'));
   if (options.spectatorUrl) lines.push(row('Spectateur', options.spectatorUrl));
+  lines.push(row('Oz', options.hostUrl(shared, '/oz')));
+  if (options.adminUrl) lines.push(row('Administration', options.adminUrl));
   if (!baseUrls.length) lines.push(row('Réseau', 'aucune adresse trouvée : connectez la table à un réseau local'));
-  if (options.soloTest) lines.push(row('Solo', 'scannez le QR sur la table.'));
-  if (options.soloTest && options.developerTools) lines.push(row('Menu des essais', `${local}/test`));
-  if (options.soloTest && options.developerTools) lines.push(row('Pilote PC', `${protocol}://localhost:${port}/play?room=${room}&keyboard=1`));
-  if (options.localHttps) lines.push('   QR en HTTP. Le lien gyroscope et le certificat sont disponibles sur la page joueurs.');
-  else if (!options.secure) lines.push('   ⚠ HTTP : capteurs iOS indisponibles. Utilisez une adresse HTTPS pour jouer au gyroscope.');
-  lines.push(row('Outils', options.developerTools ? 'de test activés' : 'de test désactivés'));
-  lines.push(row('Config', `lapsToWin=${options.lapsToWin}, physicsHz=${options.physicsHz}`), '');
   return lines;
+}
+
+/** Construit le message affiché une fois le serveur lancé. */
+export function startupLines(options: BannerOptions): string[] {
+  const lines = ['', 'Crashout Circuit : serveur lancé', ...connectionLines(options)];
+  if (!options.localHttps && !options.secure) lines.push('   ⚠ HTTP : capteurs iOS indisponibles. Utilisez une adresse HTTPS pour jouer au gyroscope.');
+  lines.push('');
+  return lines;
+}
+
+/** Republication dès qu'un lien réseau ou HTTPS change, sans répéter le bloc à chaque relevé. */
+export function watchNetworkLinks(read: () => BannerOptions, initial: BannerOptions): () => void {
+  const signature = ({ baseUrls, secureBaseUrls }: BannerOptions) => JSON.stringify([baseUrls, secureBaseUrls]);
+  let previous = signature(initial);
+  const timer = setInterval(() => {
+    const options = read();
+    const current = signature(options);
+    if (current === previous) return;
+    previous = current;
+    console.log(['', 'Crashout Circuit : liens réseau mis à jour', ...connectionLines(options), ''].join('\n'));
+  }, 2500);
+  timer.unref();
+  return () => clearInterval(timer);
 }

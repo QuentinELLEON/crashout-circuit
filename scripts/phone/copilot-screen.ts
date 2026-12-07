@@ -22,7 +22,14 @@ class TestElement extends EventTarget {
   readonly children: TestElement[] = [];
   readonly attributes = new Map<string, string>();
   private pointer: number | null = null;
-  readonly classList = { add: () => {}, remove: () => {} };
+  readonly classList = {
+    add: () => {}, remove: () => {}, toggle: () => false,
+    contains: (name: string) => this.className.split(' ').includes(name),
+  };
+
+  contains(other: TestElement | null): boolean {
+    return this === other || this.children.some(child => child.contains(other));
+  }
 
   setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
   getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
@@ -108,10 +115,14 @@ const session = new PhoneSession(
 );
 const screen = new CopilotScreen(session, 'A-copilot');
 const elements = (screen.root as unknown as TestElement).children;
+const matching = (root: TestElement, filter: (el: TestElement) => boolean): TestElement | undefined =>
+  filter(root) ? root : root.children.map(child => matching(child, filter)).find(Boolean);
+const elementWith = (className: string) => matching(screen.root as unknown as TestElement, el => el.className === className)!;
 const station = elements.flatMap(element => element.children).find(element => element.className === 'copilot-station')!.children;
 const controls = station.find(element => element.className === 'copilot-controls')!;
-const power = controls.children.find(element => element.attributes.get('aria-label')?.startsWith('POWER'))!;
-const repair = controls.children.find(element => element.attributes.get('aria-label') === 'Maintenir pour réparer')!;
+const stationButtons = controls.children.flatMap(control => control.children);
+const power = stationButtons.find(element => element.attributes.get('aria-label')?.startsWith('POWER'))!;
+const repair = stationButtons.find(element => element.attributes.get('aria-label') === 'Maintenir pour réparer')!;
 const stock = station.find(element => element.id === 'copilot-stock')!;
 const pickupAlert = station.find(element => element.className === 'pickup-alert')!;
 const actionStatus = station.find(element => element.className === 'copilot-action')!;
@@ -224,7 +235,7 @@ async function checkCommandsAndResume(): Promise<void> {
 
 /** Vérifie que le téléphone contrôle les objets déjà posés et ne propose aucune annonce. */
 function checkTangibleControls(): void {
-  const cards = elements.find(element => element.className === 'tangible-cards')!;
+  const cards = elementWith('tangible-cards');
   const wall = cards.children.find(element => element.children[0]?.textContent === 'Mur')!;
   const actions = wall.children[2].children;
   assert.deepEqual(actions.map(element => element.textContent), ['Activer', 'Retirer']);
@@ -239,25 +250,26 @@ function checkTangibleControls(): void {
 
 /** Vérifie l'ouverture de la carte et une pose utilisable au clavier depuis le curseur. */
 function checkAccessiblePlacement(): void {
-  const section = elements.find(element => element.className === 'accessible-placement')!;
-  const [label, open, dialog] = section.children;
-  const toggle = label.children[0] as TestElement & { checked: boolean };
-  assert.equal(open.hidden, true);
+  const section = elementWith('accessible-placement');
+  const [dialog] = section.children;
+  const sling = elementWith('copilot-sling');
+  const toggle = elementWith('accessibility-switch').children[0] as TestElement & { checked: boolean };
+  assert.equal(dialog.open, false);
+  assert.equal(sling.hidden, false);
   toggle.checked = true;
   toggle.dispatchEvent(new Event('change'));
   assert.equal(socket.sent.at(-1)?.type, 'SetAccessibility');
   assert.equal(socket.sent.at(-1)?.on, true);
-  assert.equal(open.hidden, true, 'le serveur doit confirmer le mode');
+  assert.equal(dialog.open, false, 'le serveur doit confirmer le mode');
   state.seats['A-copilot'].accessible = true;
   state.track = generatePreset();
   state.wideTable = true;
   snapshot();
-  assert.equal(open.hidden, false);
-  open.dispatchEvent(new Event('click'));
   assert.equal(dialog.open, true);
+  assert.equal(sling.hidden, true);
   assert.ok(dialog.children.some(child => child.className === 'copilot-station'));
 
-  const tools = dialog.children.find(child => child.children.some(button => button.textContent === 'Mur'))!;
+  const tools = matching(dialog, child => child.children.some(button => button.textContent === 'Mur'))!;
   tools.children.find(element => element.textContent === 'Mur')!.dispatchEvent(new Event('click'));
   const precision = dialog.children.find(child => child.children[0]?.textContent === 'Viser avec les commandes')!;
   const position = precision.children[1].children[1] as TestElement & { value: string };
@@ -271,7 +283,7 @@ function checkAccessiblePlacement(): void {
   assert.equal(sent.type, 'RemotePlacement');
   assert.equal(actions.children[0].disabled, true);
   socket.receive({ type: 'RemotePlacementResult', requestId: sent.requestId, ok: true });
-  assert.ok(dialog.children.some(child => child.textContent.includes('Action confirmée')));
+  assert.ok(matching(dialog, child => child.textContent.includes('Action confirmée')));
   assert.equal(document.activeElement?.textContent, 'Mur');
   state.cars.A.heldItem = 'slingshot';
   state.cars.A.itemArmed = true;
@@ -281,7 +293,15 @@ function checkAccessiblePlacement(): void {
   precision.open = true;
   precision.dispatchEvent(new Event('toggle'));
   assert.equal(actions.children[0].hidden, false, 'la confirmation reste accessible dans la visée manuelle');
-  dialog.close();
+  const exit = matching(dialog, el => el.textContent === 'Mode classique')!;
+  exit.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'SetAccessibility');
+  assert.equal(socket.sent.at(-1)?.on, false);
+  assert.equal(dialog.open, true, 'la carte attend la confirmation du serveur');
+  state.seats['A-copilot'].accessible = false;
+  snapshot();
+  assert.equal(dialog.open, false);
+  assert.equal(sling.hidden, false);
   assert.ok(elements.flatMap(element => element.children).some(child => child.className === 'copilot-station'));
 }
 

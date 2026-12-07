@@ -19,6 +19,7 @@ import type { GameRules } from '../GameRules.js';
 export function startTutorial(rules: GameRules, mode: 'table' | 'pc' = 'table'): void {
   const s = rules.state;
   if (s.phase !== 'LOBBY') return;
+  s.soloTest = false;
   s.mapMode = mode;
   s.params.armWindowS = TUTORIAL_ARM_WINDOW_S;
   rules.tutorial = new Tutorial(s, {

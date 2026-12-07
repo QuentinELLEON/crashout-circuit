@@ -15,6 +15,7 @@ import type { GameRules } from '../GameRules.js';
 /** Prépare la création à deux équipes et réinitialise les points, les tracés et les objets de session. */
 export function enterMap(rules: GameRules, mode: 'table' | 'pc' = 'table'): void {
   const s = rules.state;
+  s.soloTest = false;
   lockTableFormat(s);
   s.mapTargets = null;
   s.mapDivider = null;

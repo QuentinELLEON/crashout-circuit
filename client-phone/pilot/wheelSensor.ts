@@ -1,5 +1,5 @@
 /** Convertit les mesures autorisées du navigateur en commandes de volant calibrées. */
-import { WHEEL, wheelAngle, neutralAngle, steerFromAngle, smoothSteer, throttleFromPitch } from './gyro.js';
+import { WHEEL, wheelAngle, neutralAngle, steerFromAngle, smoothSteer } from './gyro.js';
 import type { DriveSample } from './gyro.js';
 import { orientationSource, screenAngle, type OrientationSource } from '../sensors/orientation.js';
 
@@ -94,7 +94,8 @@ export class WheelSensor {
 
   /** Apprend un neutre sur 500 ms, puis applique la courbe et le filtre aux mesures. */
   private onOrientation = (event: DeviceOrientationEvent): void => {
-    if (document.hidden || !this.landscape() || this.status === 'missing') return;
+    if (document.hidden || !this.landscape()) return;
+    if (this.status === 'missing') this.calibrate();
     const now = performance.now();
     const reading = wheelAngle(event.beta, event.gamma, screenAngle());
     if (!reading) {
@@ -115,7 +116,7 @@ export class WheelSensor {
     this.status = 'ready';
     this.sample = {
       steer: smoothSteer(this.sample?.steer ?? 0, steerFromAngle(reading.wheel, this.neutral.wheel)),
-      throttle: throttleFromPitch(reading.pitch, this.neutral.pitch),
+      throttle: 0,
     };
   };
 }

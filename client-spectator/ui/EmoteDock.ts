@@ -51,15 +51,14 @@ export class EmoteDock {
   private tokens = 3;
   private updatedAt = performance.now();
 
+  /** Ouvre ou replie le panneau sans déclencher un clic sur une autre commande. */
+  setExpanded(open: boolean): void {
+    this.dock.classList.toggle('collapsed', !open);
+    this.toggleBtn.setAttribute('aria-expanded', String(open));
+  }
+
   constructor(private readonly onSend: (emote: EmoteId, target: EmoteTarget) => void) {
-    if (matchMedia('(max-width: 820px)').matches) {
-      this.dock.classList.add('collapsed');
-      this.toggleBtn.setAttribute('aria-expanded', 'false');
-    }
-    this.toggleBtn.addEventListener('click', () => {
-      const collapsed = this.dock.classList.toggle('collapsed');
-      this.toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    });
+    this.toggleBtn.addEventListener('click', () => this.setExpanded(this.dock.classList.contains('collapsed')));
 
     for (const chip of TARGET_CHIPS) {
       const btn = document.createElement('button');
