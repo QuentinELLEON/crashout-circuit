@@ -22,6 +22,7 @@ import { SlingshotPull } from './SlingshotPull.js';
 const ITEM_LABEL = { boost: 'Boost', slingshot: 'Lance-pierre' } as const;
 const PICKUP_ALERT_MS = 2_000;
 const PICKUP_VIBRATION_MS = 150;
+const POWER_LABEL = 'POWER · Armer le bonus';
 
 export class CopilotScreen {
   readonly root = document.createElement('section');
@@ -49,11 +50,17 @@ export class CopilotScreen {
     this.root.className = 'copilot-screen';
     const team = playerTeam(seat);
     const controls = createControls(msg => session.send(msg));
-    this.power = actionButton('POWER · Armer le bonus', () => {
-      const previousVersion = this.session.state?.cars[team].itemArmVersion;
-      if (previousVersion !== undefined) {
-        this.action.run(() => controls.power(team), state => state.cars[team].itemArmVersion > previousVersion);
-      }
+    this.power = actionButton(POWER_LABEL, () => {
+      const car = this.session.state?.cars[team];
+      if (!car) return;
+      const previousVersion = car.itemArmVersion;
+      const previousCharges = car.audience?.boostExpiries.length ?? 0;
+      const previousBoostUntil = car.boostUntil;
+      this.action.run(() => controls.power(team), state => {
+        const current = state.cars[team];
+        return current.itemArmVersion > previousVersion
+          || ((current.audience?.boostExpiries.length ?? 0) < previousCharges && current.boostUntil > previousBoostUntil);
+      });
     }, 'power');
     this.drawPower = stationButton(this.power, POWER_BTN_LOCAL.r);
     this.power.setAttribute('aria-describedby', 'copilot-stock');
@@ -102,15 +109,21 @@ export class CopilotScreen {
     const canPlay = this.isActive() && state.phase === 'RACE';
     this.action.update(state, canPlay);
     const armed = armedPickup(state);
-    const powerBlocked = !canPlay || !!armed || !!state.tangiblePlacement || this.action.waiting;
-    this.power.disabled = !car.heldItem || powerBlocked;
+    const now = this.session.sync.now();
+    const audienceBoost = !!car.audience?.boostExpiries.length && !car.disabled
+      && car.respawnUntil <= now && car.boostUntil <= now;
+    const powerBlocked = !canPlay || !!state.tangiblePlacement || this.action.waiting
+      || (!audienceBoost && (!!armed || !car.heldItem));
+    this.power.disabled = powerBlocked;
+    const powerLabel = audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
+    if (this.power.getAttribute('aria-label') !== powerLabel) this.power.setAttribute('aria-label', powerLabel);
     const item = car.heldItem ? ITEM_LABEL[car.heldItem] : 'Réserve vide';
     const stock = car.itemArmed ? `${item} armé` : car.heldItem ? `${item} en stock` : item;
     const detail = state.phase === 'PAUSED' ? 'Partie en pause.'
       : state.tangiblePlacement ? 'Pose en cours.'
       : car.itemArmed ? this.armedHint(state, car)
       : armed && car.heldItem ? 'Un bonus adverse est déjà armé.' : '';
-    const info = detail ? `${stock} · ${detail}` : stock;
+    const info = [stock, audienceBoost ? 'Boost du public prêt' : '', detail].filter(Boolean).join(' · ');
     if (info !== this.stock.textContent) this.stock.textContent = info;
     const actionStatus = this.action.waiting ? 'En attente de confirmation…' : '';
     if (actionStatus !== this.actionStatus.textContent) this.actionStatus.textContent = actionStatus;
@@ -123,7 +136,7 @@ export class CopilotScreen {
       this.clearPickup();
     }
     this.progress.value = state.repairProgress[team];
-    this.drawButtons(state, team, powerBlocked);
+    this.drawButtons(state, team, powerBlocked, audienceBoost);
     this.updatePickup(car.lastPickup, canPlay);
     const classic = !state.seats[this.seat]?.accessible;
     const fork = state.hybridSlingshot;
@@ -141,10 +154,10 @@ export class CopilotScreen {
   }
 
   /** Dessine les mêmes commandes que sur la table à partir des états de la place. */
-  private drawButtons(state: GameState, team: Team, powerBlocked: boolean): void {
+  private drawButtons(state: GameState, team: Team, powerBlocked: boolean, audienceBoost: boolean): void {
     const car = state.cars[team], theme = state.theme, teamColor = STATION_TEAM_COLOR[team];
-    const stocked = !!car.heldItem, armed = stocked && car.itemArmed;
-    const ink = powerInk(teamColor, stocked, armed, powerBlocked);
+    const stocked = !!car.heldItem || audienceBoost, armed = !!car.heldItem && car.itemArmed;
+    const ink = powerInk(teamColor, stocked, armed || (audienceBoost && !powerBlocked), powerBlocked);
     this.drawPower((ctx, disc) => drawPowerControl(ctx, disc, { theme, teamColor, ink, stocked, armed }));
     const held = this.repairHeld || state.repairPads[this.seat].held;
     this.drawRepair((ctx, disc) => drawRepairControl(ctx, disc, {

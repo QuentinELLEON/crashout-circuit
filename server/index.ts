@@ -17,6 +17,7 @@ import { adminRequest } from './net/local/adminHttp.js';
 import { createLocalNetwork, isLoopback } from './net/local/localNetwork.js';
 import { HostAccess, socketRole } from './net/hostAccess.js';
 import { SpectatorStream } from './net/SpectatorStream.js';
+import { applyAudienceBonus } from './rules/gameplay/audienceEffects.js';
 import { config } from './config.js';
 import { startupLines, watchNetworkLinks, type BannerOptions } from './net/startupBanner.js';
 
@@ -77,7 +78,7 @@ const handleRequest: RequestListener = (req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   if (url.pathname === '/api/session') { sendSessionInfo(req, res); return; }
-  if (['/watch', '/watch/', '/api/spectator', '/api/spectator/emotes'].includes(url.pathname)) {
+  if (['/watch', '/watch/', '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
     serveSpectator(req, res, url);
     return;
   }
@@ -148,11 +149,15 @@ const handleSpectatorRequest: RequestListener = (req, res) => {
 
 function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): void {
   if (url.pathname === '/api/spectator') {
-    spectators.connect(req, res, url.searchParams.get('room'));
+    spectators.connect(req, res, url.searchParams.get('room'), url.searchParams.get('voter'));
     return;
   }
   if (url.pathname === '/api/spectator/emotes') {
     void spectators.react(req, res, url.searchParams.get('room'), msg => gameServer.deliverEmote(msg));
+    return;
+  }
+  if (url.pathname === '/api/spectator/vote') {
+    void spectators.vote(req, res, url.searchParams.get('room'));
     return;
   }
   const path = url.pathname.replace(/\/$/, '');
@@ -246,9 +251,15 @@ function announcedAddresses(port: number) {
     ...sessionAddresses(port, protocol, publicUrl), localNetwork: localMode, secureBaseUrls: [],
   };
 }
-const gameServer = new GameServer(wss, { developerTools, soloTest });
+const gameServer = new GameServer(wss, {
+  onFeedback: feedback => spectators.incident(feedback), developerTools, soloTest,
+});
 gameServer.rules.setTangiblePlacementMode('touch');
-const spectators = new SpectatorStream(spectatorsOpenAtStartup, () => gameServer.getState(), () => gameServer.room);
+const spectators = new SpectatorStream(
+  spectatorsOpenAtStartup, () => gameServer.getState(), () => gameServer.room,
+  () => ({ anchors: gameServer.getState().mapDivider, strokes: gameServer.rules.strokes }),
+  bonus => applyAudienceBonus(gameServer.rules, bonus),
+);
 
 // Export for use by PhysicsLoop and other modules (added in later tasks)
 export { gameServer };

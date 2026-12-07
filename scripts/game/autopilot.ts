@@ -91,7 +91,7 @@ test('diagonal wall causes the real damage and rebound; pilots do not anticipate
   for(let i=0;i<8*60;i++){
     const before={A:r.state.cars.A.angle,B:r.state.cars.B.angle};const count=r.feedback.length;
     r.step();
-    for(const event of r.feedback.slice(count))if(event.kind==='hit'){
+    for(const event of r.feedback.slice(count))if(event.kind==='wallHit'){
       hit.add(event.team);
       rebound ||= Math.abs(wrapAngle(r.state.cars[event.team].angle-before[event.team]))>.1;
     }
