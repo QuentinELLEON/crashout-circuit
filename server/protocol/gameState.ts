@@ -31,8 +31,8 @@ export interface Seat {
 export type SeatDevice = 'table' | 'phone' | 'wiimote';
 /** Nomme les écrans et les états de session partagés par les clients. */
 export type Phase = 'LOBBY' | 'SETUP' | 'MAP' | 'READY' | 'RACE' | 'PAUSED' | 'RESULT';
-/** Distingue les deux bonus ramassables du jeu. */
-export type ItemKind = 'slingshot' | 'boost';
+/** Distingue les bonus ramassables du jeu : lance-pierre, accélération et tache d'encre (sabotage du pilote adverse). */
+export type ItemKind = 'slingshot' | 'boost' | 'ink';
 /** Nomme le niveau de vitesse choisi pour les voitures. */
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** Distingue l’avance automatique de l’accélération avec pédale maintenue. */
@@ -76,6 +76,7 @@ export interface Car {
   slowUntil: number;     // arc slow-down expiry
   boostUntil: number;    // boost gate effect expiry
   boostK: number;        // boost intensity factor of the active boost
+  inkUntil: number;      // ink splash expiry: the pilot's view or controls are covered and handling is reduced
   audience?: AudienceCarEffects;
 }
 

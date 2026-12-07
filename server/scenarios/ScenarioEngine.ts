@@ -3,7 +3,7 @@
  * Il se construit à côté de server/modes/Tutorial.ts sans le modifier ; les deux modes s'excluent.
  * Liens : server/scenarios/scenarioTypes.ts, server/scenarios/ScenarioActors.ts, server/scenarios/stepSetup.ts.
  */
-import type { GameState, ScenarioMode, ScenarioState, ScenarioTeamProgress, SeatId, Team } from '../types.js';
+import type { GameState, ScenarioMode, ScenarioState, ScenarioTeamProgress, SeatId, Team, ItemKind } from '../types.js';
 import { TEAMS } from '../rules/session/rulesBasics.js';
 import type { GameRules } from '../rules/GameRules.js';
 import { ScenarioActors } from './ScenarioActors.js';
@@ -91,7 +91,7 @@ export class ScenarioEngine {
   }
 
   /** Type de bonus que les ramassables doivent donner à l'équipe pendant l'étape. */
-  forcedItem(team: Team): 'slingshot' | 'boost' | null {
+  forcedItem(team: Team): ItemKind | null {
     void team;
     return this.entered ? this.step?.setup?.pickup ?? null : null;
   }

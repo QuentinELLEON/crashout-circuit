@@ -31,6 +31,7 @@ export function makeCar(team: Team): Car {
     slowUntil: 0,
     boostUntil: 0,
     boostK: 0,
+    inkUntil: 0,
   };
 }
 

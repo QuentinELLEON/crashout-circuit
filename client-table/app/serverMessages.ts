@@ -142,6 +142,7 @@ function effectDuration(kind: string): number {
     case 'pickup': return 800;
     case 'itemArmed': return 650;
     case 'itemUsed': return 400;
+    case 'inkSplat': return 900;
     case 'checkpoint': return 550;
     case 'trackDeformed': return 550;
     case 'stoneImpact': return 700;

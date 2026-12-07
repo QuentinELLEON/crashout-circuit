@@ -6,7 +6,8 @@
  * Référencé par client-table/themes/neon/NeonEffects.ts, client-table/themes/neon/NeonObjects.ts, client-table/renderer/Renderer.ts.
  */
 import { tablePanels } from '../../server/tableStations.js';
-import type { GameState, Team } from '../../server/types.js';
+import type { GameState, ItemKind, Team } from '../../server/types.js';
+import { drawInkStain, inkOpacity } from '../../client-shared/inkStain.js';
 import { drawPowerControl, drawRepairControl, powerInk } from '../../client-shared/ui/stationControls.js';
 import {
   PANEL_H, panelWidth, padLocal, STEER_AREA_LOCAL, PEDAL_LOCAL, POWER_BTN_LOCAL, ITEM_SLOT_LOCAL, steerArea,
@@ -23,7 +24,7 @@ import { drawRemotePilot, remotePilot } from './remotePilot.js';
 type Ctx = CanvasRenderingContext2D;
 
 /** Dessine le pictogramme du bonus pour le stock copilote et les retours de ramassage. */
-export function drawItemIcon(ctx: Ctx, kind: 'slingshot' | 'boost', x: number, y: number, r: number, color: string): void {
+export function drawItemIcon(ctx: Ctx, kind: ItemKind, x: number, y: number, r: number, color: string): void {
   ctx.save();
   ctx.translate(x, y);
   ctx.strokeStyle = color;
@@ -43,6 +44,10 @@ export function drawItemIcon(ctx: Ctx, kind: 'slingshot' | 'boost', x: number, y
     ctx.beginPath(); ctx.arc(0, -r * 0.3, r * 0.2, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
     return;
+  } else if (kind === 'ink') { // goutte d'encre
+    ctx.moveTo(0, -r); ctx.bezierCurveTo(r * .9, -r * .1, r * .8, r * .9, 0, r * .9);
+    ctx.bezierCurveTo(-r * .8, r * .9, -r * .9, -r * .1, 0, -r);
+    ctx.fillStyle = color; ctx.fill();
   } else { // speed chevrons
     for (const dx of [-r * .45, r * .45]) {
       ctx.moveTo(dx - r * .3, -r * .8); ctx.lineTo(dx + r * .3, 0); ctx.lineTo(dx - r * .3, r * .8);
@@ -130,12 +135,20 @@ export class HUD {
     ctx.fillStyle=health;ctx.font='bold 14px monospace';ctx.textAlign='right';ctx.fillText(`${Math.round(car.hp)}`,x+area.w,y+13);
     const remote=remotePilot(state,team);
     if(remote){drawRemotePilot(ctx,area,remote,state.wiimotes?.[team]??null,color,look.button,look.line,look.ink);}
-    else this.drawControls(ctx,state,view,team,color,look);
+    else{this.drawControls(ctx,state,view,team,color,look);this.drawInk(ctx,state,team,now);}
     if(!state.tutorial){
       icon(ctx,'flag',55,-60,15,color);ctx.fillStyle=look.ink;ctx.font='bold 14px monospace';ctx.textAlign='left';
       ctx.fillText(state.sessionMode==='tangibles-test'?`${car.lap+1}`:`${Math.min(state.params.lapsToWin,car.lap+1)}/${state.params.lapsToWin}`,68,-55);
     }
-    void now;
+  }
+
+  /** Couvre la direction et la pédale du pilote table d'une tache d'encre ; la manette Wii n'en reçoit pas. */
+  private drawInk(ctx: Ctx, state: GameState, team: Team, now: number): void {
+    const car=state.cars[team],opacity=inkOpacity(car.inkUntil,now);if(opacity<=0)return;
+    const mode=state.driveMode[team],area=steerArea(mode);
+    const rects=[{x:area.x-area.w/2,y:area.y-area.h/2,w:area.w,h:area.h}];
+    if(state.sessionMode!=='tangibles-test'&&mode==='pedal')rects.push({x:PEDAL_LOCAL.x-PEDAL_LOCAL.w/2,y:PEDAL_LOCAL.y-PEDAL_LOCAL.h/2,w:PEDAL_LOCAL.w,h:PEDAL_LOCAL.h});
+    rects.forEach((rect,i)=>drawInkStain(ctx,rect,car.inkUntil+i*7,opacity));
   }
 
   /** Dessine la direction et la pédale tactiles du pilote qui conduit sur la table. */
@@ -162,7 +175,7 @@ export class HUD {
   /** Affiche POWER, le stock et l’état d’armement du copilote. */
   private drawCopilot(ctx: Ctx, panel: PanelLayout, state: GameState, view: View, now: number): void {
     const car=state.cars[panel.team],color=TEAM_COLOR[panel.team],armed=car.itemArmed&&!!car.heldItem,b=POWER_BTN_LOCAL;
-    const locked=!!armedPickup(state)&&!armed;
+    const locked=!!armedPickup(state)&&!armed&&car.heldItem!=='ink';
     const publicBoost = !!car.audience?.boostExpiries.length && !car.disabled && car.respawnUntil <= now && car.boostUntil <= now;
     const stocked = !!car.heldItem || publicBoost;
     const ink = powerInk(color, stocked, armed || publicBoost, locked);

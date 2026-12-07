@@ -67,6 +67,8 @@ button.choice small { margin-inline-start: auto; color: var(--muted); text-align
   backdrop-filter: blur(9px);
 }
 .pilot-interference[hidden] { display: none; }
+.pilot-ink { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 40; pointer-events: none; touch-action: none; }
+.pilot-ink[hidden] { display: none; }
 .pilot-viewport .view-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
 .pilot-viewport .detail { margin: 0; }
 .pilot-viewport .detail:empty { display: none; }

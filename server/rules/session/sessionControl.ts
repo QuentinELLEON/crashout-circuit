@@ -47,7 +47,7 @@ export function togglePause(rules: GameRules): void {
     s.sessionStartAt += delta;
     if(s.raceDeadline)s.raceDeadline+=delta;
     for (const car of Object.values(s.cars)) {
-      for (const key of ['respawnUntil', 'invulnUntil', 'stunUntil', 'ghostUntil', 'slowUntil', 'boostUntil'] as const) car[key] = shift(car[key]);
+      for (const key of ['respawnUntil', 'invulnUntil', 'stunUntil', 'ghostUntil', 'slowUntil', 'boostUntil', 'inkUntil'] as const) car[key] = shift(car[key]);
       if (car.audience) car.audience.blurUntil = shift(car.audience.blurUntil);
     }
     for (const cd of Object.values(s.cooldowns)) { cd.ghost = shift(cd.ghost); cd.destroy = shift(cd.destroy); }
@@ -67,7 +67,8 @@ export function togglePause(rules: GameRules): void {
 
 /** Tire le prochain type de bonus à partir du générateur aléatoire de la session. */
 export function randomItem(rules: GameRules): ItemKind {
-  return rules.rng() < 0.5 ? 'slingshot' : 'boost';
+  const roll = rules.rng();
+  return roll < 1 / 3 ? 'slingshot' : roll < 2 / 3 ? 'boost' : 'ink';
 }
 
 /** Efface les objets, commandes et progressions de session avant de revenir à l’accueil. */

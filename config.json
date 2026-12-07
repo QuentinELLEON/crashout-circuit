@@ -24,6 +24,8 @@
   "boostGateLifeS": 8,
   "boostDurationS": 2,
   "boostGain": 0.8,
+  "inkS": 5,
+  "inkTurnFactor": 0.6,
   "ghostS": 3,
   "ghostCooldownS": 20,
   "destroyDisableS": 10,

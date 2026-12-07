@@ -345,7 +345,9 @@ Pourquoi la table: le dessin seul marcherait sur tablette. Ce qui change ici, c'
 ### 7.2 Objets ramassés en piste (pickups)
 
 **R-11** 4 pickups apparaissent à des points fixes de la piste (marqués à la génération, §5.2 étape 9). Ils réapparaissent 15 s après ramassage [EST].
-**R-12** Le Pilote qui roule dessus le **ramasse**. Un seul objet en stock; type tiré au hasard entre **lance-pierre** et **boost**.
+**R-12** Le Pilote qui roule dessus le **ramasse**. Un seul objet en stock; type tiré au hasard entre **lance-pierre**, **boost** et **encre**.
+
+**R-12b (encre)** L'objet **encre** n'a ni armement ni geste : le Copilote appuie sur **POWER** et la tache part aussitôt sur le **Pilote adverse** pendant `inkS` (5 s). Sur **téléphone**, une tache d'encre plein écran masque l'écran du pilote ; sur **table**, elle recouvre ses commandes (direction, pédale) ; sur **manette Wii**, aucun effet visuel. Dans les trois cas, la maniabilité est réduite à `inkTurnFactor` (60 %) de la rotation normale pendant la durée de la tache. Le stock de l'encre est indépendant de la réservation du geste partagé de la table.
 **R-13** *(historique, remplacé : voir « État consolidé » C — POWER copilote, sans expiration)* Pour utiliser l'objet: le Pilote appuie sur **UseItem** → l'objet est **armé** pendant 5 s [EST] (halo sur le panneau Copilote de son équipe). Le Copilote doit exécuter le geste correspondant dans cette fenêtre. Sinon l'objet est perdu.
 **R-14** Il n'y a pas de pickup pour Fantôme, Destruction de mur et Poteaux.
 
