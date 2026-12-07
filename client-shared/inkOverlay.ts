@@ -4,6 +4,9 @@
  */
 import { drawInkStain, inkOpacity } from './inkStain.js';
 
+/** Taille des taches plein écran : environ la moitié de l'écran reste couverte (mesuré à 36 % contre 71 % à pleine taille), pour garder la route lisible. */
+const SCREEN_INK_SCALE = 0.57;
+
 /** Réglages de la couche : ordre d'empilement et élément après lequel l'insérer (fin de page par défaut). */
 export interface InkOverlayOptions { zIndex?: number; after?: HTMLElement }
 
@@ -37,7 +40,7 @@ export class InkOverlay {
     if (this.drawnFor !== inkUntil || this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
-      drawInkStain(this.canvas.getContext('2d')!, { x: 0, y: 0, w: width, h: height }, inkUntil, 1);
+      drawInkStain(this.canvas.getContext('2d')!, { x: 0, y: 0, w: width, h: height }, inkUntil, 1, SCREEN_INK_SCALE);
       this.drawnFor = inkUntil;
     }
     this.canvas.style.opacity = String(opacity);

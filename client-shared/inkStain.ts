@@ -36,17 +36,20 @@ function blot(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, r
   ctx.fill();
 }
 
-/** Recouvre le rectangle de grosses taches sombres : une tache centrale large, des éclaboussures et des coulures. */
-export function drawInkStain(ctx: CanvasRenderingContext2D, rect: InkRect, seed: number, opacity: number): void {
+/**
+ * Recouvre le rectangle de grosses taches sombres : une tache centrale large, des éclaboussures et des coulures.
+ * `scale` réduit la taille des taches (1 : tache pleine, utilisée sur les commandes de la table).
+ */
+export function drawInkStain(ctx: CanvasRenderingContext2D, rect: InkRect, seed: number, opacity: number, scale = 1): void {
   if (opacity <= 0 || rect.w <= 0 || rect.h <= 0) return;
-  const random = seeded(seed), { x, y, w, h } = rect, unit = Math.min(w, h);
+  const random = seeded(seed), { x, y, w, h } = rect, unit = Math.min(w, h) * scale;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
   ctx.globalAlpha = Math.min(1, opacity);
   ctx.fillStyle = '#06040e';
-  blot(ctx, x + w * (.42 + .16 * random()), y + h * (.4 + .2 * random()), w * .34, h * .32, (random() - .5) * .6, unit * .18);
+  blot(ctx, x + w * (.42 + .16 * random()), y + h * (.4 + .2 * random()), w * .34 * scale, h * .32 * scale, (random() - .5) * .6, unit * .18);
   const splashes = 9 + Math.floor(random() * 5);
   for (let i = 0; i < splashes; i++) {
     const size = unit * (.1 + .22 * random());
