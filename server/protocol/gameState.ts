@@ -298,6 +298,8 @@ export interface GameState {
   developerTools: boolean;
   /** Active une séance locale réservée à un seul pilote téléphone. */
   soloTest: boolean;
+  /** Mode VS CPU : équipe entièrement jouée par l'ordinateur (ses deux places sont marquées prises) ; null pour une partie sans IA. */
+  vsCpu: { team: Team } | null;
   /** Driving scheme selected independently by each pilot. */
   driveMode: Record<Team, DriveMode>;
   seats: Record<SeatId, Seat>;

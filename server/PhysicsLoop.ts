@@ -66,6 +66,7 @@ export class PhysicsLoop {
       this.rules.updateTrackDeformations(now);
       if (now >= s.sessionStartAt) {
         this.rules.updateAutomaticPilots(now);
+        this.rules.updateCpuTeam(now);
         for (const team of TEAMS) {
           if (s.soloTest && team === 'B') continue;
           const car = s.cars[team];

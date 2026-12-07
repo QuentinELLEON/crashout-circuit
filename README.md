@@ -148,6 +148,18 @@ Le bouton **SCÉNARIOS** de l'accueil ouvre un menu lisible des deux grands côt
 - **Spectateur** : bandeau avec le titre du scénario et l'étape (sans l'intitulé de l'étape en Évaluation).
 - Le Magicien d'Oz est hors périmètre de ces scénarios. Détails, tableau tâche → dispositif → territoire → justification et points non vérifiés : [docs/ihm-reparties/scenarios-implementation.md](docs/ihm-reparties/scenarios-implementation.md).
 
+## Mode VS CPU (2 contre IA)
+
+Le bouton **VS CPU** de l'accueil (sous COURSE) lance une partie où une équipe humaine (un pilote et un copilote) affronte une équipe **entièrement jouée par l'ordinateur**. Par défaut l'IA prend l'équipe rose ; si un humain s'est déjà installé sur une place rose, l'IA prend la cyan, et rien ne démarre si aucune équipe n'a ses deux places libres.
+
+- **Préparation** : l'écran habituel « Où jouez-vous ? » s'ouvre ; les deux fiches de l'IA affichent « ORDINATEUR » et son niveau, l'équipe humaine choisit table, téléphone ou manette Wii comme d'habitude. Le départ lance la course sur le **circuit prédéfini** (pas de création de piste).
+- **Niveau** : celui de la difficulté de la course (facile, moyen, difficile), réglé dans le panneau des réglages. Elle règle déjà la vitesse maximale des deux équipes ; l'IA y ajoute son temps de réaction, sa précision de visée et sa prudence (`server/modes/cpu/cpuLevels.ts`).
+- **Pilote IA** : suit le circuit avec `AutomaticPilot`, contourne les murs, arcs, piliers et pierres annoncées de l'équipe adverse, se décale pour ramasser un bonus tant que son stock est vide, et reprend après une chute.
+- **Copilote IA** : après un délai de réaction, il arme son stock avec POWER puis joue le geste : zone d'accélération posée devant sa voiture, pierre de lance-pierre visée sur la voiture adverse (anticipée selon le niveau), encre sur le pilote adverse. Il attend si l'autre équipe tient le geste partagé, et maintient avec le pilote IA les deux clés de réparation quand sa voiture est tombée.
+- **Pas de triche** : l'IA appelle les mêmes règles que les messages des joueurs (`onPilotInput`, `onPower`, `onSlingshot`, `onBoostGate`, `onPadHold`) ; ses bonus ne viennent que des ramassables, sa vitesse est plafonnée comme celle des humains. Aucun message de la table ou d'un téléphone ne peut la commander, et ses places sont fermées aux téléphones (`JoinRejected` « seat-taken »).
+- **Fin** : tours à parcourir et chronomètre normaux ; l'équipe humaine peut gagner ou perdre. « Rejouer » ramène à l'accueil et libère les places de l'IA.
+- Test : `npm run test:vs-cpu` (règles, réseau et touchers de la table). Code : `server/modes/cpu/`.
+
 ## Priorité des gestes et reprise après réparation
 
 L’annonce d’un tangible réserve tous les nouveaux contacts sur la carte jusqu’à sa pose ou son annulation (**A / Échap** dans Oz). Le bonus déjà armé reste en stock mais son geste est suspendu. Sans tangible attendu, un seul bonus peut être armé : la table affiche son symbole et reconnaît ce type de geste. Un troisième doigt parasite ne transforme pas un boost en lance-pierre. L’autre copilote peut utiliser ce bonus tout en gardant le sien, puis armer son propre stock après consommation du premier.
@@ -277,6 +289,7 @@ npm run test:network
 npm run test:visuals
 npm run test:tangibles
 npm run test:autopilot
+npm run test:vs-cpu
 npm run test:boost
 npm run test:tangible-touch
 npm run build

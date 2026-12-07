@@ -9,6 +9,7 @@ import { TEAMS } from './rulesBasics.js';
 import { makeCar } from './initialState.js';
 import type { GameRules } from '../GameRules.js';
 import { soloSeatsAvailable } from './soloRace.js';
+import { clearVsCpu } from '../../modes/cpu/vsCpuFlow.js';
 
 /** Applique les aides de test uniquement dans le mode clavier hors tutoriel. */
 export function onTestToggle(rules: GameRules, msg: TestToggleMsg): void {
@@ -90,6 +91,7 @@ export function resetToLobby(rules: GameRules): void {
   s.soloTest = rules.soloByDefault && soloSeatsAvailable(s);
   s.raceDeadline=0;
   rules.automaticPilot.reset();
+  clearVsCpu(rules);
   s.testMode = { invincible: false, allItems: false };
   s.tutorial = null;
   rules.tutorial = null;

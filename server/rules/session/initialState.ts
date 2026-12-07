@@ -43,6 +43,7 @@ export function createInitialState(): GameState {
     sessionMode: 'race',
     developerTools: false,
     soloTest: false,
+    vsCpu: null,
     driveMode: { A: 'auto', B: 'auto' },
     seats: {
       'A-pilot': { taken: false, connected: false },

@@ -18,6 +18,7 @@ import { icon, contacts } from './icons.js';
 import { themeLook, type ThemeId } from '../themes/themes.js';
 import { armedPickup } from '../../server/rules/armedPickup.js';
 import { glow, NEON } from '../themes/neon/neon.js';
+import { drawCpuPanels } from './cpuPanels.js';
 import { drawRemotePilot, remotePilot } from './remotePilot.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
@@ -72,6 +73,7 @@ export class HUD {
       this.drawPad(ctx, panel, state, view);
       ctx.restore();
     }
+    drawCpuPanels(ctx, state, view.theme);
   }
 
   /** Dessine le panneau du poste avec les matériaux et les repères de son thème. */

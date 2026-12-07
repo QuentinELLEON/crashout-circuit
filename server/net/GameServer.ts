@@ -26,6 +26,7 @@ import type { RulesHost } from '../rules/GameRules.js';
 import { PhysicsLoop } from '../PhysicsLoop.js';
 import { PlayerSeats, isSeatId } from '../rules/session/playerSeats.js';
 import { soloSeatsAvailable } from '../rules/session/soloRace.js';
+import { isCpuSeat } from '../modes/cpu/cpuSeats.js';
 import { handlePlayerCommand, releasePlayerControls, seatTeam } from './playerCommands.js';
 import { handleTableSession, handleTableGameplay, releaseTableSteering } from './tableCommands.js';
 import { handleOzCommand } from './ozCommands.js';
@@ -219,6 +220,10 @@ export class GameServer {
     }
     if (this.state.soloTest && msg.seat !== undefined && msg.seat !== 'A-pilot') {
       this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: 'solo-seat' });
+      return;
+    }
+    if (msg.seat !== undefined && isCpuSeat(this.state, msg.seat)) {
+      this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: 'seat-taken' });
       return;
     }
     const device = msg.seat === undefined ? undefined : this.state.seatDevices[msg.seat];
