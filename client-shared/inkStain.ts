@@ -1,6 +1,6 @@
 /**
  * Dessin de la tache d'encre du bonus « encre » : mêmes éclaboussures sur l'écran du pilote téléphone et sur les commandes du pilote table.
- * Liens : server/rules/gameplay/ink/inkItem.ts (déclenchement), client-phone/pilot/views/PilotInk.ts, client-table/ui/HUD.ts.
+ * Liens : server/rules/gameplay/ink/inkItem.ts (déclenchement), client-shared/inkOverlay.ts (plein écran), client-table/ui/HUD.ts.
  * La forme dépend seulement de la graine (la fin d'effet du serveur) : elle reste stable pendant toute la tache.
  */
 
@@ -30,8 +30,9 @@ function blot(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, r
   ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
   ctx.fill();
   if (drip <= 0) return;
+  ctx.fillRect(x - rx * .08, y, rx * .16, ry + drip);
   ctx.beginPath();
-  ctx.roundRect(x - rx * .08, y, rx * .16, ry + drip, rx * .08);
+  ctx.arc(x, y + ry + drip, rx * .08, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -53,6 +54,6 @@ export function drawInkStain(ctx: CanvasRenderingContext2D, rect: InkRect, seed:
   }
   ctx.globalAlpha = Math.min(1, opacity) * .35;
   ctx.fillStyle = '#6b4fc4';
-  for (let i = 0; i < 3; i++) blot(ctx, x + w * (.25 + .5 * random()), y + h * (.25 + .4 * random()), unit * .05, unit * .03, random() * Math.PI, 0);
+  for (let i = 0; i < 4; i++) blot(ctx, x + w * (.1 + .8 * random()), y + h * (.1 + .8 * random()), unit * (.03 + .04 * random()), unit * .02, random() * Math.PI, 0);
   ctx.restore();
 }

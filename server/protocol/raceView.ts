@@ -2,7 +2,7 @@
 import type { Car, GameParams, GameState, Tangible, Team, Vec2 } from './gameState.js';
 import type { AudiencePoll } from './audience.js';
 
-export type RaceCar = Pick<Car, 'pos' | 'angle' | 'speed' | 'lap' | 'hp' | 'disabled' | 'respawnUntil' | 'boostUntil' | 'ghostUntil' | 'invulnUntil' | 'stunUntil'>;
+export type RaceCar = Pick<Car, 'pos' | 'angle' | 'speed' | 'lap' | 'hp' | 'disabled' | 'respawnUntil' | 'boostUntil' | 'ghostUntil' | 'invulnUntil' | 'stunUntil' | 'inkUntil'>;
 export type RaceViewState = Pick<GameState, 'phase' | 'theme' | 'soloTest' | 'track' | 'trackVersion' | 'pausedAt' | 'winner'
   | 'sessionStartAt' | 'raceDeadline' | 'walls' | 'arcs' | 'boostGates' | 'stones' | 'pickups'> & {
   cars: Record<Team, RaceCar>;

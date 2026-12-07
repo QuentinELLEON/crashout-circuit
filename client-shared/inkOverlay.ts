@@ -1,19 +1,23 @@
 /**
- * Tache d'encre sur l'écran du pilote téléphone : une couche plein écran qui laisse passer les touchers du volant.
- * Liens : client-shared/inkStain.ts (dessin), client-phone/pilot/views/PilotViewport.ts (appelant).
+ * Tache d'encre plein écran : une couche qui laisse passer les touchers, posée sur l'écran du pilote téléphone et sur la vue cockpit du spectateur.
+ * Liens : client-shared/inkStain.ts (dessin), client-phone/pilot/views/PilotViewport.ts, client-spectator/main.ts (appelants).
  */
-import { drawInkStain, inkOpacity } from '../../../client-shared/inkStain.js';
+import { drawInkStain, inkOpacity } from './inkStain.js';
 
-/** Couche de dessin fixe au-dessus de l'écran de pilotage, créée à la demande. */
-export class PilotInk {
+/** Réglages de la couche : ordre d'empilement et élément après lequel l'insérer (fin de page par défaut). */
+export interface InkOverlayOptions { zIndex?: number; after?: HTMLElement }
+
+/** Couche de dessin fixe au-dessus de l'écran, créée à la demande. */
+export class InkOverlay {
   private readonly canvas = document.createElement('canvas');
   private drawnFor = 0;
   private attached = false;
 
-  constructor() {
-    this.canvas.className = 'pilot-ink';
+  constructor(private readonly options: InkOverlayOptions = {}) {
+    this.canvas.className = 'ink-overlay';
     this.canvas.hidden = true;
     this.canvas.setAttribute('aria-hidden', 'true');
+    this.canvas.style.cssText = `position:fixed;inset:0;width:100vw;height:100dvh;z-index:${options.zIndex ?? 40};pointer-events:none;touch-action:none`;
   }
 
   /** Affiche, redessine ou retire la tache selon la fin d'effet reçue du serveur. */
@@ -25,7 +29,8 @@ export class PilotInk {
       return;
     }
     if (!this.attached) {
-      document.body.append(this.canvas);
+      if (this.options.after) this.options.after.after(this.canvas);
+      else document.body.append(this.canvas);
       this.attached = true;
     }
     const width = window.innerWidth, height = window.innerHeight;

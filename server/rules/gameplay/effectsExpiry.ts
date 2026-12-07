@@ -11,6 +11,7 @@ import { wallContact } from '../../tangibles/tangibleGeometry.js';
 import { CAR_RADIUS, WALL_HALF_THICKNESS, PICKUP_RADIUS, TEAMS, clamp } from '../session/rulesBasics.js';
 import type { GameRules } from '../GameRules.js';
 import { crossAudienceCheckpoint } from './audienceEffects.js';
+import { soloInkDrill } from './ink/soloInkDrill.js';
 
 /** Retire les effets terminés, fait réapparaître les bonus et actualise les besoins du tutoriel. */
 export function expire(rules: GameRules, now: number): void {
@@ -32,6 +33,7 @@ export function expire(rules: GameRules, now: number): void {
       car.itemArmExpiry = 0;
     }
   }
+  soloInkDrill(rules, now);
   rules.tutorial?.tick();
 }
 

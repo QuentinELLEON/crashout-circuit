@@ -4,7 +4,7 @@ import { actionButton } from '../../ui/press.js';
 import { PeripheralView } from './PeripheralView.js';
 import { RaceFrames } from '../../../client-shared/raceMap/raceFrames.js';
 import { SceneSlot } from '../../../client-shared/race3d/SceneSlot.js';
-import { PilotInk } from './PilotInk.js';
+import { InkOverlay } from '../../../client-shared/inkOverlay.js';
 
 type PilotView = 'map' | 'cockpit' | 'chase';
 const nextView: Record<PilotView, PilotView> = { map: 'cockpit', cockpit: 'chase', chase: 'map' };
@@ -27,7 +27,7 @@ export class PilotViewport {
   private readonly hp = document.createElement('progress');
   private readonly status = document.createElement('p');
   private readonly interference = document.createElement('div');
-  private readonly ink = new PilotInk();
+  private readonly ink = new InkOverlay();
   private readonly frames = new RaceFrames();
   private readonly peripheral = new PeripheralView();
   private raf = 0;

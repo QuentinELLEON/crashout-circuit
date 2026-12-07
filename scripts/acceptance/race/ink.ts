@@ -70,3 +70,22 @@ test('ink: the splash does not run down while paused', () => {
   r.rules.togglePause();
   assert.equal(r.state.cars.B.inkUntil, r.clock.now + 4000);
 });
+
+/** Vérifie que l'essai solo éclabousse le pilote seul, par intervalles, et seulement avec les outils de développement. */
+test('ink: the solo drill inks the lone pilot at intervals, only with developer tools', () => {
+  const normal = raceRig();
+  normal.state.soloTest = true;
+  normal.advance(8000);
+  assert.equal(normal.state.cars.A.inkUntil, 0, 'no drill without developer tools');
+  const r = raceRig();
+  r.state.soloTest = true;
+  r.state.developerTools = true;
+  r.advance(4000);
+  assert.equal(r.state.cars.A.inkUntil, 0, 'a pause before the first splash');
+  r.advance(2000);
+  const first = r.state.cars.A.inkUntil;
+  assert.ok(first > r.clock.now, 'first splash is active');
+  r.advance(config.inkS * 1000 + 6000);
+  assert.ok(r.state.cars.A.inkUntil > first, 'a new splash follows the pause');
+  assert.equal(r.state.cars.B.inkUntil, 0);
+});
