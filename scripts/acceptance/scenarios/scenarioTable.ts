@@ -5,13 +5,17 @@
  * Importé par scripts/acceptance.ts, lancé depuis les scripts npm de package.json.
  */
 import assert from 'node:assert/strict';
+import { setTimeout as wait } from 'node:timers/promises';
 import type { GameState, Team, Vec2 } from '../../../server/types.js';
 import { LOGICAL_W, LOGICAL_H } from '../../../server/layout.js';
 import { START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON } from '../../../client-table/renderer/Renderer.js';
 import { scenarioCardRect, SCENARIO_MODES, SCENARIO_BACK } from '../../../client-table/ui/scenarioMenu.js';
-import { scenarioChoiceCenter, scenarioSkipCenter } from '../../../client-table/ui/ScenarioOverlay.js';
+import { inScenarioCard, scenarioChoiceCenter, scenarioSkipCenter } from '../../../client-table/ui/ScenarioOverlay.js';
+import { generatePreset } from '../../../server/track/MapGenerator.js';
+import { WIDE_PLAY_AREA } from '../../../server/tableStations.js';
+import { tuning } from '../../../client-table/gesture/gestureTuning.js';
 import { scenarioFocus } from '../../../client-shared/scenarioLessons.js';
-import { SCENARIOS } from '../../../server/scenarios/catalog/index.js';
+import { menuScenarios } from '../../../server/scenarios/catalog/index.js';
 import { section, test } from '../harness.js';
 import { tableClient } from '../scenarioActions.js';
 
@@ -58,23 +62,34 @@ test('the SCÉNARIOS button replaces TUTORIEL: it opens the menu and the hidden 
 test('the menu starts the touched scenario in the chosen mode, from either side of the table', () => {
   const c = lobby();
   tap(c, centre(START_SCENARIO_BUTTON));
-  const index = SCENARIOS.findIndex(def => def.id === 'N2');
-  tap(c, onSide(centre(scenarioCardRect(index)), false));
-  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'N2', mode: 'demo' });
+  tap(c, onSide(centre(scenarioCardRect(0)), false));
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'T1', mode: 'demo' });
+  tap(c, centre(START_SCENARIO_BUTTON));
+  tap(c, onSide(centre(scenarioCardRect(1)), true));
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'T2', mode: 'demo' });
   assert.equal(c.view.scenarioMenu.open, false);
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(SCENARIO_MODES[1].box), true));
   assert.equal(c.view.scenarioMenu.mode, 'eval');
-  tap(c, onSide(centre(scenarioCardRect(index)), true));
-  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'N2', mode: 'eval' });
+  tap(c, onSide(centre(scenarioCardRect(0)), true));
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'N1', mode: 'eval' });
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(SCENARIO_BACK), true));
   assert.equal(c.view.scenarioMenu.open, false, 'RETOUR ferme le menu');
   assert.equal(c.sent.length, 0);
 });
 
+test('the public menu hides N2, N3 and N4, with both phone tutorials only in demonstration', () => {
+  for (const mode of ['demo', 'eval'] as const) {
+    const ids = menuScenarios(mode).map(def => def.id);
+    for (const removed of ['N2', 'N3', 'N4']) assert.ok(!ids.includes(removed));
+    assert.equal(ids.includes('T1'), mode === 'demo');
+    assert.equal(ids.includes('T2'), mode === 'demo');
+  }
+});
+
 test('every scenario card fits in its half of the table and none overlaps another', () => {
-  const rects = SCENARIOS.map((_, i) => scenarioCardRect(i));
+  const rects = menuScenarios('demo').map((_, i) => scenarioCardRect(i));
   for (const r of rects) assert.ok(r.x >= -LOGICAL_W / 2 && r.x + r.w <= LOGICAL_W / 2 && r.y >= 100 && r.y + r.h <= LOGICAL_H / 2, 'carte dans sa moitié');
   rects.forEach((a, i) => rects.slice(i + 1).forEach(b => assert.ok(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, 'cartes séparées')));
 });
@@ -88,6 +103,30 @@ test('during a demonstration the single card skips the watched team; in evaluati
   state.scenario!.mode = 'eval';
   tap(c, spot);
   assert.ok(!c.sent.some(m => m.type === 'ScenarioControl'), 'aucune indication ni bouton en évaluation');
+});
+
+test('the classic boost card leaves both boost contacts available on the wide circuit', async () => {
+  const c = tableClient('table');
+  const state = running(c, {
+    id: 'T1', steps: ['collect-boost', 'arm-boost', 'use-boost'], step: 2,
+    guide: { seat: 'A-copilot', ready: true, pausedAt: 1 },
+  });
+  state.wideTable = true;
+  state.track = generatePreset(WIDE_PLAY_AREA);
+  state.cars.A.heldItem = 'boost';
+  state.cars.A.itemArmed = true;
+  const p = state.track.centerline.find(point => point.x > 1050 && point.x < 1350 && point.y < 285)!;
+  assert.ok(p);
+  const a = { x: p.x, y: p.y - 65 }, b = { x: p.x, y: p.y + 65 };
+  assert.equal(inScenarioCard(state, a), false);
+  assert.equal(inScenarioCard(state, b), false);
+  c.down(1, a);
+  c.down(2, b);
+  await wait(tuning.settleMs + 50);
+  assert.ok(c.sent.some(msg => msg.type === 'BoostGate'), 'the table recognizes the pair while the tutorial is stopped');
+  c.gestures.releaseAll();
+  tap(c, scenarioSkipCenter(state));
+  assert.deepEqual(c.sent.pop(), { type: 'ScenarioControl', action: 'skip', team: 'A' });
 });
 
 test('only one station is watched at a time and the focus moves to the other team once the first has finished', () => {

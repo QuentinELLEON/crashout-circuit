@@ -31,8 +31,9 @@ export function onTestToggle(rules: GameRules, msg: TestToggleMsg): void {
 /** Fige les commandes et les échéances puis les décale ensemble lors de la reprise. */
 // Pause et reprise ; resetToLobby, plus bas, nettoie toute la session.
 export function togglePause(rules: GameRules): void {
-  rules.cancelTangiblePlacement();
   const s = rules.state;
+  if (s.scenario?.guide?.pausedAt !== undefined) return;
+  rules.cancelTangiblePlacement();
   if (s.phase === 'RACE') {
     rules.pausedAt = rules.now;
     s.pausedAt = rules.pausedAt;
@@ -41,28 +42,33 @@ export function togglePause(rules: GameRules): void {
     rules.host.transition('PAUSED');
     rules.host.broadcastFull();
   } else if (s.phase === 'PAUSED') {
-    const delta = rules.now - rules.pausedAt;
-    /** Décale les échéances encore actives de la durée de pause. */
-    const shift = (value: number) => value > rules.pausedAt ? value + delta : value;
-    s.sessionStartAt += delta;
-    if(s.raceDeadline)s.raceDeadline+=delta;
-    for (const car of Object.values(s.cars)) {
-      for (const key of ['respawnUntil', 'invulnUntil', 'stunUntil', 'ghostUntil', 'slowUntil', 'boostUntil'] as const) car[key] = shift(car[key]);
-      if (car.audience) car.audience.blurUntil = shift(car.audience.blurUntil);
-    }
-    for (const cd of Object.values(s.cooldowns)) { cd.ghost = shift(cd.ghost); cd.destroy = shift(cd.destroy); }
-    for (const wall of s.walls) { wall.disabledUntil = shift(wall.disabledUntil); if (wall.expiresAt) wall.expiresAt = shift(wall.expiresAt); }
-    for (const arc of s.arcs) arc.disabledUntil = shift(arc.disabledUntil);
-    for (const pickup of s.pickups) pickup.respawnAt = shift(pickup.respawnAt);
-    for (const gate of s.boostGates) { gate.expiresAt = shift(gate.expiresAt); if (gate.createdAt !== undefined) gate.createdAt += delta; }
-    for (const stone of s.stones) { stone.launchedAt += delta; stone.impactAt = shift(stone.impactAt); }
-    for (const d of s.deformations) { d.createdAt += delta; if(d.holdUntil)d.holdUntil+=delta; if (d.releaseAt !== null) d.releaseAt += delta; }
+    shiftRaceTime(rules, rules.pausedAt);
     rules.pausedAt = 0;
     s.pausedAt = 0;
     rules.host.transition('RACE');
     rules.scenario?.emit({ kind: 'resumed' });
     rules.host.broadcastFull();
   }
+}
+
+/** Décale les échéances encore actives après une pause de séance ou un arrêt pédagogique. */
+export function shiftRaceTime(rules: GameRules, pausedAt: number): number {
+  const s = rules.state, delta = Math.max(0, rules.now - pausedAt);
+  const shift = (value: number) => value > pausedAt ? value + delta : value;
+  s.sessionStartAt += delta;
+  if (s.raceDeadline) s.raceDeadline += delta;
+  for (const car of Object.values(s.cars)) {
+    for (const key of ['respawnUntil', 'invulnUntil', 'stunUntil', 'ghostUntil', 'slowUntil', 'boostUntil'] as const) car[key] = shift(car[key]);
+    if (car.audience) car.audience.blurUntil = shift(car.audience.blurUntil);
+  }
+  for (const cd of Object.values(s.cooldowns)) { cd.ghost = shift(cd.ghost); cd.destroy = shift(cd.destroy); }
+  for (const wall of s.walls) { wall.disabledUntil = shift(wall.disabledUntil); if (wall.expiresAt) wall.expiresAt = shift(wall.expiresAt); }
+  for (const arc of s.arcs) arc.disabledUntil = shift(arc.disabledUntil);
+  for (const pickup of s.pickups) pickup.respawnAt = shift(pickup.respawnAt);
+  for (const gate of s.boostGates) { gate.expiresAt = shift(gate.expiresAt); if (gate.createdAt !== undefined) gate.createdAt += delta; }
+  for (const stone of s.stones) { stone.launchedAt += delta; stone.impactAt = shift(stone.impactAt); }
+  for (const d of s.deformations) { d.createdAt += delta; if(d.holdUntil)d.holdUntil+=delta; if (d.releaseAt !== null) d.releaseAt += delta; }
+  return delta;
 }
 
 /** Tire le prochain type de bonus à partir du générateur aléatoire de la session. */

@@ -51,6 +51,7 @@ export function enterSetup(rules: GameRules): void {
 export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
   const s = rules.state;
   if (s.phase !== 'SETUP' || !isSeatId(msg.seat) || !deviceAllowed(msg.seat, msg.device)) return;
+  if (s.scenario?.guide?.seat === msg.seat && msg.device !== 'phone') return;
   rules.scenario?.emit({ kind: 'deviceChosen', team: msg.seat.startsWith('A-') ? 'A' : 'B', seat: msg.seat });
   if (s.seatDevices[msg.seat] === msg.device) return;
   s.seatDevices[msg.seat] = msg.device;

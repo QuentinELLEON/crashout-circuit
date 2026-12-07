@@ -33,6 +33,7 @@ export function handlePlayerCommand(rules: GameRules, seat: SeatId, msg: ClientM
   const pilot = isPilotSeat(seat);
   switch (msg.type) {
     case 'SetAccessibility':
+      if (rules.state.scenario?.guide?.seat === seat) break;
       if (!pilot && typeof msg.on === 'boolean' && Boolean(rules.state.seats[seat].accessible) !== msg.on) {
         rules.state.seats[seat].accessible = msg.on;
         rules.host.broadcastFull();
@@ -45,14 +46,14 @@ export function handlePlayerCommand(rules: GameRules, seat: SeatId, msg: ClientM
       if (pilot) rules.toggleDriveMode(team);
       break;
     case 'Power':
-      if (!pilot) rules.onPower(team, { ...msg, team, role: 'copilot' });
+      if (!pilot) armFromPhone(rules, seat, msg);
       break;
     case 'ScenarioAnswer':
       rules.scenario?.answer(team, msg.choice);
       break;
     case 'TangibleControl':
     case 'TangibleRemoved':
-      if (!pilot) applyCopilotTangible(rules, msg);
+      if (!pilot && !rules.state.scenario?.guide) applyCopilotTangible(rules, msg);
       break;
     case 'PadHold':
       if (typeof msg.on !== 'boolean') return false;
@@ -68,6 +69,15 @@ export function releasePlayerControls(rules: GameRules, seat: SeatId): void {
   if (isPilotSeat(seat)) rules.inputs[pad.team] = { throttle: 0, steer: 0 };
   pad.held = false;
   pad.startedAt = 0;
+}
+
+/** Distingue un armement du téléphone d'un boost immédiat ou d'un bouton de table. */
+function armFromPhone(rules: GameRules, seat: SeatId, msg: Extract<ClientMessage, { type: 'Power' }>): void {
+  const team = seatTeam(seat), car = rules.state.cars[team], guide = rules.state.scenario?.guide;
+  if (guide && guide.seat !== seat) return;
+  const version = car.itemArmVersion;
+  rules.onPower(team, { ...msg, team, role: 'copilot' });
+  if (car.itemArmVersion > version && car.heldItem) rules.scenarioEvent({ kind: 'phoneArmed', team, seat, value: car.heldItem });
 }
 
 /** Autorise les commandes des objets déjà posés et protège les poses Oz en cours. */

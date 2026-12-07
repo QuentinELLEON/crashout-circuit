@@ -34,6 +34,9 @@ export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: 
       case 'State': {
         const prev = view.state;
         view.state = sync.apply(msg.state, msg.t);
+        if (prev?.scenario?.guide?.pausedAt === undefined && view.state.scenario?.guide?.pausedAt !== undefined) {
+          gestures.releaseAll();
+        }
         gestures.syncState();
         document.getElementById('oz-link')!.hidden = view.state.soloTest && view.state.phase !== 'LOBBY';
         soloTests.hidden = !(view.state.soloTest && view.state.developerTools && view.state.phase === 'LOBBY');

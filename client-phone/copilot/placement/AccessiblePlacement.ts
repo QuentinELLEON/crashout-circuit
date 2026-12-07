@@ -29,6 +29,7 @@ export class AccessiblePlacement {
   private readonly gesture = new PlacementGesture(this.tilt);
   private readonly toolsMenu = document.createElement('details');
   private readonly toolsSummary: HTMLElement;
+  private readonly guide: HTMLElement;
   private readonly gyroSetup = new GyroUpgrade();
   private readonly settings = new ScreenMenu(this.gyroSetup.root);
   private readonly exit = actionButton('Mode classique', () => this.exitMap());
@@ -56,9 +57,11 @@ export class AccessiblePlacement {
   private pending: { id: number; target: RemotePlacementTarget; restoreFocus: boolean } | null = null;
   private along = 0;
   private lateral = 0;
+  private previewReported = false;
 
   constructor(private readonly session: PhoneSession, private readonly seat: SeatId,
-    private readonly station: HTMLElement, private readonly stationHome: HTMLElement) {
+    private readonly station: HTMLElement, private readonly stationHome: HTMLElement,
+    private readonly scenario: HTMLElement, private readonly scenarioHome: HTMLElement) {
     this.root.className = 'accessible-placement';
     this.toggle.type = 'checkbox';
     this.toggle.setAttribute('role', 'switch');
@@ -75,6 +78,7 @@ export class AccessiblePlacement {
     this.dialog.addEventListener('close', () => {
       if (this.dialog.open) return;
       this.stationHome.append(this.station);
+      this.scenarioHome.append(this.scenario);
       this.toolsMenu.open = this.controls.precision.open = false;
       this.clearDraft();
     });
@@ -82,8 +86,10 @@ export class AccessiblePlacement {
     this.response.setAttribute('role', 'status');
     this.controls.precision.addEventListener('toggle', () => this.refresh());
     this.settings.onOpen(() => this.map.cancel());
-    this.toolsSummary = composePlacementDialog(this.dialog, this.toolsMenu, this.settings.root, this.exit,
+    const { summary, guide } = composePlacementDialog(this.dialog, this.toolsMenu, this.settings.root, this.exit,
       this.map.canvas, this.preview, this.response, this.controls, [this.confirm, this.cancel]);
+    this.toolsSummary = summary;
+    this.guide = guide;
     this.root.append(this.dialog);
   }
 
@@ -92,10 +98,14 @@ export class AccessiblePlacement {
     this.state = state;
     const accessible = state.seats[this.seat]?.accessible === true;
     const show = connected && accessible && !!state.track && (state.phase === 'RACE' || state.phase === 'PAUSED');
-    this.enabled = show && state.phase === 'RACE';
+    const guided = state.scenario?.guide?.seat === this.seat;
+    this.enabled = show && state.phase === 'RACE' && !(state.scenario?.guide && state.scenario.finished);
     this.toggle.checked = accessible;
     this.toggle.disabled = !connected;
+    this.modeControl.hidden = guided;
     this.exit.disabled = !connected;
+    this.exit.hidden = guided;
+    if (state.scenario?.steps[state.scenario.step] !== 'move-wall') this.previewReported = false;
     this.gyroSetup.updateCopilot(this.session);
     if (!accessible || !state.track) this.close();
     else if (show && !this.dialog.open) this.showMap();
@@ -118,12 +128,13 @@ export class AccessiblePlacement {
   /** Affiche la carte dès que le serveur confirme l'accessibilité pour cette course. */
   private showMap(): void {
     this.dialog.append(this.station);
+    this.guide.prepend(this.scenario);
     this.dialog.showModal();
   }
 
   /** Rétablit le mode classique sur le serveur avant de retirer la carte. */
   private exitMap(): void {
-    if (this.session.canPlay) this.session.send({ type: 'SetAccessibility', on: false });
+    if (this.session.canPlay && this.state?.scenario?.guide?.seat !== this.seat) this.session.send({ type: 'SetAccessibility', on: false });
   }
 
   /** Crée le brouillon de l'outil choisi avec un repère modifiable sur le circuit. */
@@ -171,11 +182,10 @@ export class AccessiblePlacement {
       this.along = trackPercent(this.state.track!, this.draft.pos);
       this.lateral = 0;
       this.controls.setPosition(this.along);
+      this.reportInvalidWall();
       if (release.action === 'confirm') this.submit();
       else if (release.action === 'short-press') this.response.textContent = 'Maintenez le doigt sur la carte pour viser.';
-      else if (release.action === 'manual-aim') this.response.textContent = this.gyroSetup.available
-        ? 'Inclinaison indisponible. Ouvrez Réglages pour passer en HTTPS ou visez avec les commandes.'
-        : 'Inclinaison indisponible. Activez-la ou ouvrez la visée avec les commandes.';
+      else if (release.action === 'manual-aim') this.response.textContent = 'Visée manuelle disponible dans Viser avec les commandes.';
     }
     this.refresh();
   }
@@ -263,7 +273,21 @@ export class AccessiblePlacement {
     if (!this.enabled || this.gesture.active || this.pending) return;
     this.draft = target;
     this.response.textContent = '';
+    this.reportInvalidWall();
     this.refresh();
+  }
+
+  /** Signale au tutoriel le refus déjà affiché par la carte, sans tenter la pose. */
+  private reportInvalidWall(): void {
+    const state = this.state, sc = state?.scenario, target = this.draft;
+    if (!state || sc?.guide?.seat !== this.seat || this.previewReported || target?.kind !== 'tangible' || target.id !== 1) return;
+    const step = sc.steps[sc.step];
+    if (step !== 'move-wall') return;
+    const preview = prepareRemotePlacement(state, target);
+    if ('reason' in preview && (preview.reason === 'blocked-zone' || preview.reason === 'outside-table')) {
+      this.previewReported = true;
+      this.session.send({ type: 'ScenarioGuide', action: 'wallPreview', step, target });
+    }
   }
 
   /** Affiche le plan, les réglages disponibles et la raison d'un refus éventuel. */

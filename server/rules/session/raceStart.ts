@@ -45,7 +45,8 @@ export function startRace(rules: GameRules, track = generatePreset(), waitForPla
   s.winner = null;
   s.sessionStartAt = waitForPlayers ? 0 : rules.now + COUNTDOWN_MS;
   s.raceDeadline=!waitForPlayers&&s.params.sessionMaxSeconds>0?s.sessionStartAt+s.params.sessionMaxSeconds*1000:0;
-  for(const id of [1,2,3])rules.state.tangibles[id]=rules.parkedTangible(id);
+  if (rules.scenario?.def.copilotTutorial === 'classic') s.tangibles = {};
+  else for (const id of [1, 2, 3]) s.tangibles[id] = rules.parkedTangible(id);
   rules.rebuildTangibles();
   rules.host.transition(waitForPlayers ? 'READY' : 'RACE', { startsAt: s.sessionStartAt });
   rules.host.broadcastFull();

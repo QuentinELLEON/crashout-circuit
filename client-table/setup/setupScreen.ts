@@ -22,7 +22,7 @@ export function drawSetup(ctx: Ctx, state: GameState, links: SetupLinks | null, 
   const look = themeLook(theme);
   ctx.save();
   for (const seat of SEAT_IDS) drawSeatCard(ctx, seat, state, links, look, time, wiimotes[playerTeam(seat)]);
-  drawTitle(ctx, look);
+  drawTitle(ctx, look, state.scenario?.guide?.seat);
   drawSpectators(ctx, links, look);
   drawStart(ctx, state, look);
   drawRandomTheme(ctx, theme, look);
@@ -42,15 +42,16 @@ function bothSides(ctx: Ctx, center: { x: number; y: number }, draw: () => void)
 }
 
 /** Pose la question à chaque joueur, au bord de la table qui lui fait face. */
-function drawTitle(ctx: Ctx, look: Look): void {
+function drawTitle(ctx: Ctx, look: Look, guidedSeat?: SeatId): void {
   ctx.textAlign = 'center';
   bothSides(ctx, { x: LOGICAL_W / 2, y: LOGICAL_H / 2 }, () => {
     ctx.fillStyle = look.ink;
     ctx.font = '800 46px system-ui';
-    ctx.fillText('Où jouez-vous ?', 0, 422);
+    ctx.fillText(guidedSeat ? 'Tutoriel copilote' : 'Où jouez-vous ?', 0, 422);
     ctx.fillStyle = look.ink + 'bb';
     ctx.font = '500 24px system-ui';
-    ctx.fillText('Chaque joueur choisit l’appareil de son poste', 0, 464);
+    ctx.fillText(guidedSeat ? `Scannez le QR du copilote ${TEAM_LABEL[playerTeam(guidedSeat)].toLowerCase()}`
+      : 'Chaque joueur choisit l’appareil de son poste', 0, 464);
   });
 }
 
@@ -106,7 +107,7 @@ function drawStart(ctx: Ctx, state: GameState, look: Look): void {
   bothSides(ctx, center, () => {
     ctx.fillStyle = ready ? look.ink : look.ink + '88';
     ctx.font = '800 28px system-ui';
-    ctx.fillText('CRÉER LE CIRCUIT', 28, 36);
+    ctx.fillText(state.scenario?.guide ? 'LANCER LE TUTORIEL' : 'CRÉER LE CIRCUIT', 28, 36);
     if (!ready) {
       ctx.fillStyle = look.accent;
       ctx.font = '600 21px system-ui';

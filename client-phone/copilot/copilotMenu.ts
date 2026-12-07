@@ -2,7 +2,7 @@
 import { ScreenMenu } from '../ui/ScreenMenu.js';
 import { actionButton } from '../ui/press.js';
 
-export function copilotMenu(mode: HTMLElement, gyro: HTMLElement, cards: HTMLElement): ScreenMenu {
+export function copilotMenu(mode: HTMLElement, gyro: HTMLElement, cards: HTMLElement): { screen: ScreenMenu; objectsButton: HTMLButtonElement } {
   const menu = new ScreenMenu();
   const choices = document.createElement('div');
   const objects = document.createElement('div');
@@ -25,5 +25,5 @@ export function copilotMenu(mode: HTMLElement, gyro: HTMLElement, cards: HTMLEle
   menu.body.append(choices, objects);
   menu.onClose(reset);
   reset();
-  return menu;
+  return { screen: menu, objectsButton: open };
 }

@@ -239,6 +239,8 @@ export interface ScenarioState {
   teams: Record<Team, ScenarioTeamProgress>;
   finished: boolean;
   question: ScenarioQuestion | null;
+  /** Poste guidé et instant d'un arrêt pédagogique, indépendant de la pause de séance. */
+  guide?: { seat: SeatId; pausedAt?: number; ready: boolean };
   /** Message ciblé affiché une seule fois sur le téléphone d'un poste (par exemple « bonus volé »). */
   notice: Partial<Record<SeatId, string>>;
 }

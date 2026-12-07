@@ -18,6 +18,7 @@ export const REASONS: Record<PlacementFailure, string> = {
   'outside-track': 'Placez le centre du boost sur la chaussée.',
   'out-of-range': 'Le tir dépasse la portée disponible depuis ce point.',
   invalid: 'La direction ou les dimensions ne sont pas valides.',
+  'guide-action': 'Suivez d’abord la consigne du tutoriel.',
 };
 
 export const TILT_HINTS: Record<TiltAim['status'], string> = {

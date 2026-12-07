@@ -20,7 +20,7 @@ export function lobbyScenarioContact(recognizer: GestureRecognizer, contact: Con
     menu.open = true;
     return true;
   }
-  const target = scenarioMenuHit(p);
+  const target = scenarioMenuHit(p, menu.mode);
   contact.zone = target ? 'result' : 'rejected';
   if (target?.kind === 'scenario') { recognizer.send({ type: 'StartScenario', id: target.id, mode: menu.mode }); menu.open = false; }
   else if (target?.kind === 'mode') menu.mode = target.mode;

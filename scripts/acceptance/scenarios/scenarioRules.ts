@@ -44,7 +44,7 @@ test('scenario catalogue is declarative and every step is validated by a real ev
       assert.ok(!/magicien|\boz\b/i.test(JSON.stringify(step)), `${where} : le Magicien d'Oz est hors périmètre`);
     }
   }
-  assert.deepEqual(SCENARIOS.map(def => def.id), ['N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'P0']);
+  assert.deepEqual(SCENARIOS.map(def => def.id), ['N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'P0', 'T1', 'T2']);
 });
 
 test('the parcours P0 only reuses steps of the other scenarios', () => {
@@ -69,6 +69,8 @@ test('a scenario refuses an unknown id or mode, and excludes the tutorial once s
   const r = rig();
   assert.equal(r.rules.startScenario('Z9', 'demo'), false);
   assert.equal(r.rules.startScenario('N2', 'autre' as 'demo'), false);
+  assert.equal(r.rules.startScenario('T1', 'eval'), false);
+  assert.equal(r.rules.startScenario('T2', 'eval'), false);
   assert.equal(r.rules.startScenario('N2', 'demo'), true);
   assert.equal(r.rules.startScenario('N3', 'demo'), false, 'un seul scénario à la fois');
   r.rules.startTutorial('table');
@@ -77,7 +79,7 @@ test('a scenario refuses an unknown id or mode, and excludes the tutorial once s
 
 section('Scénarios guidés : démonstrations');
 
-for (const def of SCENARIOS) {
+for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial)) {
   test(`${def.id} plays to the end in demonstration with simulated actors and no skip`, () => {
     const r = scenarioRig(def.id, 'demo');
     const seen = playDemo(r);
@@ -103,7 +105,7 @@ test('evaluation has no simulated actor: the step waits for the real events of t
   assert.equal(r.state.scenario!.mode, 'eval');
 });
 
-for (const def of SCENARIOS.filter(candidate => candidate.start === 'race')) {
+for (const def of SCENARIOS.filter(candidate => candidate.start === 'race' && !candidate.copilotTutorial)) {
   test(`${def.id} in evaluation completes when the real events of each step are replayed`, () => {
     const r = scenarioRig(def.id, 'eval');
     for (const step of def.steps) {

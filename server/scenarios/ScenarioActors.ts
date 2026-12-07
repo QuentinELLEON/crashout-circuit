@@ -29,9 +29,11 @@ export class ScenarioActors {
   /** Programme les gestes de l'étape ; en Évaluation personne d'autre que les humains n'agit. */
   schedule(cues: readonly ActorCue[] | undefined): void {
     if (this.engine.mode !== 'demo') return;
+    const seat = this.engine.sc.guide?.seat;
+    const teams: readonly Team[] = seat ? [seat === 'A-copilot' ? 'A' : 'B'] : TEAMS;
     for (const cue of cues ?? []) {
       const once = cue.who === 'system' && cue.action !== 'chooseDevices';
-      for (const team of cue.team ? [cue.team] : once ? (['A'] as Team[]) : TEAMS) {
+      for (const team of cue.team ? [cue.team] : once ? teams.slice(0, 1) : teams) {
         this.engine.after((cue.afterMs ?? 0) + (team === 'B' ? cue.staggerMs ?? 0 : 0), () => this.play(cue, team));
       }
     }
@@ -39,12 +41,17 @@ export class ScenarioActors {
 
   /** Exécute le geste d'une équipe si le rôle n'est pas tenu par un humain. */
   private play(cue: ActorCue, team: Team): void {
-    if (cue.who !== 'system' && this.engine.isHuman(team, cue.who)) return;
+    if (cue.who !== 'system' && this.engine.isHuman(team, cue.who)) {
+      if (cue.action === 'repairPilot') {
+        this.engine.after(RETRY_MS, () => this.play(cue, team));
+      }
+      return;
+    }
     const step = this.engine.sc.step;
     this.engine.record('actor', team, `${cue.action}${cue.value ? ` ${cue.value}` : ''}`);
     this.act(cue, team);
     if (cue.until && !this.engine.needDone(team, cue.until)) {
-      this.engine.after(RETRY_MS, () => { if (this.engine.sc.step === step) this.play(cue, team); });
+      this.engine.after(cue.retryMs ?? RETRY_MS, () => { if (this.engine.sc.step === step) this.play(cue, team); });
     }
   }
 
@@ -60,6 +67,7 @@ export class ScenarioActors {
       case 'boostGate': this.boostGate(team); break;
       case 'sling': this.sling(team, other(team)); break;
       case 'repair': this.repair(team); break;
+      case 'repairPilot': rules.onPadHold({ type: 'PadHold', team, role: 'pilot', on: true, t: 0 }); break;
       case 'borderPull': this.borderPull(team); break;
       case 'chooseDevices':
         for (const seat of Object.keys(s.seatDevices) as Array<keyof typeof s.seatDevices>) {

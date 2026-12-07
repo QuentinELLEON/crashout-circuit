@@ -22,7 +22,8 @@ export function startRenderLoop(app: TableApp): void {
   function drawFrame(now: number): void {
     const frameMs = now - lastFrame;
     lastFrame = now;
-    view.visualTime = advanceVisualTime(view.visualTime, frameMs, view.state?.phase === 'PAUSED');
+    const stopped = view.state?.phase === 'PAUSED' || view.state?.scenario?.guide?.pausedAt !== undefined;
+    view.visualTime = advanceVisualTime(view.visualTime, frameMs, stopped);
     fpsAcc += frameMs; fpsFrames++;
     if (fpsAcc >= 500) { view.debug.fps = (fpsFrames * 1000) / fpsAcc; view.debug.frameMs = fpsAcc / fpsFrames; fpsAcc = 0; fpsFrames = 0; }
 

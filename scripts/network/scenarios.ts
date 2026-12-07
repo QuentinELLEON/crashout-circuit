@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { SeatId, Team } from '../../server/types.js';
 import { socketFixture } from './socketFixture.js';
+import { playCopilotTutorials } from './accessibility/copilot-tutorials.js';
 
 const SEATS: SeatId[] = ['A-pilot', 'A-copilot', 'B-pilot', 'B-copilot'];
 type Fixture = Awaited<ReturnType<typeof socketFixture>>;
@@ -170,3 +171,4 @@ await n3();
 console.log('✓ Scénario N3 en réseau : pose, déplacement et refus d\'un mur depuis le téléphone');
 await n6();
 console.log('✓ Scénario N6 en réseau : coupure, reprise par jeton, reprise par un autre téléphone');
+await playCopilotTutorials();

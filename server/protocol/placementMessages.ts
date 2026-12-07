@@ -16,7 +16,7 @@ export type RemotePlacementTarget =
 
 /** Regroupe les refus de géométrie, de disponibilité et de droit de la place. */
 export type PlacementFailure = 'disabled' | 'phase' | 'busy' | 'wrong-mode' | 'not-armed'
-  | 'outside-table' | 'blocked-zone' | 'outside-track' | 'out-of-range' | 'invalid';
+  | 'outside-table' | 'blocked-zone' | 'outside-track' | 'out-of-range' | 'invalid' | 'guide-action';
 
 export interface SetAccessibilityMsg extends BaseMsg { type: 'SetAccessibility'; on: boolean }
 export interface RemotePlacementMsg extends BaseMsg { type: 'RemotePlacement'; requestId: number; target: RemotePlacementTarget }

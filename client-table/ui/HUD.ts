@@ -56,7 +56,7 @@ export function drawItemIcon(ctx: Ctx, kind: 'slingshot' | 'boost', x: number, y
 export class HUD {
   /** Dessine les quatre postes dans leur orientation avec les commandes de chaque rôle. */
   draw(ctx: Ctx, state: GameState, view: View): void {
-    const now = state.phase === 'PAUSED' ? state.pausedAt : view.now();
+    const now = state.phase === 'PAUSED' ? state.pausedAt : state.scenario?.guide?.pausedAt ?? view.now();
     for (const panel of tablePanels(state)) {
       ctx.save();
       ctx.translate(panel.cx, panel.cy);

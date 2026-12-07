@@ -198,7 +198,7 @@ export class PilotScreen {
     const sensor = this.keyboard ? this.keyboard.read() : !this.landscape.matches ? null
       : this.control === 'gyro' ? this.wheel.read(now) : this.strip.read();
     const ready = sensor !== null && this.session.canPlay && !document.hidden;
-    const racing = ready && state.phase === 'RACE';
+    const racing = ready && state.phase === 'RACE' && state.scenario?.guide?.pausedAt === undefined;
     const driving = racing && !state.cars[this.team].disabled && state.sessionStartAt <= this.session.sync.now();
     if (!driving && this.driving) this.releaseDrive();
     this.driving = driving;
@@ -253,7 +253,10 @@ export class PilotScreen {
     this.left.button.hidden = this.right.button.hidden = !preview && (!sideControls || !landscape || !racing);
     this.left.button.disabled = this.right.button.disabled = preview || !this.driving;
     if (!sideControls) { this.left.release(); this.right.release(); }
-    const canRepair = !this.solo && this.session.canPlay && this.state?.phase === 'RACE' && !document.hidden;
+    const scenario = this.state?.scenario, guide = scenario?.guide;
+    const guidedRepair = guide?.seat === `${this.team}-copilot` && scenario?.steps[scenario.step] === 'repair';
+    const canRepair = !this.solo && this.session.canPlay && this.state?.phase === 'RACE' && !document.hidden
+      && (guide?.pausedAt === undefined || guidedRepair);
     if (!canRepair) this.repair.release();
     this.repair.button.disabled = !canRepair;
     const car = this.state?.cars[this.team];

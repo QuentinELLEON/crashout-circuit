@@ -3,16 +3,18 @@
  * Il se construit à côté de server/modes/Tutorial.ts sans le modifier ; les deux modes s'excluent.
  * Liens : server/scenarios/scenarioTypes.ts, server/scenarios/ScenarioActors.ts, server/scenarios/stepSetup.ts.
  */
-import type { GameState, ScenarioMode, ScenarioState, ScenarioTeamProgress, SeatId, Team } from '../types.js';
+import type { ClientMessage, GameState, ItemKind, ScenarioMode, ScenarioState, ScenarioTeamProgress, SeatId, Team } from '../types.js';
 import { TEAMS } from '../rules/session/rulesBasics.js';
 import type { GameRules } from '../rules/GameRules.js';
 import { ScenarioActors } from './ScenarioActors.js';
 import { scenarioLogCsv, type ScenarioLogEntry, type ScenarioLogKind } from './scenarioLog.js';
 import { applySetup, keepViolated, leaveSetup, giveStock, startPresetRace } from './stepSetup.js';
 import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, ScenarioStep } from './scenarioTypes.js';
+import { CopilotGuide } from './copilot/CopilotGuide.js';
+import { prepareRemotePlacement } from '../rules/gameplay/remotePlacementGeometry.js';
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
-const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'boostGate', 'boostHit',
+const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'stoneImpact', 'boostGate', 'boostHit',
   'trackDeformed', 'repairDone', 'carDisabled', 'checkpoint', 'wallHit']);
 const STEER_THRESHOLD = 0.5;
 const HUMAN_WINDOW_MS = 6000;
@@ -29,8 +31,12 @@ export class ScenarioEngine {
   private entered = false;
   private acting = false;
   private lastTick = 0;
+  private reconnectHold = false;
+  private readonly guide?: CopilotGuide;
 
-  constructor(readonly rules: GameRules, readonly def: ScenarioDefinition, readonly mode: ScenarioMode) {}
+  constructor(readonly rules: GameRules, readonly def: ScenarioDefinition, readonly mode: ScenarioMode) {
+    if (def.copilotTutorial) this.guide = new CopilotGuide(rules, def.copilotTutorial);
+  }
 
   /** État partagé diffusé aux clients. */
   get sc(): ScenarioState { return this.rules.state.scenario!; }
@@ -49,7 +55,8 @@ export class ScenarioEngine {
     state.scenario = { id: this.def.id, mode: this.mode, steps: this.def.steps.map(step => step.id), step: 0,
       teams: { A: fresh(this.def.steps[0].needs.length), B: fresh(this.def.steps[0].needs.length) }, finished: false, question: null, notice: {} };
     this.record('start', '', `${this.def.title} · ${this.mode === 'demo' ? 'démonstration' : 'évaluation'}`);
-    if (this.def.start === 'setup') this.rules.enterSetup();
+    if (this.guide) this.guide.start();
+    else if (this.def.start === 'setup') this.rules.enterSetup();
     else if (this.def.start === 'map') this.rules.enterMap('table');
     this.enter();
     this.rules.host.broadcastFull();
@@ -82,7 +89,10 @@ export class ScenarioEngine {
   /** Indique si un humain tient ce rôle : téléphone connecté ou commande reçue récemment. */
   isHuman(team: Team, role: 'pilot' | 'copilot'): boolean {
     const seat: SeatId = `${team}-${role}`;
-    return this.rules.state.seats[seat].connected || this.rules.now - (this.humanAt[seat] ?? -Infinity) < HUMAN_WINDOW_MS;
+    const player = this.rules.state.seats[seat], last = this.humanAt[seat];
+    if (player.connected) return true;
+    if (this.guide && role === 'pilot') return !player.taken && last !== undefined;
+    return this.rules.now - (last ?? -Infinity) < HUMAN_WINDOW_MS;
   }
 
   /** Retient qu'un humain vient d'agir sur ce poste ; les gestes d'acteurs ne comptent pas. */
@@ -96,11 +106,16 @@ export class ScenarioEngine {
     return this.entered ? this.step?.setup?.pickup ?? null : null;
   }
 
+  /** Réserve les ramassages du tutoriel à l'équipe et à l'étape prévues. */
+  allowsPickup(team: Team): boolean {
+    return !this.guide || (team === this.guide.team && this.forcedItem(team) !== null);
+  }
+
   // --- Événements ---
 
   /** Transmet un retour de jeu existant ; les autres sont ignorés. */
-  onFeedback(kind: string, team: Team): void {
-    if (FEEDBACK_EVENTS.has(kind)) this.emit({ kind: kind as ScenarioEventKind, team });
+  onFeedback(kind: string, team: Team, item?: ItemKind): void {
+    if (FEEDBACK_EVENTS.has(kind)) this.emit({ kind: kind as ScenarioEventKind, team, ...(this.guide && item && { value: item }) });
   }
 
   /** Reconnaît les essais de direction et de pédale du pilote. */
@@ -114,7 +129,7 @@ export class ScenarioEngine {
   emit(event: ScenarioEvent): void {
     const sc = this.rules.state.scenario;
     const step = this.step;
-    if (!sc || sc.finished || !step || !this.entered) return;
+    if (!sc || sc.finished || !step || !this.entered || this.guide?.pausedAt !== undefined) return;
     const by = event.by ?? (this.acting ? 'actor' : 'human');
     for (const team of TEAMS) {
       const mine = sc.teams[team];
@@ -142,7 +157,9 @@ export class ScenarioEngine {
   }
 
   /** Une attente ne concerne que l'équipe visée, ou les deux. */
-  private applies(need: Need, team: Team): boolean { return !need.team || need.team === team; }
+  private applies(need: Need, team: Team): boolean {
+    return (!this.guide || team === this.guide.team) && (!need.team || need.team === team);
+  }
 
   /** Compare un événement à une attente du point de vue d'une équipe. */
   private matches(need: Need, event: ScenarioEvent, team: Team): boolean {
@@ -167,7 +184,8 @@ export class ScenarioEngine {
   private advance(): void {
     const step = this.step!, sc = this.sc;
     this.record('complete', '', step.title);
-    leaveSetup(this.rules, step.setup);
+    this.resumeGuide();
+    leaveSetup(this.rules, this.setupFor(step));
     this.entered = false;
     this.timers.length = 0;
     sc.step++;
@@ -175,6 +193,7 @@ export class ScenarioEngine {
     if (!next) {
       sc.finished = true;
       sc.question = null;
+      this.guide?.pause();
       this.record('finish', '', this.def.title);
     } else {
       for (const team of TEAMS) sc.teams[team] = fresh(next.needs.length);
@@ -195,10 +214,14 @@ export class ScenarioEngine {
   private tryEnter(): void {
     const step = this.step;
     if (!step || this.entered) return;
+    if (this.guide && !this.guide.prepare()) return;
     this.prepareStage(step);
     if (!this.stageReady(step)) return;
     this.entered = true;
-    this.run(() => applySetup(this.rules, step.setup ?? {}, (ms, run) => this.after(ms, run)));
+    this.run(() => applySetup(this.rules, this.setupFor(step) ?? {}, (ms, run) => this.after(ms, run)));
+    if (this.step !== step) return;
+    if (step.guideStock) this.run(() => this.guide?.ensureStock(step.guideStock!));
+    if (step.pauseBefore) this.pauseGuide();
     this.actors.schedule(step.actors);
     if (step.question) this.sc.question = { ...step.question };
     this.rules.host.broadcastFull();
@@ -207,6 +230,49 @@ export class ScenarioEngine {
       if (step.completion === 'both' && step.needs.every(need => !this.applies(need, team))) this.sc.teams[team].done = true;
     }
     this.checkStep();
+  }
+
+  /** Cible la panne de l'exercice sur la voiture du poste guidé. */
+  private setupFor(step: ScenarioStep): ScenarioStep['setup'] {
+    const setup = step.setup;
+    return this.guide && setup?.breakdown ? { ...setup, breakdown: { ...setup.breakdown, team: this.guide.team } } : setup;
+  }
+
+  /** Journalise l'arrêt pédagogique à côté des validations réelles. */
+  private pauseGuide(): boolean {
+    if (!this.guide?.pause()) return false;
+    this.record('hold', this.guide.team, this.step!.title);
+    return true;
+  }
+
+  /** Décale les actions encore programmées lorsque le joueur reprend la main. */
+  private resumeGuide(): void {
+    if (this.guide?.pausedAt === undefined) return;
+    const delta = this.guide.resume();
+    this.reconnectHold = false;
+    for (const timer of this.timers) timer.at += delta;
+    this.record('try', this.guide.team, this.step!.title);
+  }
+
+  /** Reprend avec la première commande attendue, sans faire perdre son geste au testeur. */
+  resumeForInput(msg: ClientMessage, seat?: SeatId): boolean {
+    const step = this.step;
+    if (!this.entered || !step || !this.guide?.expects(step, msg, seat)) return false;
+    this.resumeGuide();
+    return true;
+  }
+
+  /** Valide un aperçu de mur refusé sur la carte, sans tenter la pose. */
+  guideCommand(seat: SeatId, msg: Extract<ClientMessage, { type: 'ScenarioGuide' }>): void {
+    const guide = this.guide, step = this.step;
+    if (!step || !this.entered || !guide?.accepts(seat, msg, step.id)) return;
+    if (msg.action !== 'wallPreview' || !step.needs.some(need => need.event === 'wallPreviewRefused')
+      || msg.target?.kind !== 'tangible' || msg.target.id !== 1) return;
+    const preview = prepareRemotePlacement(this.rules.state, msg.target);
+    if ('reason' in preview && (preview.reason === 'blocked-zone' || preview.reason === 'outside-table')) {
+      this.resumeGuide();
+      this.emit({ kind: 'wallPreviewRefused', seat, team: guide.team, value: preview.reason });
+    }
   }
 
   /** Amène la partie dans la phase voulue quand aucun humain n'a à la jouer. */
@@ -235,10 +301,15 @@ export class ScenarioEngine {
       return;
     }
     this.lastTick = now;
+    if (this.guide && this.entered) {
+      if (!this.guide.connected && this.pauseGuide()) this.reconnectHold = true;
+      else if (this.guide.connected && this.reconnectHold) this.resumeGuide();
+    }
     this.tryEnter();
-    if (!this.entered) return;
+    if (!this.entered || this.guide?.pausedAt !== undefined) return;
     this.runDue(now, false);
     this.keepRules();
+    if (this.guide?.pausedAt !== undefined) return;
     this.run(() => this.actors.drive());
   }
 
@@ -262,6 +333,10 @@ export class ScenarioEngine {
         for (let i = rule.from; i < mine.progress.length; i++) mine.progress[i] = 0;
         mine.done = false;
         if (step.setup?.pickup) giveStock(this.rules, team, step.setup.pickup, false);
+        if (step.guideStock) {
+          this.run(() => this.guide?.ensureStock(step.guideStock!));
+          this.pauseGuide();
+        }
         this.record('relapse', team, `contexte perdu : ${rule.rule}`);
       }
     }
@@ -272,7 +347,7 @@ export class ScenarioEngine {
   /** « Passer › » : valide l'étape pour l'équipe et le journalise avec l'étape, l'équipe et l'heure. */
   skip(team: Team): void {
     const step = this.step, mine = this.sc.teams[team];
-    if (!step || !this.entered || this.sc.finished) return;
+    if (!step || !this.entered || this.sc.finished || (this.guide && this.guide.team !== team)) return;
     this.record('skip', team, step.title);
     step.needs.forEach((need, i) => { if (this.applies(need, team)) mine.progress[i] = need.count ?? 1; });
     mine.done = true;
@@ -328,6 +403,10 @@ export class ScenarioEngine {
 
   /** Après la préparation, charge le circuit prédéfini quand personne ne le dessine ; renvoie vrai si c'est fait. */
   onSetupConfirmed(): boolean {
+    if (this.guide) {
+      this.tryEnter();
+      return true;
+    }
     this.emit({ kind: 'setupConfirmed' });
     if (this.humanDraws) return false;
     startPresetRace(this.rules);
@@ -337,6 +416,7 @@ export class ScenarioEngine {
   /** Arrête le scénario sans effacer le journal. */
   stop(): void {
     if (this.rules.state.scenario) this.record('stop', '', 'arrêt demandé');
+    this.guide?.stop();
     this.timers.length = 0;
   }
 

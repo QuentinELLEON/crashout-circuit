@@ -98,7 +98,7 @@ export class PilotViewport {
   private draw = (): void => {
     this.raf = requestAnimationFrame(this.draw);
     if (!this.state?.track || this.root.hidden || document.hidden) return;
-    const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.now();
+    const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.state.scenario?.guide?.pausedAt ?? this.now();
     const effects = this.state.cars[this.team].audience;
     this.interference.hidden = this.state.phase !== 'RACE' || (effects?.blurUntil ?? 0) <= now;
     const poses = this.reducedMotion.matches ? this.state.cars : this.frames.poses(now);

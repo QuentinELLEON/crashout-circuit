@@ -6,7 +6,7 @@
  */
 import { TEAM_LABEL } from '../client-shared/seatLabels.js';
 import { currentScenarioStep, scenarioDefinition } from '../client-shared/scenarioLessons.js';
-import { SCENARIOS } from '../server/scenarios/catalog/index.js';
+import { SCENARIOS, supportsScenarioMode } from '../server/scenarios/catalog/index.js';
 import type { GameState, Team } from '../server/types.js';
 
 type Send = (message: Record<string, unknown>) => Promise<void>;
@@ -32,7 +32,14 @@ function button(label: string, onClick: () => void): HTMLButtonElement {
 /** Prépare le menu de lancement, la saisie d'observation et les commandes générales du panneau. */
 export function initScenarioPanel(send: Send): (snapshot: Snapshot) => void {
   const select = el<HTMLSelectElement>('scenario-id'), mode = el<HTMLSelectElement>('scenario-mode');
-  for (const def of SCENARIOS) select.add(new Option(`${def.id} · ${def.title} (${def.durationMin} min)`, def.id));
+  const fillScenarios = (): void => {
+    const selected = select.value, chosenMode = mode.value === 'eval' ? 'eval' : 'demo';
+    const choices = SCENARIOS.filter(def => supportsScenarioMode(def, chosenMode));
+    select.replaceChildren(...choices.map(def => new Option(`${def.id} · ${def.title} (${def.durationMin} min)`, def.id)));
+    if (choices.some(def => def.id === selected)) select.value = selected;
+  };
+  mode.addEventListener('change', fillScenarios);
+  fillScenarios();
   el('scenario-start').addEventListener('click', () => void send({ action: 'scenario', id: select.value, mode: mode.value }));
   el('scenario-stop').addEventListener('click', () => void send({ action: 'scenarioStop' }));
   const note = el<HTMLInputElement>('scenario-note-text');
@@ -50,8 +57,10 @@ export function initScenarioPanel(send: Send): (snapshot: Snapshot) => void {
     el('scenario-live').hidden = !sc || sc.finished;
     if (!sc) { key = ''; return; }
     const step = currentScenarioStep(snapshot as GameState), def = scenarioDefinition(snapshot as GameState);
+    const waiting = sc.guide?.pausedAt !== undefined ? ' · En attente du geste'
+      : sc.guide && !sc.guide.ready ? ' · En attente du téléphone copilote' : '';
     el('scenario-current').textContent = sc.finished ? `${def?.title ?? sc.id} · terminé`
-      : `${sc.id} · ${sc.mode === 'demo' ? 'Démonstration' : 'Évaluation'} · étape ${sc.step + 1}/${sc.steps.length} · ${step?.title ?? ''}`;
+      : `${sc.id} · ${sc.mode === 'demo' ? 'Démonstration' : 'Évaluation'} · étape ${sc.step + 1}/${sc.steps.length} · ${step?.title ?? ''}${waiting}`;
     for (const team of ['A', 'B'] as const) renderTeam(team, snapshot);
     const next = `${sc.id}|${sc.mode}|${sc.step}|${sc.finished}`;
     if (next === key) return;
@@ -81,6 +90,8 @@ function teamControls(team: Team, send: Send): HTMLElement {
 /** Montre l'avancement d'une équipe et son niveau d'aide, sans écraser un menu en cours d'usage. */
 function renderTeam(team: Team, snapshot: Snapshot): void {
   const row = document.querySelector<HTMLElement>(`.scenario-team[data-team="${team}"]`)!;
+  const seat = snapshot.scenario?.guide?.seat;
+  row.hidden = !!seat && seat !== `${team}-copilot`;
   const mine = snapshot.scenario!.teams[team];
   const stateText = row.querySelector<HTMLElement>('.scenario-team-state')!;
   stateText.textContent = `${TEAM_LABEL[team]} · ${mine.done ? 'étape validée' : `attentes ${mine.progress.filter(n => n > 0).length}/${mine.progress.length}`}`;

@@ -160,11 +160,12 @@ export class GameServer {
       return;
     }
     if (client.role === 'oz') {
-      if (!this.state.soloTest) handleOzCommand(this.rules, msg);
+      if (!this.state.soloTest && !this.state.scenario?.guide) handleOzCommand(this.rules, msg);
       return;
     }
     if (client.role === 'table') {
       if (msg.type === 'SlingshotFork') {
+        if (this.state.scenario?.guide?.pausedAt !== undefined) this.rules.scenario?.resumeForInput(msg);
         this.hybridSlingshot.offer(client.id, msg);
         return;
       }
@@ -185,27 +186,56 @@ export class GameServer {
       return;
     }
     const seat = this.playerSeats.seatOf(client.id);
-    if (!seat) return;
+    if (seat) this.handleSeatedPlayer(client, seat, msg);
+  }
+
+  /** Reçoit les commandes authentifiées du poste et arbitre l'arrêt pédagogique. */
+  private handleSeatedPlayer(client: ConnectedClient, seat: SeatId, msg: ClientMessage): void {
+    if (msg.type === 'ScenarioGuide') {
+      this.rules.scenario?.guideCommand(seat, msg);
+      return;
+    }
+    if (msg.type === 'RemotePlacement') {
+      this.handleRemotePlacement(client, seat, msg);
+      return;
+    }
+    if (this.state.scenario?.guide?.pausedAt !== undefined && !(msg.type === 'PadHold' && msg.on === false)
+      && !this.rules.scenario?.resumeForInput(msg, seat)) return;
     if (msg.type === 'PhoneSlingshot') {
       const previous = this.state.hybridSlingshot?.pouch;
       this.hybridSlingshot.control(client.id, seat, msg);
       if (msg.action !== 'aim' && previous !== this.state.hybridSlingshot?.pouch) this.broadcastTick();
       return;
     }
-    if (msg.type === 'RemotePlacement') {
-      this.hybridSlingshot.sync();
-      if (!Number.isSafeInteger(msg.requestId) || msg.requestId <= 0) return;
-      const placedBefore = msg.target.kind === 'tangible' && this.state.tangibles[msg.target.id]?.status === 'placed';
-      const reason = this.rules.placeRemotely(seat, msg.target);
-      this.rules.scenarioEvent({ kind: reason ? 'remoteRefused' : placedBefore ? 'remoteMoved' : 'remotePlaced', team: seatTeam(seat), seat, ...(reason ? { value: reason } : {}) });
-      this.sendTo(client.ws, { type: 'RemotePlacementResult', t: Date.now(), requestId: msg.requestId,
-        ...(reason ? { ok: false, reason } as const : { ok: true } as const) });
-      return;
-    }
     const held = handlePlayerCommand(this.rules, seat, msg);
     if (msg.type !== 'PadHold' || typeof msg.on !== 'boolean') return;
     if (held) this.mobilePads.add(seat);
     else this.mobilePads.delete(seat);
+  }
+
+  /** Renvoie le résultat de la pose puis valide son effet et sa provenance dans le scénario. */
+  private handleRemotePlacement(client: ConnectedClient, seat: SeatId, msg: Extract<ClientMessage, { type: 'RemotePlacement' }>): void {
+    this.hybridSlingshot.sync();
+    if (!msg.target || !Number.isSafeInteger(msg.requestId) || msg.requestId <= 0) return;
+    const { state, rules } = this, { target } = msg, guide = state.scenario?.guide;
+    const previous = target.kind === 'tangible' ? state.tangibles[target.id] : undefined;
+    const reason = guide && guide.seat !== seat ? 'disabled'
+      : guide?.pausedAt !== undefined && !rules.scenario?.resumeForInput(msg, seat) ? 'guide-action'
+      : rules.placeRemotely(seat, target);
+    this.sendTo(client.ws, { type: 'RemotePlacementResult', t: Date.now(), requestId: msg.requestId,
+      ...(reason ? { ok: false, reason } as const : { ok: true } as const) });
+    const team = seatTeam(seat);
+    if (reason) { rules.scenarioEvent({ kind: 'remoteRefused', team, seat, value: reason }); return; }
+    const placed = target.kind === 'tangible' ? state.tangibles[target.id] : undefined;
+    if (guide && placed?.status === 'parked') return;
+    const moved = previous?.status === 'placed';
+    const samePose = placed && previous && placed.x === previous.x && placed.y === previous.y && placed.angle === previous.angle;
+    if (!guide || !moved || !samePose) {
+      rules.scenarioEvent({ kind: moved ? 'remoteMoved' : 'remotePlaced', team, seat, value: target.kind === 'tangible' ? target.id : target.kind });
+    }
+    if (target.kind === 'tangible' && target.id !== 1 && state.arcs.some(arc => arc.id === 'arc-2-3')) {
+      rules.scenarioEvent({ kind: 'remoteArc', team, seat });
+    }
   }
 
   /** Confirme ou refuse la demande d'une place sans diffuser le jeton de réservation. */

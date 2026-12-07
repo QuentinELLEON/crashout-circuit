@@ -40,7 +40,8 @@ export class PlacementControls {
   private readonly forceField;
 
   constructor(actions: Actions) {
-    this.tools.className = this.sensor.className = 'placement-buttons';
+    this.tools.className = 'placement-buttons';
+    this.sensor.className = 'placement-buttons placement-sensor';
     this.instruction.className = 'placement-instruction';
     this.choices = TOOLS.map(([id, label]) => ({ id, button: actionButton(label, () => actions.choose(id)) }));
     this.tools.append(...this.choices.map(choice => choice.button));
@@ -107,12 +108,12 @@ export class PlacementControls {
   updateTilt(status: TiltAim['status'], canUpgrade: boolean, enabled: boolean): void {
     if (this.sensor.hidden) return;
     const secure = window.isSecureContext;
-    this.gyroSettings.hidden = secure || !canUpgrade;
+    this.gyroSettings.hidden = secure;
     this.enableTilt.hidden = !secure || status === 'ready';
     this.enableTilt.disabled = !enabled || status === 'permission' || status === 'waiting' || status === 'ready';
     const message = secure ? TILT_HINTS[status]
-      : canUpgrade ? 'Passez en HTTPS dans Réglages pour activer l’inclinaison.'
-      : 'Cette session ne propose pas de lien HTTPS pour le capteur. Vous pouvez viser avec les commandes.';
+      : canUpgrade ? 'Le gyroscope est bloqué en HTTP. Dans Réglages, choisissez « Activer le gyroscope en HTTPS », puis sélectionnez à nouveau le lance-pierre.'
+      : 'Le gyroscope nécessite HTTPS. Vérifiez le lien dans Réglages ou utilisez Viser avec les commandes.';
     if (message !== this.sensorStatus.textContent) this.sensorStatus.textContent = message;
   }
 }

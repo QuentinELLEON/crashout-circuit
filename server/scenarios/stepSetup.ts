@@ -67,6 +67,10 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
   }
   if (setup.stock) for (const team of TEAMS) giveStock(rules, team, setup.stock.item, !!setup.stock.armed);
   if (setup.breakdown) {
+    if (setup.breakdown.team) {
+      breakDown(rules, setup.breakdown.team);
+      return;
+    }
     breakDown(rules, 'A');
     if (setup.breakdown.gapMs > 0) later(setup.breakdown.gapMs, () => breakDown(rules, 'B'));
     else breakDown(rules, 'B');
@@ -76,7 +80,8 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
 /** Retire ce que l'étape quittée avait installé et qui pèserait sur la suivante. */
 export function leaveSetup(rules: GameRules, setup: StepSetup | undefined): void {
   if (!setup?.breakdown || setup.keepBroken) return;
-  for (const team of TEAMS) restoreCar(rules, team);
+  for (const team of setup.breakdown.team ? [setup.breakdown.team] : TEAMS) restoreCar(rules, team);
+  if (setup.breakdown.team) rules.releaseAllPads();
 }
 
 /** Indique si le contexte d'un geste (bonus armé, zone posée) a disparu avant que l'équipe l'utilise. */

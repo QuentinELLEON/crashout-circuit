@@ -9,6 +9,7 @@ import { requestVibration } from '../../client-phone/copilot/pickupVibration.js'
 import { PhoneSession } from '../../client-shared/playerSession.js';
 import { createInitialState } from '../../server/rules/session/initialState.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
+import { COPILOT_ACCESSIBLE } from '../../server/scenarios/catalog/copilotTutorials.js';
 import type { ItemKind, Team } from '../../server/types.js';
 import { matching, sockets, TestElement, TestSocket } from './phoneTestBrowser.js';
 const document = Object.assign(new EventTarget(), {
@@ -257,6 +258,34 @@ function checkAccessiblePlacement(): void {
   assert.ok(elements.flatMap(element => element.children).some(child => child.className === 'copilot-station'));
 }
 
+/** Le panneau d'un tutoriel reste utilisable au-dessus de la vraie carte modale. */
+function checkGuideOnMap(): void {
+  state.seats['A-copilot'].accessible = true;
+  const steps = COPILOT_ACCESSIBLE.steps.map(step => step.id);
+  state.scenario = {
+    id: 'T2', mode: 'demo', steps, step: steps.indexOf('place-wall'), finished: false, question: null, notice: {},
+    teams: { A: { done: false, progress: [0], aid: 0 }, B: { done: false, progress: [0], aid: 0 } },
+    guide: { seat: 'A-copilot', ready: true, pausedAt: Date.now() },
+  };
+  snapshot();
+  const [dialog] = elementWith('accessible-placement').children;
+  const panel = matching(dialog, el => el.className === 'scenario-panel')!;
+  const wall = matching(dialog, el => el.textContent === 'Mur')!;
+  assert.equal(panel.hidden, false);
+  assert.ok(matching(panel, el => el.textContent.includes('tracez un segment')));
+  assert.equal(matching(panel, el => el.textContent === 'Essayer'), undefined);
+  assert.equal(wall.disabled, false);
+  wall.dispatchEvent(new Event('click'));
+  const precision = matching(dialog, el => el.children[0]?.textContent === 'Viser avec les commandes')!;
+  const position = precision.children[1].children[1] as TestElement & { value: string };
+  position.value = '50';
+  position.dispatchEvent(new Event('input'));
+  const confirm = matching(dialog, el => el.textContent === 'Confirmer')!;
+  assert.equal(confirm.disabled, false);
+  confirm.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'RemotePlacement', 'la pose est envoyée directement pendant l’arrêt');
+}
+
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
 try {
   await checkPickups();
@@ -264,6 +293,7 @@ try {
   checkAudienceBoost();
   checkTangibleControls();
   checkAccessiblePlacement();
+  checkGuideOnMap();
   assert.equal(requestVibration(500), 'accepted');
   assert.equal(vibrations.at(-1), 500, 'le test manuel permet de sentir une impulsion plus longue');
   console.log('✓ Téléphone copilote : vibration au ramassage, signal visuel, reprise et confirmation des commandes');

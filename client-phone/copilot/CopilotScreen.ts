@@ -93,16 +93,18 @@ export class CopilotScreen {
     station.append(buttons, this.stock, this.pickupAlert, this.actionStatus, this.progress);
     stationHome.className = 'copilot-station-home';
     stationHome.append(station);
-    this.placement = new AccessiblePlacement(session, seat, station, stationHome);
-    this.sling = new SlingshotPull(session);
     this.scenario = new ScenarioPanel(team, 'copilot', msg => session.send(msg));
+    const scenarioHome = document.createElement('div');
+    scenarioHome.append(this.scenario.root);
+    this.placement = new AccessiblePlacement(session, seat, station, stationHome, this.scenario.root, scenarioHome);
+    this.sling = new SlingshotPull(session);
     this.menu = copilotMenu(this.placement.modeControl, this.gyroSetup.root, this.tangibles.root);
     const header = document.createElement('header');
     const title = document.createElement('h1');
     title.textContent = 'Copilote · ' + TEAM_LABEL[team];
     header.className = 'copilot-header';
-    header.append(title, this.menu.root);
-    this.root.append(header, this.scenario.root, this.lesson, this.sling.root, stationHome, this.placement.root);
+    header.append(title, this.menu.screen.root);
+    this.root.append(header, scenarioHome, this.lesson, this.sling.root, stationHome, this.placement.root);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.suspend);
   }
@@ -111,13 +113,19 @@ export class CopilotScreen {
   update(state: GameState): void {
     const team = playerTeam(this.seat);
     const car = state.cars[team];
-    const canPlay = this.isActive() && state.phase === 'RACE';
+    const inRace = this.isActive() && state.phase === 'RACE';
+    const tutorial = state.scenario?.guide;
+    const step = state.scenario?.steps[state.scenario.step];
+    const frozen = tutorial?.pausedAt !== undefined, guided = tutorial?.seat === this.seat;
+    const canPlay = inRace && (!tutorial || !state.scenario?.finished);
+    const canArm = canPlay && (!frozen || (guided && step?.startsWith('arm-')));
+    const canRepair = canPlay && (!frozen || (guided && step === 'repair'));
     this.action.update(state, canPlay);
     const armed = armedPickup(state);
     const now = this.session.sync.now();
     const audienceBoost = !!car.audience?.boostExpiries.length && !car.disabled
       && car.respawnUntil <= now && car.boostUntil <= now;
-    const powerBlocked = !canPlay || !!state.tangiblePlacement || this.action.waiting
+    const powerBlocked = !canArm || !!state.tangiblePlacement || this.action.waiting
       || (!audienceBoost && (!!armed || !car.heldItem));
     this.power.disabled = powerBlocked;
     const powerLabel = audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
@@ -136,14 +144,12 @@ export class CopilotScreen {
     if (lesson !== this.lesson.textContent) this.lesson.textContent = lesson;
     this.lesson.hidden = !lesson;
     this.scenario.update(state);
-    this.repair.button.disabled = !canPlay;
-    if (!canPlay) {
-      this.repair.release();
-      this.clearPickup();
-    }
+    this.repair.button.disabled = !canRepair;
+    if (!canRepair) this.repair.release();
     this.progress.value = state.repairProgress[team];
     this.drawButtons(state, team, powerBlocked, audienceBoost);
-    this.updatePickup(car.lastPickup, canPlay);
+    if (!inRace) this.clearPickup();
+    this.updatePickup(car.lastPickup, inRace);
     const classic = !state.seats[this.seat]?.accessible;
     const fork = state.hybridSlingshot;
     this.sling.update(classic, canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
@@ -151,8 +157,9 @@ export class CopilotScreen {
     if (classic) this.gyroSetup.updateCopilot(this.session);
     else {
       this.gyroSetup.update('');
-      this.menu.close();
+      this.menu.screen.close();
     }
+    this.menu.objectsButton.hidden = !!tutorial;
     this.placement.update(state, this.isActive());
     this.tangibles.update(state, canPlay);
   }
@@ -221,7 +228,7 @@ export class CopilotScreen {
     this.action.clear();
     this.clearPickup();
     this.followingPickups = false;
-    this.menu.close();
+    this.menu.screen.close();
     this.placement.close();
   };
 

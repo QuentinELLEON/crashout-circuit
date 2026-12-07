@@ -8,7 +8,7 @@ import type { GameState, ScenarioQuestion, SeatId, Team } from '../server/types.
 import type { Role } from '../server/layout.js';
 import { scenarioById } from '../server/scenarios/catalog/index.js';
 import type { ScenarioDefinition, ScenarioDemo, ScenarioStep } from '../server/scenarios/scenarioTypes.js';
-import { TEAM_LABEL } from './seatLabels.js';
+import { playerTeam, TEAM_LABEL } from './seatLabels.js';
 
 /** Consigne affichée à un poste : titre de l'étape, texte, complément et démonstration. */
 export interface ScenarioCard {
@@ -55,6 +55,7 @@ export function scenarioCard(state: GameState, team: Team, role: Role): Scenario
   const base = { scenario: def.id, step: Math.min(sc.step + 1, def.steps.length), total: def.steps.length };
   const step = currentScenarioStep(state);
   if (!step) return { ...base, title: def.title, text: 'Scénario terminé.' };
+  if (sc.guide && !sc.guide.ready) return null;
   if (sc.teams[team].done) {
     return { ...base, title: step.title, text: 'Votre équipe a terminé cette étape.', hint: 'En attente de l’autre équipe.' };
   }
@@ -74,6 +75,7 @@ export interface ScenarioFocus { team: Team; role: Role }
 export function scenarioFocus(state: GameState): ScenarioFocus | null {
   const sc = state.scenario, step = currentScenarioStep(state);
   if (!sc || !step || sc.mode !== 'demo') return null;
+  if (sc.guide) return sc.guide.ready ? { team: playerTeam(sc.guide.seat), role: 'copilot' } : null;
   const waiting = (['A', 'B'] as const).filter(team => !sc.teams[team].done);
   if (!waiting.length) return null;
   const lead = step.needs.find(need => need.team && waiting.includes(need.team))?.team

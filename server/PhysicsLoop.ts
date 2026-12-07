@@ -60,28 +60,31 @@ export class PhysicsLoop {
     this.rules.tickTangiblePlacement(now);
     this.rules.scenario?.tick(now);
 
-    if (s.phase === 'RACE' && s.track) {
-      this.rules.expire(now);
-      this.rules.expirePilotInputs(now);
-      this.rules.updateTrackDeformations(now);
-      if (now >= s.sessionStartAt) {
-        this.rules.updateAutomaticPilots(now);
-        for (const team of TEAMS) {
-          if (s.soloTest && team === 'B') continue;
-          const car = s.cars[team];
-          const prev = { x: car.pos.x, y: car.pos.y };
-          this.integrate(car, this.rules.inputs[team], now, dt);
-          this.checkTrackFall(team, car, now);
-          this.rules.afterMove(team, prev, now);
-        }
-        this.rules.updateStones(now);
-        this.rules.updateRepair(dt, now);
-        this.rules.checkEnd(now);
-      }
-    }
+    if (s.phase === 'RACE' && s.track && s.scenario?.guide?.pausedAt === undefined) this.stepRace(now, dt);
 
     const every = Math.max(1, Math.round(config.physicsHz / config.broadcastHz));
     if (s.tick % every === 0) this.broadcast();
+  }
+
+  /** Exécute un pas de course et s'arrête dès qu'un événement déclenche une consigne. */
+  private stepRace(now: number, dt: number): void {
+    const s = this.state;
+    this.rules.expire(now);
+    this.rules.expirePilotInputs(now);
+    this.rules.updateTrackDeformations(now);
+    if (now < s.sessionStartAt) return;
+    this.rules.updateAutomaticPilots(now);
+    for (const team of TEAMS) {
+      if (s.soloTest && team === 'B') continue;
+      const car = s.cars[team], prev = { ...car.pos };
+      this.integrate(car, this.rules.inputs[team], now, dt);
+      this.checkTrackFall(team, car, now);
+      this.rules.afterMove(team, prev, now);
+      if (s.scenario?.guide?.pausedAt !== undefined) return;
+    }
+    this.rules.updateStones(now);
+    this.rules.updateRepair(dt, now);
+    if (!s.scenario?.guide) this.rules.checkEnd(now);
   }
 
   /** Met à jour la vitesse, l’orientation et la position de la voiture à partir des commandes et des effets actifs. */

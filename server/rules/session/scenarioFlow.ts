@@ -5,7 +5,7 @@
  */
 import type { ScenarioControlMsg, ScenarioMode, Team } from '../../types.js';
 import { ScenarioEngine } from '../../scenarios/ScenarioEngine.js';
-import { scenarioById } from '../../scenarios/catalog/index.js';
+import { scenarioById, supportsScenarioMode } from '../../scenarios/catalog/index.js';
 import type { GameRules } from '../GameRules.js';
 
 const isTeam = (value: unknown): value is Team => value === 'A' || value === 'B';
@@ -13,7 +13,7 @@ const isTeam = (value: unknown): value is Team => value === 'A' || value === 'B'
 /** Lance un scénario depuis l'accueil : jamais pendant le tutoriel, l'essai solo ou une partie. */
 export function startScenario(rules: GameRules, id: string, mode: ScenarioMode): boolean {
   const def = scenarioById(id), s = rules.state;
-  if (!def || (mode !== 'demo' && mode !== 'eval') || s.phase !== 'LOBBY' || s.soloTest || s.tutorial || rules.scenario) return false;
+  if (!def || !supportsScenarioMode(def, mode) || s.phase !== 'LOBBY' || s.soloTest || s.tutorial || rules.scenario) return false;
   rules.scenario = new ScenarioEngine(rules, def, mode);
   rules.scenario.start();
   return true;

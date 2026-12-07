@@ -3,7 +3,7 @@ import type { PlacementControls } from './PlacementControls.js';
 
 export function composePlacementDialog(dialog: HTMLDialogElement, tools: HTMLDetailsElement, settings: HTMLElement, exit: HTMLElement,
   canvas: HTMLCanvasElement, preview: HTMLElement, response: HTMLElement, controls: PlacementControls,
-  decisions: HTMLElement[]): HTMLElement {
+  decisions: HTMLElement[]): { summary: HTMLElement; guide: HTMLElement } {
   const header = document.createElement('header');
   const title = document.createElement('h2');
   title.id = 'placement-title';
@@ -22,9 +22,8 @@ export function composePlacementDialog(dialog: HTMLDialogElement, tools: HTMLDet
   actions.append(...decisions);
   const guide = document.createElement('div');
   guide.className = 'placement-guide';
-  guide.append(controls.instruction, preview, response);
+  guide.append(controls.instruction, controls.sensor, preview, response);
   controls.precision.classList.add('placement-precision');
-  controls.precision.append(controls.sensor);
   dialog.append(header, canvas, guide, actions, controls.precision);
-  return summary;
+  return { summary, guide };
 }

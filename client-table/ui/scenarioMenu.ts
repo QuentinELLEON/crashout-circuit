@@ -6,7 +6,8 @@
  */
 import type { ScenarioMode, Vec2 } from '../../server/types.js';
 import { LOGICAL_W, LOGICAL_H } from '../../server/layout.js';
-import { SCENARIOS } from '../../server/scenarios/catalog/index.js';
+import { menuScenarios } from '../../server/scenarios/catalog/index.js';
+import type { ScenarioDefinition } from '../../server/scenarios/scenarioTypes.js';
 
 type Ctx = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -36,12 +37,13 @@ function toHalf(p: Vec2): Vec2 {
 const inside = (p: Vec2, r: Rect): boolean => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
 /** Retrouve l'élément du menu touché, quelle que soit la moitié de la table. */
-export function scenarioMenuHit(p: Vec2): ScenarioMenuTarget | null {
+export function scenarioMenuHit(p: Vec2, mode: ScenarioMode): ScenarioMenuTarget | null {
   const local = toHalf(p);
   if (inside(local, SCENARIO_BACK)) return { kind: 'back' };
   for (const { mode, box } of SCENARIO_MODES) if (inside(local, box)) return { kind: 'mode', mode };
-  const index = SCENARIOS.findIndex((_, i) => inside(local, scenarioCardRect(i)));
-  return index >= 0 ? { kind: 'scenario', id: SCENARIOS[index].id } : null;
+  const scenarios = menuScenarios(mode);
+  const index = scenarios.findIndex((_, i) => inside(local, scenarioCardRect(i)));
+  return index >= 0 ? { kind: 'scenario', id: scenarios[index].id } : null;
 }
 
 /** Coupe un texte sur au plus deux lignes de la largeur donnée, avec points de suspension si besoin. */
@@ -83,11 +85,11 @@ function drawHalf(ctx: Ctx, mode: ScenarioMode): void {
   ctx.beginPath(); ctx.roundRect(SCENARIO_BACK.x, SCENARIO_BACK.y, SCENARIO_BACK.w, SCENARIO_BACK.h, 31); ctx.fill(); ctx.stroke();
   ctx.fillStyle = '#c6d4db'; ctx.font = '800 20px system-ui';
   ctx.fillText('‹ RETOUR', SCENARIO_BACK.x + SCENARIO_BACK.w / 2, SCENARIO_BACK.y + 39);
-  SCENARIOS.forEach((def, i) => drawCard(ctx, def, scenarioCardRect(i), mode));
+  menuScenarios(mode).forEach((def, i) => drawCard(ctx, def, scenarioCardRect(i), mode));
 }
 
 /** Dessine la tuile d'un scénario : un grand repère (N1, E1…), le titre et la durée, rien d'autre. */
-function drawCard(ctx: Ctx, def: (typeof SCENARIOS)[number], r: Rect, mode: ScenarioMode): void {
+function drawCard(ctx: Ctx, def: ScenarioDefinition, r: Rect, mode: ScenarioMode): void {
   const color = mode === 'demo' ? '#00e5ff' : '#ffce66';
   ctx.fillStyle = '#0c1a24'; ctx.strokeStyle = '#2d4150'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(r.x, r.y, r.w, r.h, 18); ctx.fill(); ctx.stroke();

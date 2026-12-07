@@ -122,7 +122,7 @@ export class Renderer {
     if (state.phase === 'SETUP') { vehicles.clear(); objects.clearPickups(); drawSetup(ctx, state, this.setupLinks, this.theme, this.time, view.wiimotes); drawScenario(ctx, state, this.reducedMotion ? 0 : this.time); return; }
     if (state.phase === 'MAP') { vehicles.clear(); objects.clearPickups(); this.drawMap(ctx, state, view); drawScenario(ctx, state, this.reducedMotion ? 0 : this.time); return; }
     if (state.phase !== 'READY' && state.phase !== 'RACE' && state.phase !== 'PAUSED' && state.phase !== 'RESULT') return;
-    const now = state.phase === 'PAUSED' ? state.pausedAt : view.now();
+    const now = state.phase === 'PAUSED' ? state.pausedAt : state.scenario?.guide?.pausedAt ?? view.now();
 
     if(building && state.track){
       vehicles.clear();
@@ -157,11 +157,11 @@ export class Renderer {
     this.drawNeutralZones(ctx,state);
     this.effects.draw(ctx,view,true);
     if (state.phase === 'READY') { this.drawRaceReady(ctx, state); }
-    if (state.phase === 'RACE') { this.drawCountdown(ctx, state, now); this.drawPauseButton(ctx, 'PAUSE'); }
+    if (state.phase === 'RACE' && state.scenario?.guide?.pausedAt === undefined) { this.drawCountdown(ctx, state, now); this.drawPauseButton(ctx, 'PAUSE'); }
     if (state.phase === 'PAUSED') { this.drawPaused(ctx); this.drawPauseButton(ctx, 'REPRENDRE'); }
     if (state.phase === 'RESULT') this.drawResult(ctx, state);
     drawTutorial(ctx, state, this.reducedMotion ? 0 : this.time, DRIVE_MODE_BUTTONS);
-    drawScenario(ctx, state, this.reducedMotion ? 0 : this.time);
+    drawScenario(ctx, state, this.reducedMotion ? 0 : state.scenario?.guide ? view.now() : this.time);
 
   }
 

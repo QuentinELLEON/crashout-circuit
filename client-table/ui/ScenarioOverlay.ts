@@ -6,7 +6,7 @@
  * Référencé par client-table/renderer/Renderer.ts, client-table/gesture/contactDown.ts.
  */
 import type { GameState, Team, Vec2 } from '../../server/types.js';
-import { LOGICAL_W, LOGICAL_H, localToWorld, worldToLocal, type PanelLayout } from '../../server/layout.js';
+import { LOGICAL_W, LOGICAL_H, localToWorld, panelOf, worldToLocal, type PanelLayout } from '../../server/layout.js';
 import { tablePanels } from '../../server/tableStations.js';
 import { scenarioCard, scenarioFocus, scenarioProgress, scenarioQuestion, type ScenarioFocus } from '../../client-shared/scenarioLessons.js';
 import { TEAM_COLOR, TEAM_NAME } from '../view.js';
@@ -23,10 +23,23 @@ export type ScenarioButton = { kind: 'skip'; team: Team } | { kind: 'answer'; te
 /** Carte de consigne unique, dans le repère du poste regardé ; le bouton « Passer › » est en haut à droite. */
 const FOCUS = { w: 640, h: 176 };
 const SKIP: Rect = { x: FOCUS.w / 2 - 104, y: -FOCUS.h / 2 + 10, w: 94, h: 30 };
+const POST_SKIP: Rect = { x: -47, y: -15, w: 94, h: 30 };
 const QUESTION = { w: 470, h: 176 };
 const CHOICE_H = 46;
 
 const hit = (p: Vec2, r: Rect, margin = 0): boolean => p.x >= r.x - margin && p.x <= r.x + r.w + margin && p.y >= r.y - margin && p.y <= r.y + r.h + margin;
+
+/** La démonstration de boost reste sur le téléphone pour libérer la piste aux deux contacts. */
+function boostOnTable(state: GameState): boolean {
+  const sc = state.scenario, guide = sc?.guide;
+  return !!guide && !state.seats[guide.seat].accessible && sc.steps[sc.step] === 'use-boost';
+}
+
+/** Place le passage discret d'étape au poste pendant le geste, ailleurs dans la carte de consigne. */
+function skipLayout(state: GameState, focus: ScenarioFocus): { at: PanelLayout; box: Rect } {
+  return boostOnTable(state) ? { at: panelOf(focus.team, focus.role), box: POST_SKIP }
+    : { at: cardAt(focus.team, focus.role), box: SKIP };
+}
 
 /** Boutons de réponse d'une question, dans le repère de sa carte. */
 function choiceRects(count: number): Rect[] {
@@ -43,7 +56,8 @@ export function scenarioChoiceCenter(team: Team, count: number, choice: number):
 /** Centre du bouton « Passer › » de la carte affichée, pour les essais automatisés. */
 export function scenarioSkipCenter(state: GameState, _team?: Team): Vec2 {
   const focus = scenarioFocus(state)!;
-  return localToWorld(cardAt(focus.team, focus.role), SKIP.x + SKIP.w / 2, SKIP.y + SKIP.h / 2);
+  const { at, box } = skipLayout(state, focus);
+  return localToWorld(at, box.x + box.w / 2, box.y + box.h / 2);
 }
 
 /** Retrouve le bouton de scénario touché sur la table, ou null. */
@@ -59,7 +73,10 @@ export function scenarioButtonAt(state: GameState, p: Vec2): ScenarioButton | nu
     if (choice >= 0) return { kind: 'answer', team, choice };
   }
   const focus = scenarioFocus(state);
-  if (focus && hit(worldToLocal(cardAt(focus.team, focus.role), p.x, p.y), SKIP, 6)) return { kind: 'skip', team: focus.team };
+  if (focus) {
+    const { at, box } = skipLayout(state, focus);
+    if (hit(worldToLocal(at, p.x, p.y), box, 6)) return { kind: 'skip', team: focus.team };
+  }
   return null;
 }
 
@@ -71,7 +88,7 @@ export function inScenarioCard(state: GameState, p: Vec2): boolean {
   const inCard = (at: PanelLayout, w: number, h: number): boolean => { const l = worldToLocal(at, p.x, p.y); return Math.abs(l.x) <= w / 2 && Math.abs(l.y) <= h / 2; };
   if (tablePanels(state).some(panel => scenarioQuestion(state, panel.team, 'table') && panel.role === 'copilot' && inCard(cardAt(panel.team, 'copilot'), QUESTION.w, QUESTION.h))) return true;
   const focus = scenarioFocus(state);
-  return !!focus && inCard(cardAt(focus.team, focus.role), FOCUS.w, FOCUS.h);
+  return !!focus && !boostOnTable(state) && inCard(cardAt(focus.team, focus.role), FOCUS.w, FOCUS.h);
 }
 
 /** Pastilles d'avancement de l'étape : une par étape, la courante pleine. */
@@ -87,8 +104,13 @@ function drawDots(ctx: Ctx, step: number, total: number, color: string): void {
 function drawFocusCard(ctx: Ctx, state: GameState, focus: ScenarioFocus, now: number): void {
   const card = scenarioCard(state, focus.team, focus.role);
   if (!card) return;
-  const at: PanelLayout = cardAt(focus.team, focus.role), color = TEAM_COLOR[focus.team];
+  const { at, box } = skipLayout(state, focus), color = TEAM_COLOR[focus.team];
   ctx.save(); ctx.translate(at.cx, at.cy); ctx.rotate(at.rot);
+  if (boostOnTable(state)) {
+    drawSkip(ctx, box);
+    ctx.restore();
+    return;
+  }
   ctx.fillStyle = '#071019f2'; ctx.strokeStyle = color; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.roundRect(-FOCUS.w / 2, -FOCUS.h / 2, FOCUS.w, FOCUS.h, 20); ctx.fill(); ctx.stroke();
   ctx.textAlign = 'left'; ctx.fillStyle = color; ctx.font = '800 15px system-ui';
@@ -97,16 +119,21 @@ function drawFocusCard(ctx: Ctx, state: GameState, focus: ScenarioFocus, now: nu
   wrap(ctx, card.text, card.demo ? 390 : 580).slice(0, 3).forEach((line, i) => ctx.fillText(line, -FOCUS.w / 2 + 28, -FOCUS.h / 2 + 74 + i * 33));
   if (card.demo) { ctx.save(); ctx.translate(FOCUS.w / 2 - 135, 14); ctx.scale(.8, .8); drawGestureDemo(ctx, card.demo, now, color, 0); ctx.restore(); }
   drawDots(ctx, card.step, card.total, color);
-  ctx.fillStyle = '#ffffff10'; ctx.strokeStyle = '#6f8594'; ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.roundRect(SKIP.x, SKIP.y, SKIP.w, SKIP.h, 8); ctx.fill(); ctx.stroke();
-  ctx.textAlign = 'center'; ctx.fillStyle = '#c6d4db'; ctx.font = '600 14px system-ui'; ctx.fillText('Passer ›', SKIP.x + SKIP.w / 2, SKIP.y + 20);
+  drawSkip(ctx, box);
   ctx.restore();
+}
+
+/** Dessine le bouton de passage d'étape dans le repère du poste. */
+function drawSkip(ctx: Ctx, box: Rect): void {
+  ctx.fillStyle = '#ffffff10'; ctx.strokeStyle = '#6f8594'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(box.x, box.y, box.w, box.h, 8); ctx.fill(); ctx.stroke();
+  ctx.textAlign = 'center'; ctx.fillStyle = '#c6d4db'; ctx.font = '600 14px system-ui'; ctx.fillText('Passer ›', box.x + box.w / 2, box.y + 20);
 }
 
 /** Assombrit la table sauf autour de la voiture et du poste regardés (courses seulement : en préparation l'écran reste net). */
 function spotlightFocus(ctx: Ctx, state: GameState, focus: ScenarioFocus): void {
-  if (state.phase !== 'RACE') return;
-  const car = state.cars[focus.team], at = cardAt(focus.team, focus.role);
+  if (state.phase !== 'RACE' || (state.scenario?.guide && state.scenario.guide.pausedAt === undefined)) return;
+  const car = state.cars[focus.team], { at } = skipLayout(state, focus);
   const station = tablePanels(state).find(panel => panel.team === focus.team && panel.role === focus.role);
   drawSpotlight(ctx, [{ x: car.pos.x, y: car.pos.y, r: 190 }, { x: at.cx, y: at.cy, r: 330 }, ...(station ? [{ x: station.cx, y: station.cy, r: 260 }] : [])]);
 }

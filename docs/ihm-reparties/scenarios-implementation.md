@@ -2,6 +2,8 @@
 
 Menu **SCÉNARIOS** de la table, moteur `server/scenarios/`, instructions partagées `client-shared/scenarioLessons.ts`. Le bouton TUTORIEL est masqué par défaut (`CRASHOUT_TUTORIAL_BUTTON=1` le réactive) ; tout le code du tutoriel est conservé.
 
+Le menu de la table propose **T1 · Copilote · Mode classique** et **T2 · Copilote · Mode accessibilité** en Démonstration. La préparation attend le téléphone et ouvre directement le circuit prédéfini. Les consignes se lisent sur le téléphone, y compris dans la carte plein écran, et la première action attendue reprend la course. T1 se termine au tir hybride. T2 comprend la pose des objets et guide le testeur vers **Réglages → Activer le gyroscope en HTTPS** si le contexte HTTP bloque l’inclinaison. Les arrêts, reprises et validations figurent dans le journal. **N2**, **N3** et **N4** sont disponibles dans **/admin** et servent au parcours **P0**.
+
 **Hors périmètre, décision de l'équipe : le Magicien d'Oz.** Aucune séquence Oz n'est simulée : les étapes 13 (mur) et 15 (piliers) de E1 sont retirées, `client-oz/` n'est pas touché, et le mode Évaluation signifie seulement « joueurs humains, aucun indice visible ». C'est un écart assumé par rapport au texte initial de l'issue.
 
 ## Fonctionnement

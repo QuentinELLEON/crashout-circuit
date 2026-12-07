@@ -43,7 +43,7 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
   if (!track || car.disabled || car.respawnUntil>now) return;
 
   // Ramassage des bonus ; la réapparition est réglée dans expire.
-  if (car.heldItem === null) {
+  if (car.heldItem === null && rules.scenario?.allowsPickup(team) !== false) {
     for (const p of s.pickups) {
       const expected = rules.tutorial?.forcedItem(team) ?? rules.scenario?.forcedItem(team);
       if (p.respawnAt === 0 && (!expected || p.kind===expected) && dist(car.pos, p.pos) <= PICKUP_RADIUS) {
@@ -55,6 +55,7 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
       }
     }
   }
+  if (s.scenario?.guide?.pausedAt !== undefined) return;
 
   // Traversée d’une zone d’accélération de son équipe.
   if (car.boostUntil <= now) {
@@ -66,6 +67,8 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
         car.boostUntil = now + config.boostDurationS * 1000;
         car.speed = Math.max(car.speed, 0) * (1 + config.boostGain * k);
         rules.host.feedback('boostHit', car.pos.x, car.pos.y, team);
+        rules.scenarioEvent({ kind: 'boostCrossed', team });
+        if (s.scenario?.guide?.pausedAt !== undefined) return;
         break;
       }
     }

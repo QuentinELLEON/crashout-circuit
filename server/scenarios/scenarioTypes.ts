@@ -15,7 +15,8 @@ export type ScenarioEventKind =
   | 'itemStolen' | 'steerLeft' | 'steerRight' | 'driveMode' | 'pedalUsed' | 'paused' | 'resumed'
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'
-  | 'remotePlaced' | 'remoteMoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged';
+  | 'remotePlaced' | 'remoteMoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
+  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'wallPreviewRefused' | 'remoteArc';
 
 /** Événement rejouable : un retour de jeu réel ou, à défaut, l'action d'un acteur simulé (champ `by`). */
 export interface ScenarioEvent {
@@ -53,7 +54,7 @@ export interface StepSetup {
   /** Ramassables forcés à ce type, mains vides. */
   pickup?: ItemKind;
   /** Les deux voitures tombent en panne, à réparer à deux ; `gapMs` décale la seconde panne. */
-  breakdown?: { gapMs: number };
+  breakdown?: { gapMs: number; team?: Team };
   /** Les voitures restent en panne en quittant l'étape (l'étape suivante les fait réparer). */
   keepBroken?: boolean;
   /** Retire murs, arcs, zones et pierres. */
@@ -72,7 +73,7 @@ export interface KeepRule {
 export type ActorAction =
   | 'steerTest' | 'toggleDrive' | 'pedal' | 'collect' | 'power' | 'boostGate' | 'sling' | 'repair'
   | 'borderPull' | 'chooseDevices' | 'confirmSetup' | 'markCircuit' | 'answer' | 'remotePlace'
-  | 'disconnectSeat' | 'resumeSeat' | 'pause' | 'emit';
+  | 'disconnectSeat' | 'resumeSeat' | 'pause' | 'emit' | 'repairPilot';
 
 /** Un rôle non tenu par un humain peut exécuter ceci après `afterMs` ; en mode Évaluation aucun acteur n'agit. */
 export interface ActorCue {
@@ -85,6 +86,7 @@ export interface ActorCue {
   team?: Team;
   /** L'acteur recommence toutes les 800 ms tant que cette attente n'est pas remplie par l'équipe (le geste a pu précéder le ramassage). */
   until?: ScenarioEventKind;
+  retryMs?: number;
   /** Retard ajouté à l'équipe rose : un seul stock peut être armé à la fois, les équipes passent l'une après l'autre. */
   staggerMs?: number;
 }
@@ -114,6 +116,10 @@ export interface ScenarioStep {
   byTeam?: Partial<Record<Team, Partial<StepText>>>;
   /** Nom de démonstration animée partagée par la table et le téléphone copilote. */
   demo?: ScenarioDemo;
+  /** Présente la consigne à l'arrêt et reprend au premier geste attendu. */
+  pauseBefore?: boolean;
+  /** Bonus exigé au début de l'exercice et restauré après un essai à recommencer. */
+  guideStock?: { item: ItemKind; armed: boolean };
   needs: Need[];
   /** `both` : chaque équipe valide ; `any` : une équipe suffit. */
   completion: 'both' | 'any';
@@ -140,5 +146,7 @@ export interface ScenarioDefinition {
   start: 'setup' | 'map' | 'race';
   /** Qui dessine le circuit : jamais (circuit prédéfini), les humains en Évaluation seulement, ou toujours. */
   drawCircuit: 'never' | 'eval' | 'always';
+  /** Parcours de démonstration destiné à un poste copilote sur téléphone. */
+  copilotTutorial?: 'classic' | 'accessible';
   steps: ScenarioStep[];
 }

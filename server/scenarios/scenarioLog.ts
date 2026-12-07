@@ -6,7 +6,7 @@
 import type { Team } from '../types.js';
 
 /** Nature d'une ligne du journal. */
-export type ScenarioLogKind = 'start' | 'enter' | 'need' | 'complete' | 'skip' | 'aid' | 'relapse' | 'actor' | 'answer' | 'note' | 'finish' | 'stop';
+export type ScenarioLogKind = 'start' | 'enter' | 'need' | 'complete' | 'skip' | 'aid' | 'relapse' | 'actor' | 'answer' | 'note' | 'finish' | 'stop' | 'hold' | 'try';
 
 /** Une ligne du journal : horloge du serveur, étape, équipe et niveau d'aide au moment où elle a été écrite. */
 export interface ScenarioLogEntry {

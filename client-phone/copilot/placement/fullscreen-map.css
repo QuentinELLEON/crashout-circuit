@@ -52,6 +52,14 @@ html:has(.placement-dialog[open]) { overflow: hidden; }
   font-size: .79rem; line-height: 1.25;
 }
 .placement-guide p:empty { display: none; }
+.placement-guide .scenario-panel {
+  max-width: min(29rem, 100%); padding: .3rem .5rem; gap: .15rem; border-radius: var(--radius);
+  background: var(--panel); text-align: left;
+}
+.placement-guide .scenario-panel p { padding: .12rem .25rem; }
+.placement-sensor { justify-content: center; }
+.placement-sensor button { pointer-events: auto; background: var(--panel); }
+.placement-guide .scenario-demo { display: none; }
 .placement-decisions {
   position: absolute; inset: auto 6rem var(--safe-bottom); z-index: 3; justify-content: center; pointer-events: none;
 }

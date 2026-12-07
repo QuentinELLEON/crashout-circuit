@@ -80,7 +80,7 @@ export class GameRules {
       feedback: (kind, x, y, team, itemKind) => {
         base.feedback(kind, x, y, team, itemKind);
         this.tutorial?.onFeedback(kind, team);
-        this.scenario?.onFeedback(kind, team);
+        this.scenario?.onFeedback(kind, team, itemKind);
       },
     };
   }
