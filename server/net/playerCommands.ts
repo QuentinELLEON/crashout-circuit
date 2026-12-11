@@ -52,8 +52,10 @@ export function handlePlayerCommand(rules: GameRules, seat: SeatId, msg: ClientM
       rules.scenario?.answer(team, msg.choice);
       break;
     case 'TangibleControl':
-    case 'TangibleRemoved':
       if (!pilot && !rules.state.scenario?.guide) applyCopilotTangible(rules, msg);
+      break;
+    case 'TangibleRemoved':
+      if (!pilot) removeCopilotTangible(rules, seat, msg);
       break;
     case 'PadHold':
       if (typeof msg.on !== 'boolean') return false;
@@ -81,9 +83,19 @@ function armFromPhone(rules: GameRules, seat: SeatId, msg: Extract<ClientMessage
 }
 
 /** Autorise les commandes des objets déjà posés et protège les poses Oz en cours. */
-function applyCopilotTangible(rules: GameRules, msg: Extract<ClientMessage,
-  { type: 'TangibleControl' | 'TangibleRemoved' }>): void {
+function applyCopilotTangible(rules: GameRules, msg: Extract<ClientMessage, { type: 'TangibleControl' }>): void {
   if (!tangibleDefinition(msg.id) || rules.state.tangiblePlacement?.id === msg.id) return;
-  if (msg.type === 'TangibleRemoved') rules.onTangibleRemoved(msg);
-  else if (msg.action === 'activate' || msg.action === 'deactivate') rules.onTangibleControl(msg);
+  if (msg.action === 'activate' || msg.action === 'deactivate') rules.onTangibleControl(msg);
+}
+
+/** Valide le retrait avant de reprendre l'exercice et confirme le retour en réserve. */
+function removeCopilotTangible(rules: GameRules, seat: SeatId, msg: Extract<ClientMessage, { type: 'TangibleRemoved' }>): void {
+  const { state } = rules, { id } = msg;
+  if (!tangibleDefinition(id) || state.tangibles[id]?.status !== 'placed' || state.tangiblePlacement?.id === id) return;
+  if (state.scenario?.guide && (!state.seats[seat]?.accessible || state.phase !== 'RACE'
+    || !rules.scenario?.resumeForInput(msg, seat))) return;
+  rules.onTangibleRemoved(msg);
+  if (rules.state.tangibles[id]?.status === 'parked') {
+    rules.scenarioEvent({ kind: 'remoteRemoved', seat, team: seatTeam(seat), value: id });
+  }
 }

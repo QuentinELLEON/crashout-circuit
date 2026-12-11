@@ -15,13 +15,12 @@ type Actions = {
   along(percent: number): void;
   offset(delta: number): void;
   rotate(delta: number): void;
-  width(delta: number): void;
   power(power: number): void;
   tilt(): void;
   openSettings(): void;
 };
 
-const TOOLS = [[1, 'Mur'], [2, 'Pilier 1'], [3, 'Pilier 2'], ['boost', 'Zone de boost'], ['slingshot', 'Lance-pierre']] as const;
+const TOOLS = [[1, 'Mur'], [2, 'Pilier 1'], [3, 'Pilier 2']] as const;
 
 export class PlacementControls {
   readonly tools = document.createElement('div');
@@ -35,15 +34,22 @@ export class PlacementControls {
   private readonly position = document.createElement('input');
   private readonly force = document.createElement('input');
   private readonly rotate;
-  private readonly width;
   private readonly offset;
   private readonly forceField;
 
   constructor(actions: Actions) {
-    this.tools.className = 'placement-buttons';
+    this.tools.className = 'placement-objects';
+    this.tools.setAttribute('role', 'group');
+    this.tools.setAttribute('aria-label', 'Objets à placer');
     this.sensor.className = 'placement-buttons placement-sensor';
     this.instruction.className = 'placement-instruction';
     this.choices = TOOLS.map(([id, label]) => ({ id, button: actionButton(label, () => actions.choose(id)) }));
+    for (const { id, button } of this.choices) {
+      const icon = document.createElement('span');
+      icon.className = id === 1 ? 'placement-wall-icon' : 'placement-pillar-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      button.prepend(icon);
+    }
     this.tools.append(...this.choices.map(choice => choice.button));
 
     this.position.type = this.force.type = 'range';
@@ -61,16 +67,15 @@ export class PlacementControls {
     summary.textContent = 'Viser avec les commandes';
     this.offset = pair('Décaler à gauche', 'Décaler à droite', delta => actions.offset(delta * 15));
     this.rotate = pair('Angle −15°', 'Angle +15°', delta => actions.rotate(delta * 15));
-    this.width = pair('Réduire la largeur', 'Augmenter la largeur', delta => actions.width(delta * 20));
     this.forceField = labelledInput('Puissance du tir', this.force);
     this.precision.append(summary, labelledInput('Position le long du circuit', this.position), this.offset.root,
-      this.rotate.root, this.width.root, this.forceField);
+      this.rotate.root, this.forceField);
 
     this.enableTilt = actionButton('Activer l’inclinaison', actions.tilt);
     this.gyroSettings = actionButton('Ouvrir les réglages du gyroscope', actions.openSettings);
     this.gyroSettings.setAttribute('aria-haspopup', 'dialog');
     this.sensorStatus.setAttribute('role', 'status');
-    this.sensor.append(this.enableTilt, this.gyroSettings, this.sensorStatus);
+    this.sensor.append(this.enableTilt, this.gyroSettings);
   }
 
   /** Synchronise les boutons, les curseurs et les outils disponibles. */
@@ -82,15 +87,16 @@ export class PlacementControls {
       button.disabled = !enabled || !canUse(id);
     }
     this.precision.hidden = !target;
-    const hint = tool === 1 || tool === 'boost' ? 'Tracez un segment sur la carte, puis confirmez son aperçu.'
+    const hint = tool === 1 ? 'Tracez un segment sur la carte et relâchez pour poser le mur.'
+      : tool === 'boost' ? 'Tracez un segment sur la piste et relâchez pour poser la zone de boost.'
       : tool === 2 || tool === 3 ? 'Touchez la carte pour poser le pilier.'
-      : tool === null ? 'Pincez la carte avec deux doigts pour régler le zoom.' : '';
+      : tool === 'slingshot' ? 'Glissez dans la direction du tir et relâchez. L’inclinaison s’active dans Viser avec les commandes.'
+      : tool === null ? 'Touchez un mur ou un pilier posé pour le retirer. Pincez la carte pour zoomer.' : '';
     if (hint !== this.instruction.textContent) this.instruction.textContent = hint;
-    this.sensor.hidden = this.forceField.hidden = tool !== 'slingshot';
-    this.rotate.root.hidden = tool !== 1 && tool !== 'slingshot';
-    this.width.root.hidden = tool !== 'boost';
+    this.sensor.hidden = this.sensorStatus.hidden = this.forceField.hidden = tool !== 'slingshot';
+    this.rotate.root.hidden = tool !== 1 && tool !== 'slingshot' && tool !== 'boost';
     this.position.disabled = this.force.disabled = !enabled;
-    for (const button of [...this.offset.buttons, ...this.rotate.buttons, ...this.width.buttons]) button.disabled = !enabled;
+    for (const button of [...this.offset.buttons, ...this.rotate.buttons]) button.disabled = !enabled;
     if (target?.kind === 'slingshot') updateRange(this.force, Math.round(target.power * 100));
   }
 
@@ -108,11 +114,12 @@ export class PlacementControls {
   updateTilt(status: TiltAim['status'], canUpgrade: boolean, enabled: boolean): void {
     if (this.sensor.hidden) return;
     const secure = window.isSecureContext;
+    this.sensorStatus.hidden = secure && (status === 'inactive' || status === 'ready');
     this.gyroSettings.hidden = secure;
     this.enableTilt.hidden = !secure || status === 'ready';
     this.enableTilt.disabled = !enabled || status === 'permission' || status === 'waiting' || status === 'ready';
     const message = secure ? TILT_HINTS[status]
-      : canUpgrade ? 'Le gyroscope est bloqué en HTTP. Dans Réglages, choisissez « Activer le gyroscope en HTTPS », puis sélectionnez à nouveau le lance-pierre.'
+      : canUpgrade ? 'Le gyroscope est bloqué en HTTP. Dans Réglages, choisissez « Activer le gyroscope en HTTPS ».'
       : 'Le gyroscope nécessite HTTPS. Vérifiez le lien dans Réglages ou utilisez Viser avec les commandes.';
     if (message !== this.sensorStatus.textContent) this.sensorStatus.textContent = message;
   }

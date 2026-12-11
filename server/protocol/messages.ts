@@ -177,11 +177,6 @@ export interface ScenarioAnswerMsg extends BaseMsg {
   choice: number;
 }
 
-/** Signale un aperçu de mur refusé sur la carte du copilote. */
-export type ScenarioGuideMsg = BaseMsg & {
-  type: 'ScenarioGuide'; step: string; action: 'wallPreview'; target: RemotePlacementMsg['target'];
-};
-
 /** Décrit la pause ou la reprise dans le protocole partagé. */
 export interface PauseMsg extends BaseMsg {
   type: 'Pause';
@@ -360,7 +355,6 @@ export type ClientMessage =
   | StartScenarioMsg
   | ScenarioControlMsg
   | ScenarioAnswerMsg
-  | ScenarioGuideMsg
   | PauseMsg
   | ToggleDriveModeMsg
   | TangibleMovedMsg

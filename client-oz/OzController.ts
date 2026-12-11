@@ -113,11 +113,12 @@ export class OzController {
     const definition = tangibleDefinition(id);
     if (!this.enabled || !this.state || !definition) return false;
     const before = this.state.tangibles[id];
+    const parked=inTangibleDepot({x:pose.x*this.state.params.logicalWidth,y:pose.y*this.state.params.logicalHeight});
+    if (definition.kind === 'wall' && before?.status === 'placed' && !parked) pose = { ...pose, lengthPx: before.lengthPx };
     if (!validTangiblePose(definition.kind, pose, this.state.params, tablePanels(this.state))) {
       this.notice = 'Gardez l’objet hors des postes joueurs et des bords.';
       this.changed(); return false;
     }
-    const parked=inTangibleDepot({x:pose.x*this.state.params.logicalWidth,y:pose.y*this.state.params.logicalHeight});
     const value: Tangible = { ...pose, angle: ((pose.angle % 360) + 360) % 360,
       active:parked?false:active, kind: definition.kind, team: null, dockTeam: null, status: parked?'parked':'placed',
       placementOrigin: { ...pose } };

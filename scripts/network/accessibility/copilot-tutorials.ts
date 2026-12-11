@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
 import { config } from '../../../server/config.js';
+import { nearestOnTrack } from '../../../server/geometry.js';
 import { nearestStationTeam } from '../../../server/layout.js';
+import { CAR_RADIUS } from '../../../server/rules/GameRules.js';
 import type { GameState, ItemKind, RemotePlacementTarget, SeatId, Team } from '../../../server/types.js';
 import { socketFixture, until } from '../socketFixture.js';
 
@@ -53,7 +55,14 @@ function crossBoost(game: Fixture['game'], team: Team): void {
 /** Répare avec l'acteur pilote et le vrai appui maintenu du copilote. */
 async function repair(game: Fixture['game'], phone: Client, team: Team): Promise<void> {
   const s = game.getState();
+  const car = s.cars[team], start = { ...car.pos };
+  assert.equal(car.disabled, false, 'la voiture peut rouler avant le choc');
+  assert.equal(s.scenario!.guide!.pausedAt, undefined, 'la course continue jusqu’au contact avec le bord');
+  for (let i = 0; i < config.physicsHz * 3 && !car.disabled; i++) game.physics.step(Date.now());
   assert.equal(s.cars[team].disabled, true);
+  assert.notDeepEqual(car.pos, start, 'le véhicule s’est déplacé avant la panne');
+  const hit = nearestOnTrack(car.pos, s.track!);
+  assert.ok(hit.distance >= hit.halfWidth - CAR_RADIUS, 'la panne provient du contact avec le bord');
   assert.equal(s.cars[team === 'A' ? 'B' : 'A'].disabled, false);
   expectHold(s, 'repair');
   assert.equal(s.repairPads[`${team}-pilot`].held, false);
@@ -189,18 +198,20 @@ async function accessible(): Promise<void> {
   } finally { await fixture.close(); }
 }
 
-/** Le mur n'est validé qu'après un refus puis un déplacement effectif. */
+/** Le retrait réel du mur ouvre l'exercice des piliers. */
 async function mapObjects(game: Fixture['game'], phone: Client): Promise<void> {
   const s = game.getState();
   const wall: RemotePlacementTarget = { kind: 'tangible', id: 1, pos: { x: 900, y: 530 }, angle: 45 };
   expectHold(s, 'place-wall');
   await place(phone, wall, 2);
-  expectHold(s, 'move-wall');
-  phone.send({ type: 'ScenarioGuide', action: 'wallPreview', step: 'move-wall', target: { ...wall, pos: { x: -1, y: 530 } } });
+  expectHold(s, 'remove-wall');
+  phone.send({ type: 'TangibleRemoved', id: 2 });
   await phone.flush();
-  assert.equal(s.scenario!.guide!.pausedAt, undefined, 'le premier geste peut être un aperçu refusé');
-  assert.equal(s.scenario!.teams.B.progress[0], 1);
-  await place(phone, { ...wall, pos: { x: 1040, y: 530 } }, 4);
+  expectHold(s, 'remove-wall');
+  phone.send({ type: 'TangibleRemoved', id: 1 });
+  await phone.flush();
+  assert.equal(s.tangibles[1].status, 'parked');
+  assert.equal(s.walls.length, 0);
   expectHold(s, 'make-arc');
   await place(phone, { ...wall, id: 2, pos: { x: 970, y: 530 } }, 5);
   await place(phone, { ...wall, id: 3, pos: { x: 1100, y: 530 } }, 6);
@@ -213,5 +224,5 @@ export async function playCopilotTutorials(): Promise<void> {
   await classic();
   console.log('✓ Tutoriel copilote classique : reprise au geste, boost, réparation et tir hybride');
   await accessible();
-  console.log('✓ Tutoriel copilote accessibilité : zone, réparation, aperçu refusé, arc et tir depuis la carte');
+  console.log('✓ Tutoriel copilote accessibilité : zone, réparation, retrait du mur, arc et tir depuis la carte');
 }

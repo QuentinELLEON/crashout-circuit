@@ -5,6 +5,7 @@
  */
 import type { Team, ItemKind } from '../types.js';
 import { config } from '../config.js';
+import { nearestOnTrack } from '../geometry.js';
 import { lockTableFormat, playAreaFor } from '../tableStations.js';
 import { generatePreset } from '../track/MapGenerator.js';
 import { TEAMS } from '../rules/session/rulesBasics.js';
@@ -69,7 +70,8 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
   if (setup.stock) for (const team of TEAMS) giveStock(rules, team, setup.stock.item, !!setup.stock.armed);
   if (setup.breakdown) {
     if (setup.breakdown.team) {
-      breakDown(rules, setup.breakdown.team);
+      if (setup.breakdown.fromTrackEdge) aimAtTrackEdge(rules, setup.breakdown.team);
+      else breakDown(rules, setup.breakdown.team);
       return;
     }
     breakDown(rules, 'A');
@@ -78,11 +80,26 @@ export function applySetup(rules: GameRules, setup: StepSetup, later: (ms: numbe
   }
 }
 
+/** Oriente la voiture vers le bord extérieur et la laisse rouler jusqu’au contact physique. */
+function aimAtTrackEdge(rules: GameRules, team: Team): void {
+  const { track, cars } = rules.state;
+  if (!track) return;
+  const car = cars[team];
+  if (car.disabled) restoreCar(rules, team);
+  const { index } = nearestOnTrack(car.pos, track);
+  const edge = track.outerEdge[index];
+  car.angle = Math.atan2(edge.y - car.pos.y, edge.x - car.pos.x);
+  car.speed = Math.min(car.speed, 90);
+}
+
 /** Retire ce que l'étape quittée avait installé et qui pèserait sur la suivante. */
 export function leaveSetup(rules: GameRules, setup: StepSetup | undefined): void {
   if (!setup?.breakdown || setup.keepBroken) return;
   for (const team of setup.breakdown.team ? [setup.breakdown.team] : TEAMS) restoreCar(rules, team);
-  if (setup.breakdown.team) rules.releaseAllPads();
+  if (setup.breakdown.team) {
+    if (setup.breakdown.fromTrackEdge) rules.inputs[setup.breakdown.team] = { steer: 0, throttle: 0 };
+    rules.releaseAllPads();
+  }
 }
 
 /** Indique si le contexte d'un geste (bonus armé, zone posée) a disparu avant que l'équipe l'utilise. */

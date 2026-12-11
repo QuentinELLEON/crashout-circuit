@@ -10,7 +10,7 @@ type ArmedStock = { team: Team; version: number };
 
 /** Exprime la position du mur ou du pilier et la géométrie des bonus visés. */
 export type RemotePlacementTarget =
-  | { kind: 'tangible'; id: TangibleId; pos: Vec2; angle: number }
+  | { kind: 'tangible'; id: TangibleId; pos: Vec2; angle: number; lengthPx?: number }
   | { kind: 'boost'; pos: Vec2; angle: number; width: number; arm: ArmedStock }
   | { kind: 'slingshot'; pos: Vec2; angle: number; power: number; arm: ArmedStock };
 

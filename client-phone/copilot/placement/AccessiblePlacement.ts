@@ -4,14 +4,18 @@
  */
 import type { GameState, RemotePlacementTarget, SeatId } from '../../../server/types.js';
 import { armedPickup } from '../../../server/rules/armedPickup.js';
+import { playerTeam } from '../../../client-shared/seatLabels.js';
+import { remoteBoostWidth } from '../../../server/track/boostGeometry.js';
 import { prepareRemotePlacement } from '../../../server/rules/gameplay/remotePlacementGeometry.js';
 import { actionButton } from '../../ui/press.js';
 import { GyroUpgrade } from '../../ui/GyroUpgrade.js';
+import { Landscape } from '../../ui/Landscape.js';
 import { ScreenMenu } from '../../ui/ScreenMenu.js';
 import type { PhoneSession } from '../../session.js';
 import { PlacementMap, type MapGesture } from './PlacementMap.js';
 import { PlacementControls, type PlacementTool } from './PlacementControls.js';
-import { boostWidth, pointAlong, trackPercent, transverseAngle, wrapDegrees } from './placementInput.js';
+import { pointAlong, touchedTangible, trackPercent, transverseAngle, wrapDegrees } from './placementInput.js';
+import type { CopilotAction } from '../CopilotAction.js';
 import { TiltAim } from './TiltAim.js';
 import { aimBearing, PlacementGesture } from './PlacementGesture.js';
 import { composePlacementDialog } from './placementDialog.js';
@@ -27,10 +31,12 @@ export class AccessiblePlacement {
   private readonly map = new PlacementMap(event => this.onGesture(event), () => this.refresh());
   private readonly tilt = new TiltAim(() => this.onTilt());
   private readonly gesture = new PlacementGesture(this.tilt);
-  private readonly toolsMenu = document.createElement('details');
-  private readonly toolsSummary: HTMLElement;
+  private readonly landscape = new Landscape();
   private readonly guide: HTMLElement;
-  private readonly gyroSetup = new GyroUpgrade();
+  private readonly gyroSetup = new GyroUpgrade(() => {
+    this.dialog.removeEventListener('click', this.enterLandscapeFromPlay);
+    this.landscape.leave();
+  });
   private readonly settings = new ScreenMenu(this.gyroSetup.root);
   private readonly exit = actionButton('Mode classique', () => this.exitMap());
   private readonly confirm = actionButton('Confirmer', () => this.submit(), 'primary placement-confirm');
@@ -42,11 +48,6 @@ export class AccessiblePlacement {
     rotate: delta => {
       if (this.draft) this.edit({ ...this.draft, angle: wrapDegrees(this.draft.angle + delta) });
     },
-    width: delta => {
-      if (this.draft?.kind === 'boost' && this.state) {
-        this.edit({ ...this.draft, width: boostWidth(this.draft.width + delta, this.state.params) });
-      }
-    },
     power: power => { if (this.draft?.kind === 'slingshot') this.edit({ ...this.draft, power }); },
     tilt: () => void this.tilt.enable(),
     openSettings: () => this.settings.open(),
@@ -57,15 +58,18 @@ export class AccessiblePlacement {
   private pending: { id: number; target: RemotePlacementTarget; restoreFocus: boolean } | null = null;
   private along = 0;
   private lateral = 0;
-  private previewReported = false;
+  private selectedArm?: string;
 
   constructor(private readonly session: PhoneSession, private readonly seat: SeatId,
     private readonly station: HTMLElement, private readonly stationHome: HTMLElement,
-    private readonly scenario: HTMLElement, private readonly scenarioHome: HTMLElement) {
+    private readonly scenario: HTMLElement, private readonly scenarioHome: HTMLElement, private readonly action: CopilotAction) {
     this.root.className = 'accessible-placement';
     this.toggle.type = 'checkbox';
     this.toggle.setAttribute('role', 'switch');
-    this.toggle.addEventListener('change', () => this.session.send({ type: 'SetAccessibility', on: this.toggle.checked }));
+    this.toggle.addEventListener('change', () => {
+      if (this.toggle.checked) this.landscape.enter();
+      this.session.send({ type: 'SetAccessibility', on: this.toggle.checked });
+    });
     this.modeControl.className = 'accessibility-switch';
     this.modeControl.append(this.toggle, 'Mode accessibilité');
     this.dialog.className = 'placement-dialog';
@@ -79,17 +83,16 @@ export class AccessiblePlacement {
       if (this.dialog.open) return;
       this.stationHome.append(this.station);
       this.scenarioHome.append(this.scenario);
-      this.toolsMenu.open = this.controls.precision.open = false;
+      this.controls.precision.open = false;
       this.clearDraft();
     });
     this.preview.setAttribute('role', 'status');
     this.response.setAttribute('role', 'status');
     this.controls.precision.addEventListener('toggle', () => this.refresh());
     this.settings.onOpen(() => this.map.cancel());
-    const { summary, guide } = composePlacementDialog(this.dialog, this.toolsMenu, this.settings.root, this.exit,
-      this.map.canvas, this.preview, this.response, this.controls, [this.confirm, this.cancel]);
-    this.toolsSummary = summary;
-    this.guide = guide;
+    const rotate = actionButton('Tournez le téléphone en paysage', this.landscape.enter, 'placement-rotate');
+    this.guide = composePlacementDialog(this.dialog, this.settings.root, this.exit,
+      this.map.canvas, this.preview, this.response, this.controls, rotate, [this.confirm, this.cancel]);
     this.root.append(this.dialog);
   }
 
@@ -105,15 +108,15 @@ export class AccessiblePlacement {
     this.modeControl.hidden = guided;
     this.exit.disabled = !connected;
     this.exit.hidden = guided;
-    if (state.scenario?.steps[state.scenario.step] !== 'move-wall') this.previewReported = false;
     this.gyroSetup.updateCopilot(this.session);
-    if (!accessible || !state.track) this.close();
+    if ((!accessible || !state.track) && this.dialog.open) this.close();
     else if (show && !this.dialog.open) this.showMap();
     if (!this.enabled) {
       this.map.cancel();
       this.tilt.stop();
     }
     this.receiveResult();
+    this.syncArmedBonus();
     this.refresh();
   }
 
@@ -122,6 +125,9 @@ export class AccessiblePlacement {
     this.map.cancel();
     this.tilt.stop();
     this.settings.close();
+    this.landscape.leave();
+    this.dialog.removeEventListener('click', this.enterLandscapeFromPlay);
+    this.selectedArm = undefined;
     if (this.dialog.open) this.dialog.close();
   }
 
@@ -130,35 +136,67 @@ export class AccessiblePlacement {
     this.dialog.append(this.station);
     this.guide.prepend(this.scenario);
     this.dialog.showModal();
+    this.dialog.addEventListener('click', this.enterLandscapeFromPlay);
   }
+
+  /** Tente le verrouillage au premier geste de jeu, sans intercepter les liens des réglages. */
+  private enterLandscapeFromPlay = (event: MouseEvent): void => {
+    if (!(event.target instanceof Element) || !event.target.closest('.placement-map, .placement-objects, .copilot-controls')) return;
+    this.dialog.removeEventListener('click', this.enterLandscapeFromPlay);
+    this.landscape.enter();
+  };
 
   /** Rétablit le mode classique sur le serveur avant de retirer la carte. */
   private exitMap(): void {
     if (this.session.canPlay && this.state?.scenario?.guide?.seat !== this.seat) this.session.send({ type: 'SetAccessibility', on: false });
   }
 
+  /** Rouvre la visée si le joueur revient à un bonus qu’il avait déjà armé. */
+  resumeBonus(): boolean {
+    const arm = this.ownBonus();
+    if (!this.dialog.open || !this.enabled || this.pending || !arm || !this.canUse(arm.kind)) return false;
+    this.choose(arm.kind);
+    return true;
+  }
+
+  /** Sélectionne une fois chaque armement confirmé, y compris le stock préparé par T2. */
+  private syncArmedBonus(): void {
+    if (!this.dialog.open || !this.enabled || this.pending) return;
+    const arm = this.ownBonus();
+    const key = arm ? `${arm.kind}:${arm.version}` : undefined;
+    if (this.draft && this.draft.kind !== 'tangible'
+      && (this.draft.kind !== arm?.kind || this.draft.arm.version !== arm.version)) this.clearDraft();
+    if (arm && key !== this.selectedArm && this.canUse(arm.kind)) {
+      this.selectedArm = key;
+      this.choose(arm.kind);
+    } else if (!arm) this.selectedArm = undefined;
+  }
+
+  /** Exclut le bonus adverse et l’encre, qui s’utilise directement au bouton. */
+  private ownBonus() {
+    const arm = this.state && armedPickup(this.state);
+    return arm?.team === playerTeam(this.seat) && arm.kind !== 'ink' ? arm : undefined;
+  }
+
   /** Crée le brouillon de l'outil choisi avec un repère modifiable sur le circuit. */
   private choose(tool: PlacementTool, announce = true): void {
-    const state = this.state, track = state?.track, armed = state && armedPickup(state);
+    const state = this.state, track = state?.track, armed = this.ownBonus();
     if (!state || !track || !this.enabled || !this.canUse(tool)) return;
     this.map.cancel();
     const pos = this.draft?.pos ?? pointAlong(track, this.along, this.lateral);
     if (!pos) return;
     if (tool === 'boost' && armed) {
-      this.draft = { kind: tool, arm: armed, pos, angle: transverseAngle(track, pos), width: boostWidth(140, state.params) };
+      this.draft = { kind: tool, arm: armed, pos, angle: transverseAngle(track, pos), width: remoteBoostWidth(state.params) };
     } else if (tool === 'slingshot' && armed) {
       this.draft = { kind: tool, arm: armed, pos, angle: aimBearing(pos, state.params), power: .5 };
       this.controls.precision.open = false;
-      void this.tilt.enable();
+    } else if (tool === 1) {
+      const wall = state.tangibles[1];
+      this.draft = { kind: 'tangible', id: 1, pos, angle: wall?.angle ?? 0, lengthPx: wall?.lengthPx };
     } else if (typeof tool === 'number') {
       this.draft = { kind: 'tangible', id: tool, pos, angle: 0 };
     }
-    if (announce) {
-      this.response.textContent = '';
-      const menuHadFocus = this.toolsMenu.contains(document.activeElement);
-      this.toolsMenu.open = false;
-      if (menuHadFocus) this.toolsSummary.focus();
-    }
+    if (announce) this.response.textContent = '';
     this.refresh();
   }
 
@@ -169,25 +207,44 @@ export class AccessiblePlacement {
       this.refresh();
       return;
     }
-    if (!this.enabled || this.pending || !this.draft || !this.state) return;
+    if (!this.enabled || this.pending || !this.state) return;
+    if (event.phase === 'end' && event.tapStart && this.removeAtTap(event, this.state)) return;
+    if (!this.draft) return;
     if (event.phase === 'start') {
-      if (this.draft.kind === 'slingshot' && this.tilt.status === 'inactive') void this.tilt.enable();
-      this.gesture.begin(event.point, this.draft, this.state.params);
+      this.gesture.begin(event.point, this.draft, this.state.params, this.state, event.worldPerPixel);
       this.response.textContent = '';
     }
     this.draft = this.gesture.project(event.point, this.state.params) ?? this.draft;
     if (event.phase === 'end' && this.gesture.active) {
       const release = this.gesture.release();
-      if (release.action === 'short-press') this.draft = release.before;
+      if ('before' in release) this.draft = release.before;
       this.along = trackPercent(this.state.track!, this.draft.pos);
       this.lateral = 0;
       this.controls.setPosition(this.along);
-      this.reportInvalidWall();
       if (release.action === 'confirm') this.submit();
-      else if (release.action === 'short-press') this.response.textContent = 'Maintenez le doigt sur la carte pour viser.';
+      else if (release.action === 'short-press') this.response.textContent = 'Glissez pour viser ou maintenez le doigt pour incliner.';
+      else if (release.action === 'short-trace') this.response.textContent = 'Tracez un segment, puis relâchez pour poser.';
       else if (release.action === 'manual-aim') this.response.textContent = 'Visée manuelle disponible dans Viser avec les commandes.';
     }
     this.refresh();
+  }
+
+  /** Un tap sur le même objet retire celui-ci sans engager une pose à cet endroit. */
+  private removeAtTap(event: Extract<MapGesture, { phase: 'end' }>, state: GameState): boolean {
+    if (!event.tapStart || this.action.waiting) return false;
+    const id = touchedTangible(state, event.tapStart, event.worldPerPixel);
+    if (!id || id !== touchedTangible(state, event.point, event.worldPerPixel) || state.tangiblePlacement?.id === id) return false;
+    const scenario = state.scenario;
+    if (scenario?.guide && (scenario.guide.seat !== this.seat || scenario.steps[scenario.step] !== 'remove-wall' || id !== 1)) return false;
+    this.draft = this.gesture.cancel() ?? this.draft;
+    this.response.textContent = '';
+    this.action.run(() => this.session.send({ type: 'TangibleRemoved', id }), next => {
+      if (next.tangibles[id]?.status !== 'parked') return false;
+      if (this.draft?.kind === 'tangible' && this.draft.id === id) this.draft = null;
+      this.response.textContent = id === 1 ? 'Mur remis en réserve.' : `Pilier ${id - 1} remis en réserve.`;
+      return true;
+    });
+    return true;
   }
 
   /** Recalcule la trajectoire pendant le maintien. */
@@ -199,7 +256,7 @@ export class AccessiblePlacement {
   /** Soumet seulement une action valide et attend sa réponse avant un autre envoi. */
   private submit(): void {
     const target = this.draft, state = this.state;
-    if (!state || !target || !this.enabled || this.gesture.active || this.pending) return;
+    if (!state || !target || !this.enabled || this.gesture.active || this.pending || this.action.waiting) return;
     if ('reason' in prepareRemotePlacement(state, target)) return;
     const id = this.session.requestPlacement(target);
     if (id === null) return;
@@ -222,10 +279,7 @@ export class AccessiblePlacement {
       if (pending.restoreFocus && this.dialog.open) {
         this.refresh();
         if (!result.ok && !this.confirm.disabled) this.confirm.focus();
-        else {
-          this.toolsMenu.open = true;
-          this.controls.focusTool(toolOf(this.draft ?? pending.target));
-        }
+        else this.controls.focusTool(toolOf(this.draft ?? pending.target));
       }
     } else if (!this.session.canPlay) {
       this.pending = null;
@@ -253,7 +307,7 @@ export class AccessiblePlacement {
   private canUse(tool: PlacementTool): boolean {
     const state = this.state;
     if (!state || state.tangiblePlacement) return false;
-    return typeof tool === 'number' ? state.tangiblePlacementMode === 'touch' : armedPickup(state)?.kind === tool;
+    return typeof tool === 'number' ? state.tangiblePlacementMode === 'touch' : this.ownBonus()?.kind === tool;
   }
 
   /** Déplace la visée avec le curseur et les réglages latéraux. */
@@ -264,8 +318,7 @@ export class AccessiblePlacement {
     if (!pos) return;
     this.along = percent;
     this.lateral = offset;
-    const angle = draft.kind === 'boost' ? transverseAngle(track, pos) : draft.angle;
-    this.edit({ ...draft, pos, angle });
+    this.edit({ ...draft, pos });
   }
 
   /** Actualise le brouillon depuis une commande qui n'exige aucun geste maintenu. */
@@ -273,42 +326,28 @@ export class AccessiblePlacement {
     if (!this.enabled || this.gesture.active || this.pending) return;
     this.draft = target;
     this.response.textContent = '';
-    this.reportInvalidWall();
     this.refresh();
-  }
-
-  /** Signale au tutoriel le refus déjà affiché par la carte, sans tenter la pose. */
-  private reportInvalidWall(): void {
-    const state = this.state, sc = state?.scenario, target = this.draft;
-    if (!state || sc?.guide?.seat !== this.seat || this.previewReported || target?.kind !== 'tangible' || target.id !== 1) return;
-    const step = sc.steps[sc.step];
-    if (step !== 'move-wall') return;
-    const preview = prepareRemotePlacement(state, target);
-    if ('reason' in preview && (preview.reason === 'blocked-zone' || preview.reason === 'outside-table')) {
-      this.previewReported = true;
-      this.session.send({ type: 'ScenarioGuide', action: 'wallPreview', step, target });
-    }
   }
 
   /** Affiche le plan, les réglages disponibles et la raison d'un refus éventuel. */
   private refresh(): void {
     const state = this.state;
     if (!this.dialog.open || !state) return;
-    const target = this.draft, held = this.gesture.active, ready = this.enabled && !this.pending && !held;
+    const target = this.draft, held = this.gesture.active, ready = this.enabled && !this.pending && !this.action.waiting && !held;
     const tool = target && toolOf(target);
     const preview = target && prepareRemotePlacement(state, target);
     const message = !this.session.canPlay ? 'Connexion interrompue. Reconnexion en cours…'
       : !this.enabled ? REASONS.phase
-      : target && preview ? describePreview(state, target, preview, held) : 'Choisissez un objet ou un bonus armé.';
+      : target && preview ? describePreview(state, target, preview, held) : 'Choisissez un objet ou activez un bonus disponible.';
     if (message !== this.preview.textContent) this.preview.textContent = message;
     this.controls.update(tool, target, ready, id => this.canUse(id));
     this.controls.updateTilt(this.tilt.status, this.gyroSetup.available, ready);
     this.controls.precision.hidden = !target;
-    this.confirm.hidden = !target || (target.kind === 'slingshot' && !this.controls.precision.open);
+    this.confirm.hidden = !target || !this.controls.precision.open;
     this.cancel.hidden = !target;
     this.confirm.disabled = !ready || !preview || 'reason' in preview;
     this.cancel.disabled = !!this.pending;
-    this.map.draw(state, target, preview, this.session.sync.now());
+    this.map.draw(state, target, preview, this.session.sync.now(), this.gesture.trace, this.controls.precision.open);
   }
 }
 

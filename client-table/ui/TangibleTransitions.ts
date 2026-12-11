@@ -88,7 +88,8 @@ export class TangibleTransitions {
       } else {
         const d = Math.hypot(existing.pos.x - w.pos.x, existing.pos.y - w.pos.y);
         const aDiff = Math.abs(((existing.angle ?? 0) - w.angle + 540) % 360 - 180);
-        if (d > 12 || aDiff > 6) {
+        const resized = Math.abs((existing.lengthPx ?? w.lengthPx) - w.lengthPx) > 1e-6;
+        if (d > 12 || aDiff > 6 || resized) {
           this.dissolvingItems.push({
             kind: 'wall',
             team: existing.team,
@@ -100,6 +101,8 @@ export class TangibleTransitions {
           });
           existing.pos = { ...w.pos };
           existing.angle = w.angle;
+          existing.lengthPx = w.lengthPx;
+          existing.widthPx = w.widthPx;
           existing.birth = now;
           this.cue('wallPlaced');
         }

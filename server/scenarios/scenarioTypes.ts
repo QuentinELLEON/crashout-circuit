@@ -15,8 +15,8 @@ export type ScenarioEventKind =
   | 'itemStolen' | 'steerLeft' | 'steerRight' | 'driveMode' | 'pedalUsed' | 'paused' | 'resumed'
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'
-  | 'remotePlaced' | 'remoteMoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
-  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'wallPreviewRefused' | 'remoteArc';
+  | 'remotePlaced' | 'remoteMoved' | 'remoteRemoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
+  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc';
 
 /** Événement rejouable : un retour de jeu réel ou, à défaut, l'action d'un acteur simulé (champ `by`). */
 export interface ScenarioEvent {
@@ -54,7 +54,7 @@ export interface StepSetup {
   /** Ramassables forcés à ce type, mains vides. */
   pickup?: ItemKind;
   /** Les deux voitures tombent en panne, à réparer à deux ; `gapMs` décale la seconde panne. */
-  breakdown?: { gapMs: number; team?: Team };
+  breakdown?: { gapMs: number; team?: Team; fromTrackEdge?: true };
   /** Les voitures restent en panne en quittant l'étape (l'étape suivante les fait réparer). */
   keepBroken?: boolean;
   /** Retire murs, arcs, zones et pierres. */

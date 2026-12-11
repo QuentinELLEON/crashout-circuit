@@ -39,7 +39,7 @@ function arm(item: ItemKind): ScenarioStep {
 function useBoost(accessible: boolean): ScenarioStep {
   const placement: Need = accessible ? { event: 'remotePlaced', value: 'boost' } : { event: 'boostGate' };
   const text = accessible
-    ? 'Ouvrez Outils → Zone de boost. Tracez devant votre voiture sur la carte, puis confirmez.'
+    ? 'Tracez un segment en travers de la piste devant votre voiture. Relâchez pour poser le boost à cet angle. Un tracé court donne une zone plus courte.'
     : 'Posez deux doigts en travers de la piste, devant votre voiture.';
   return exercise('use-boost', 'Créer une zone de boost', text, [placement, { event: 'boostCrossed' }], {
     ...(!accessible && { demo: 'boost' as const }),
@@ -51,21 +51,22 @@ function useBoost(accessible: boolean): ScenarioStep {
 
 /** L'acteur, quand il tient le rôle pilote, maintient uniquement la clé du pilote. */
 function repair(): ScenarioStep {
-  return exercise('repair', 'Réparer ensemble', 'Maintenez Réparer en même temps que votre pilote jusqu’au redémarrage.',
-    [{ event: 'repairDone' }], {
-      demo: 'repair', setup: { breakdown: { gapMs: 0 } },
-      text: { pilot: 'Maintenez votre clé de réparation avec votre copilote.', copilot: 'Maintenez Réparer en même temps que votre pilote jusqu’au redémarrage.' },
+  return exercise('repair', 'Réparer ensemble', 'Après le choc au bord de la piste, maintenez Réparer avec votre pilote jusqu’au redémarrage.',
+    [{ event: 'carDisabled' }, { event: 'repairDone' }], {
+      demo: 'repair', setup: { breakdown: { gapMs: 0, fromTrackEdge: true } },
+      text: { pilot: 'Après le choc, maintenez votre clé de réparation avec votre copilote.',
+        copilot: 'Après le choc au bord de la piste, maintenez Réparer avec votre pilote jusqu’au redémarrage.' },
       actors: [{ who: 'pilot', action: 'repairPilot', until: 'repairDone' }],
       observe: ['Réaction au son, coordination et maintien des deux clés'],
     });
 }
 
 const mapObjects: ScenarioStep[] = [
-  exercise('place-wall', 'Poser un mur', 'Dans Outils → Mur, tracez un segment sur la carte, puis confirmez.',
+  exercise('place-wall', 'Poser un mur', 'Touchez Mur à droite. Tracez un segment et relâchez. Le mur suit le trait jusqu’à sa longueur maximale.',
     [{ event: 'remotePlaced', value: 1 }], { setup: { clear: true } }),
-  exercise('move-wall', 'Corriger et déplacer le mur', 'Essayez un emplacement sur la réserve ou au bord de la carte. Lisez le refus, puis déplacez le mur vers une zone valide et confirmez.',
-    [{ event: 'wallPreviewRefused' }, { event: 'remoteMoved', value: 1 }]),
-  exercise('make-arc', 'Relier deux piliers', 'Posez le Pilier 1, puis le Pilier 2 à proximité. Rapprochez-les si l’arc n’apparaît pas.',
+  exercise('remove-wall', 'Retirer le mur', 'Touchez directement le mur posé sur la carte pour le remettre dans la réserve. Le même geste permet de retirer un pilier.',
+    [{ event: 'remoteRemoved', value: 1 }]),
+  exercise('make-arc', 'Relier deux piliers', 'Touchez Pilier 1 à droite, puis placez-le sur la carte. Le Pilier 2 est prêt. Touchez près du premier pour créer l’arc.',
     [{ event: 'remoteArc' }]),
 ];
 
@@ -73,7 +74,7 @@ const mapObjects: ScenarioStep[] = [
 function tutorial(accessible: boolean): ScenarioDefinition {
   const shoot = accessible
     ? exercise('shoot', 'Tirer depuis la carte',
-      'Ouvrez Outils → Lance-pierre. Visez avec les commandes et confirmez, ou maintenez sur la carte, inclinez puis relâchez.',
+      'Le lance-pierre est prêt. Partez de la piste, du terrain ou de la marge. Glissez dans la direction du tir et relâchez.',
       [{ event: 'remotePlaced', value: 'slingshot' }, { event: 'stoneImpact' }], { guideStock: { item: 'slingshot', armed: true } })
     : exercise('shoot', 'Tirer entre table et téléphone',
       'Posez deux doigts sur la table. De l’autre main, prenez Tirer l’élastique sur le téléphone. Attendez la confirmation, tirez puis relâchez.',

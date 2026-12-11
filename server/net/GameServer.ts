@@ -192,15 +192,12 @@ export class GameServer {
 
   /** Reçoit les commandes authentifiées du poste et arbitre l'arrêt pédagogique. */
   private handleSeatedPlayer(client: ConnectedClient, seat: SeatId, msg: ClientMessage): void {
-    if (msg.type === 'ScenarioGuide') {
-      this.rules.scenario?.guideCommand(seat, msg);
-      return;
-    }
     if (msg.type === 'RemotePlacement') {
       this.handleRemotePlacement(client, seat, msg);
       return;
     }
-    if (this.state.scenario?.guide?.pausedAt !== undefined && !(msg.type === 'PadHold' && msg.on === false)
+    if (this.state.scenario?.guide?.pausedAt !== undefined && msg.type !== 'TangibleRemoved'
+      && !(msg.type === 'PadHold' && msg.on === false)
       && !this.rules.scenario?.resumeForInput(msg, seat)) return;
     if (msg.type === 'PhoneSlingshot') {
       const previous = this.state.hybridSlingshot?.pouch;
@@ -230,7 +227,8 @@ export class GameServer {
     const placed = target.kind === 'tangible' ? state.tangibles[target.id] : undefined;
     if (guide && placed?.status === 'parked') return;
     const moved = previous?.status === 'placed';
-    const samePose = placed && previous && placed.x === previous.x && placed.y === previous.y && placed.angle === previous.angle;
+    const samePose = placed && previous && placed.x === previous.x && placed.y === previous.y && placed.angle === previous.angle
+      && (placed.lengthPx ?? state.params.wallLengthPx) === (previous.lengthPx ?? state.params.wallLengthPx);
     if (!guide || !moved || !samePose) {
       rules.scenarioEvent({ kind: moved ? 'remoteMoved' : 'remotePlaced', team, seat, value: target.kind === 'tangible' ? target.id : target.kind });
     }

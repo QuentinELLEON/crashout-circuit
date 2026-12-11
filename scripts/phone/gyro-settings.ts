@@ -21,14 +21,18 @@ function phonePage(url: string, secureBaseUrls = ['https://192.168.1.5:3444']) {
   body.append(header, Object.assign(new TestElement(), { id: 'notice' }), screen);
   const window = Object.assign(new EventTarget(), { isSecureContext: url.startsWith('https:') });
   const stored = new Map<string, string>();
+  const navigations: string[] = [];
+  const browserLocation = (href: string | URL, base?: URL) => Object.assign(new URL(href, base), {
+    assign: (destination: string) => navigations.push(destination),
+  });
   Object.assign(globals, {
     document: Object.assign(new EventTarget(), {
       body, hidden: false, activeElement: null, createElement: () => new TestElement(),
       querySelector: (selector: string) => matching(body, el => el.id === selector.slice(1)),
     }),
-    window, WebSocket: TestSocket, location: new URL(url),
+    window, WebSocket: TestSocket, location: browserLocation(url),
     history: { replaceState: (_state: unknown, _title: string, next: string | URL) => {
-      globals.location = new URL(next, globals.location as URL);
+      globals.location = browserLocation(next, globals.location as URL);
     } },
     sessionStorage: {
       getItem: (key: string) => stored.get(key) ?? null,
@@ -39,7 +43,7 @@ function phonePage(url: string, secureBaseUrls = ['https://192.168.1.5:3444']) {
       room: 'ABCDE', localNetwork: true, secureBaseUrls,
     })),
   });
-  return { header, screen, window };
+  return { header, screen, window, navigations };
 }
 
 /** Confirme le même poste et diffuse son état de jeu. */
@@ -99,6 +103,8 @@ assert.equal(map.open, true);
 const inRace = openSettings(map.children[0]);
 const secureUrl = upgradeUrl(inRace);
 assert.equal(secureUrl.href, preparation.href, 'même reprise depuis la carte, sans bonus armé');
+matching(inRace, el => el.getAttribute('href') === secureUrl.href)!.dispatchEvent(new Event('click', { cancelable: true }));
+assert.deepEqual(http.navigations, [secureUrl.href], 'le clic depuis la carte ouvre la séance HTTPS dans le même onglet');
 state.phase = 'PAUSED';
 first.receive({ type: 'State', state, t: Date.now() });
 assert.equal(inRace.open, true, 'une mise à jour de la course ne ferme pas le menu');
@@ -109,9 +115,10 @@ state.phase = 'RACE';
 state.cars.B.heldItem = 'slingshot';
 state.cars.B.itemArmed = true;
 first.receive({ type: 'State', state, t: Date.now() });
-matching(map, el => el.textContent === 'Lance-pierre')!.dispatchEvent(new Event('click'));
 const precision = matching(map, el => el.children[0]?.textContent === 'Viser avec les commandes')!;
 assert.equal(precision.open, false);
+assert.equal(precision.hidden, false, 'le lance-pierre armé est sélectionné à la réception de l’état');
+precision.open = true;
 const shortcut = matching(map, el => el.textContent === 'Ouvrir les réglages du gyroscope')!;
 assert.equal(shortcut.hidden, false);
 assert.ok(matching(map, el => el.textContent.includes('Le gyroscope est bloqué en HTTP')));
@@ -132,9 +139,12 @@ assert.equal((globals.location as URL).hash, '');
 confirmSeat(second);
 const secureMap = matching(https.screen, el => el.className === 'placement-dialog')!;
 assert.equal(secureMap.open, true, 'retour sur la carte accessible après la confirmation du poste');
-matching(secureMap, el => el.textContent === 'Lance-pierre')!.dispatchEvent(new Event('click'));
+const securePrecision = matching(secureMap, el => el.children[0]?.textContent === 'Viser avec les commandes')!;
+assert.equal(securePrecision.hidden, false, 'la visée reprend avec le lance-pierre armé après la reconnexion');
+securePrecision.open = true;
 const secureShortcut = matching(secureMap, el => el.textContent === 'Ouvrir les réglages du gyroscope')!;
 assert.equal(secureShortcut.hidden, true, 'en HTTPS, un capteur absent ne redemande pas de changer de protocole');
+matching(secureMap, el => el.textContent === 'Activer l’inclinaison')!.dispatchEvent(new Event('click'));
 assert.ok(matching(secureMap, el => el.textContent.includes('Aucune mesure reçue du capteur')));
 checkDisabledUpgrade(openSettings(secureMap.children[0]), 'déjà en HTTPS');
 assert.ok(!second.sent.some(message => message.type === 'RemotePlacement'));

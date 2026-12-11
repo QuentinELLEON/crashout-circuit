@@ -11,11 +11,19 @@ export class GyroUpgrade {
   private readonly hint = document.createElement('p');
   private readonly certificate = document.createElement('a');
 
-  constructor() {
+  constructor(beforeNavigate?: () => void) {
     this.root.className = 'gyro-setup';
     this.root.hidden = true;
     this.link.className = 'menu-link';
     this.link.rel = 'noreferrer';
+    this.link.target = '_self';
+    this.link.addEventListener('click', event => {
+      const url = this.link.getAttribute('href');
+      if (!url || event.defaultPrevented) return;
+      event.preventDefault();
+      beforeNavigate?.();
+      location.assign(url);
+    });
     this.disabled.type = 'button';
     this.disabled.disabled = true;
     this.disabled.textContent = LABEL;
@@ -33,7 +41,7 @@ export class GyroUpgrade {
   updateCopilot(session: PhoneSession): void {
     const confirmed = session.canPlay && !session.pending;
     const url = confirmed ? session.secureJoinUrl : '';
-    const status = location.protocol === 'https:' ? 'La session est déjà en HTTPS. Sur la carte accessible, sélectionnez Lance-pierre pour activer l’inclinaison.'
+    const status = location.protocol === 'https:' ? 'La session est déjà en HTTPS. Sur la carte accessible, activez l’inclinaison dans « Viser avec les commandes ».'
       : !confirmed ? 'Le poste copilote doit être connecté pour passer en HTTPS.'
       : 'Aucune adresse HTTPS pour cette session. Demandez à l’hôte de lancer le jeu avec la commande npm run start:local.';
     this.update(url, LABEL, status);

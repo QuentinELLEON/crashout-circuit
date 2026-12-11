@@ -57,6 +57,7 @@ export class CopilotScreen {
     this.power = actionButton(POWER_LABEL, () => {
       const car = this.session.state?.cars[team];
       if (!car) return;
+      if (car.itemArmed && !audienceBoostReady(car, session.sync.now()) && this.placement.resumeBonus()) return;
       const previousVersion = car.itemArmVersion;
       const previousCharges = car.audience?.boostExpiries.length ?? 0;
       const previousBoostUntil = car.boostUntil;
@@ -97,7 +98,7 @@ export class CopilotScreen {
     this.scenario = new ScenarioPanel(team, 'copilot', msg => session.send(msg));
     const scenarioHome = document.createElement('div');
     scenarioHome.append(this.scenario.root);
-    this.placement = new AccessiblePlacement(session, seat, station, stationHome, this.scenario.root, scenarioHome);
+    this.placement = new AccessiblePlacement(session, seat, station, stationHome, this.scenario.root, scenarioHome, this.action);
     this.sling = new SlingshotPull(session);
     this.menu = copilotMenu(this.placement.modeControl, this.gyroSetup.root, this.tangibles.root);
     const header = document.createElement('header');
@@ -120,17 +121,19 @@ export class CopilotScreen {
     const frozen = tutorial?.pausedAt !== undefined, guided = tutorial?.seat === this.seat;
     const canPlay = inRace && (!tutorial || !state.scenario?.finished);
     const canArm = canPlay && (!frozen || (guided && step?.startsWith('arm-')));
-    const canRepair = canPlay && (!frozen || (guided && step === 'repair'));
+    const guidedRepair = guided && step === 'repair';
+    const canRepair = canPlay && (!frozen || guidedRepair) && (!guidedRepair || car.disabled);
     this.action.update(state, canPlay);
     const armed = armedPickup(state);
     const now = this.session.sync.now();
-    const audienceBoost = !!car.audience?.boostExpiries.length && !car.disabled
-      && car.respawnUntil <= now && car.boostUntil <= now;
+    const audienceBoost = audienceBoostReady(car, now);
     const inkReady = car.heldItem === 'ink';
-    const powerBlocked = !canArm || !!state.tangiblePlacement || this.action.waiting
-      || (!audienceBoost && !inkReady && (!!armed || !car.heldItem));
+    const resumeBonus = !!state.seats[this.seat]?.accessible && armed?.team === team && !inkReady && !audienceBoost;
+    const canUsePower = resumeBonus ? canPlay : canArm && (audienceBoost || inkReady || !!car.heldItem && !armed);
+    const powerBlocked = !canUsePower || !!state.tangiblePlacement || this.action.waiting;
     this.power.disabled = powerBlocked;
-    const powerLabel = audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
+    const powerLabel = resumeBonus ? 'POWER · Reprendre le bonus armé'
+      : audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
     if (this.power.getAttribute('aria-label') !== powerLabel) this.power.setAttribute('aria-label', powerLabel);
     const item = car.heldItem ? ITEM_LABEL[car.heldItem] : 'Réserve vide';
     const stock = car.itemArmed ? `${item} armé` : car.heldItem ? `${item} en stock` : item;
@@ -244,6 +247,11 @@ export class CopilotScreen {
 
   /** Redessine depuis le dernier état serveur. */
   private refresh = (): void => { if (this.session.state) this.update(this.session.state); };
+}
+
+/** Le boost du public est prioritaire lorsque POWER peut le déclencher. */
+function audienceBoostReady(car: Car, now: number): boolean {
+  return !!car.audience?.boostExpiries.length && !car.disabled && car.respawnUntil <= now && car.boostUntil <= now;
 }
 
 /** Ajoute le libellé sous le pictogramme hérité de la table. */

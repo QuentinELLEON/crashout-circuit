@@ -9,8 +9,6 @@ import { shiftRaceTime } from '../../rules/session/sessionControl.js';
 import { giveStock, startPresetRace } from '../stepSetup.js';
 import type { ScenarioEventKind, ScenarioStep } from '../scenarioTypes.js';
 
-type GuideCommand = Extract<ClientMessage, { type: 'ScenarioGuide' }>;
-
 /** Gère le poste guidé sans faire entrer la course en phase PAUSED. */
 export class CopilotGuide {
   private previousAccessibility?: boolean;
@@ -77,12 +75,6 @@ export class CopilotGuide {
     }
   }
 
-  /** La consigne appartient au téléphone désigné et à l'étape affichée. */
-  accepts(seat: SeatId, msg: GuideCommand, step: string): boolean {
-    const state = this.rules.state;
-    return seat === this.data.seat && state.seats[seat].connected && msg.step === step && state.phase === 'RACE';
-  }
-
   /** Autorise le geste de la consigne en cours, même pendant l'arrêt pédagogique. */
   expects(step: ScenarioStep, msg: ClientMessage, seat?: SeatId): boolean {
     if (!this.connected) return false;
@@ -94,6 +86,7 @@ export class CopilotGuide {
       case 'BoostGate': return !seat && msg.team === this.team && has('boostGate');
       case 'SlingshotFork': return !seat && msg.anchors !== null && msg.team === this.team && has('hybridShot');
       case 'RemotePlacement': return seat === this.data.seat && this.expectsPlacement(step, msg.target);
+      case 'TangibleRemoved': return seat === this.data.seat && has('remoteRemoved', msg.id);
       default: return false;
     }
   }

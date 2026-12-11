@@ -191,6 +191,8 @@ function checkTangibleControls(): void {
   actions[0].dispatchEvent(new Event('click'));
   assert.equal(socket.sent.at(-1)?.type, 'TangibleControl');
   assert.equal(socket.sent.at(-1)?.id, 1);
+  state.tangibles[1].active = true;
+  snapshot();
 }
 
 /** Vérifie l'ouverture de la carte et une pose utilisable au clavier depuis le curseur. */
@@ -223,12 +225,15 @@ function checkAccessiblePlacement(): void {
   assert.ok(dialog.children.some(child => child.className === 'copilot-station'));
 
   const tools = matching(dialog, child => child.children.some(button => button.textContent === 'Mur'))!;
+  assert.deepEqual(tools.children.map(button => button.textContent), ['Mur', 'Pilier 1', 'Pilier 2']);
   tools.children.find(element => element.textContent === 'Mur')!.dispatchEvent(new Event('click'));
-  const precision = dialog.children.find(child => child.children[0]?.textContent === 'Viser avec les commandes')!;
+  const precision = matching(dialog, child => child.children[0]?.textContent === 'Viser avec les commandes')!;
+  precision.open = true;
+  precision.dispatchEvent(new Event('toggle'));
   const position = precision.children[1].children[1] as TestElement & { value: string };
   position.value = '50';
   position.dispatchEvent(new Event('input'));
-  const actions = dialog.children.find(child => child.children.some(button => button.textContent === 'Confirmer'))!;
+  const actions = matching(dialog, child => child.children.some(button => button.textContent === 'Confirmer'))!;
   assert.equal(actions.children[0].disabled, false);
   actions.children[0].focus();
   actions.children[0].dispatchEvent(new Event('click'));
@@ -238,10 +243,16 @@ function checkAccessiblePlacement(): void {
   socket.receive({ type: 'RemotePlacementResult', requestId: sent.requestId, ok: true });
   assert.ok(matching(dialog, child => child.textContent.includes('Action confirmée')));
   assert.equal(document.activeElement?.textContent, 'Mur');
-  state.cars.A.heldItem = 'slingshot';
+  state.cars.A.heldItem = 'boost';
   state.cars.A.itemArmed = true;
+  state.cars.A.itemArmVersion++;
   snapshot();
-  tools.children.find(element => element.textContent === 'Lance-pierre')!.dispatchEvent(new Event('click'));
+  assert.match(matching(dialog, child => child.className === 'placement-instruction')!.textContent, /zone de boost/);
+  assert.equal(precision.hidden, false, 'le boost armé devient actif sans choix supplémentaire');
+  state.cars.A.heldItem = 'slingshot';
+  state.cars.A.itemArmVersion++;
+  snapshot();
+  assert.match(matching(dialog, child => child.className === 'placement-instruction')!.textContent, /direction du tir/);
   assert.equal(actions.children[0].hidden, true, 'le geste au lance-pierre ne propose pas de bouton de confirmation');
   precision.open = true;
   precision.dispatchEvent(new Event('toggle'));
@@ -272,11 +283,13 @@ function checkGuideOnMap(): void {
   const panel = matching(dialog, el => el.className === 'scenario-panel')!;
   const wall = matching(dialog, el => el.textContent === 'Mur')!;
   assert.equal(panel.hidden, false);
-  assert.ok(matching(panel, el => el.textContent.includes('tracez un segment')));
+  assert.ok(matching(panel, el => el.textContent.toLowerCase().includes('tracez un segment')));
   assert.equal(matching(panel, el => el.textContent === 'Essayer'), undefined);
   assert.equal(wall.disabled, false);
   wall.dispatchEvent(new Event('click'));
   const precision = matching(dialog, el => el.children[0]?.textContent === 'Viser avec les commandes')!;
+  precision.open = true;
+  precision.dispatchEvent(new Event('toggle'));
   const position = precision.children[1].children[1] as TestElement & { value: string };
   position.value = '50';
   position.dispatchEvent(new Event('input'));

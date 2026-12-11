@@ -164,12 +164,12 @@ export function down(ozMap: OzMap, e: PointerEvent): void {
   let hit: { id: number; t: Tangible; rotate: boolean } | null = null;
   for (const [id, t] of candidates) {
     if (t.kind !== 'wall') continue;
-    const [, b] = wallEndpoints({ x: t.x * s.params.logicalWidth, y: t.y * s.params.logicalHeight }, t.angle, s.params.wallLengthPx);
+    const [, b] = wallEndpoints({ x: t.x * s.params.logicalWidth, y: t.y * s.params.logicalHeight }, t.angle, t.lengthPx ?? s.params.wallLengthPx);
     if (Math.hypot(p.x - b.x, p.y - b.y) <= radius) { hit = { id, t, rotate: true }; break; }
   }
   if (!hit) for (const [id, t] of candidates) {
     const center = { x: t.x * s.params.logicalWidth, y: t.y * s.params.logicalHeight };
-    const ends = wallEndpoints(center, t.angle, s.params.wallLengthPx);
+    const ends = wallEndpoints(center, t.angle, t.lengthPx ?? s.params.wallLengthPx);
     const distance = t.kind === 'wall' ? distToSegment(p, ...ends) : Math.hypot(p.x - center.x, p.y - center.y);
     if (distance <= radius) { hit = { id, t, rotate: false }; break; }
   }
@@ -180,7 +180,7 @@ export function down(ozMap: OzMap, e: PointerEvent): void {
   ozMap.h.onDragStart();
   ozMap.drag = {
     pointer: e.pointerId, id, mode: hit.rotate ? 'rotate' : 'move',
-    anchor: wallEndpoints(center, t.angle, s.params.wallLengthPx)[0],
+    anchor: wallEndpoints(center, t.angle, t.lengthPx ?? s.params.wallLengthPx)[0],
     offset: { x: p.x - center.x, y: p.y - center.y }, pose: { x: t.x, y: t.y, angle: t.angle }
   };
   ozMap.canvas.setPointerCapture(e.pointerId);
@@ -210,7 +210,7 @@ export function move(ozMap: OzMap, e: PointerEvent): void {
       let over = false;
       for (const [, t] of candidates) {
         const center = { x: t.x * W, y: t.y * H };
-        const ends = wallEndpoints(center, t.angle, s.params.wallLengthPx);
+        const ends = wallEndpoints(center, t.angle, t.lengthPx ?? s.params.wallLengthPx);
         const distance = t.kind === 'wall' ? distToSegment(p, ...ends) : Math.hypot(p.x - center.x, p.y - center.y);
         if (distance <= 24 * unit) { over = true; break; }
       }
@@ -224,7 +224,8 @@ export function move(ozMap: OzMap, e: PointerEvent): void {
     if(Math.hypot(e.clientX-ozMap.downClientPos.x,e.clientY-ozMap.downClientPos.y)<=(e.pointerType==='touch'?10:3))return;
     d.moved=true;
   }
-  const logical = d.mode !== 'move' ? rotateWall(d.anchor, p, s.params.wallLengthPx)
+  const length = d.mode === 'place' ? s.params.wallLengthPx : s.tangibles[d.id]?.lengthPx ?? s.params.wallLengthPx;
+  const logical = d.mode !== 'move' ? rotateWall(d.anchor, p, length)
     : { x: p.x - d.offset.x, y: p.y - d.offset.y, angle: d.pose.angle };
   if (!logical) return;
   const pose = { x: logical.x / s.params.logicalWidth, y: logical.y / s.params.logicalHeight, angle: logical.angle };
@@ -241,7 +242,8 @@ function tangibleAt(ozMap: OzMap, p: Vec2): TangibleId | null {
   let hit: TangibleId|null=null,best=Infinity;
   for(const [id,t] of ozMap.visibleTangibles())if(t.status==='placed'||t.status==='parked'){
     const center={x:t.x*s.params.logicalWidth,y:t.y*s.params.logicalHeight};
-    const distance=t.kind==='wall'?distToSegment(p,...wallEndpoints(center,t.angle,s.params.wallLengthPx)):Math.hypot(p.x-center.x,p.y-center.y);
+    const distance = t.kind === 'wall' ? distToSegment(p, ...wallEndpoints(center, t.angle, t.lengthPx ?? s.params.wallLengthPx))
+      : Math.hypot(p.x - center.x, p.y - center.y);
     if(distance<=Math.max(radius,s.params.pylonBasePx/2)&&distance<best){hit=id as TangibleId;best=distance;}
   }
   return hit;

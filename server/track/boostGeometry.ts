@@ -9,6 +9,11 @@ import { closestOnSegment, dist, nearestOnTrack, segmentsIntersect } from '../ge
 export const BOOST_DEPTH = 60;
 export const BOOST_MIN_WIDTH = 110;
 
+/** Longueur maximale du boost tracé au téléphone. */
+export function remoteBoostWidth(params: { boostLenMinPx: number; boostLenMaxPx: number }): number {
+  return Math.min(params.boostLenMaxPx, Math.max(140, BOOST_MIN_WIDTH, params.boostLenMinPx));
+}
+
 /** Aligne la zone d’accélération sur la branche de piste la plus cohérente avec les contacts. */
 export function orientBoostGate(a: Vec2, b: Vec2, track: TrackGeometry | null) {
   const mid = { x: (a.x+b.x)/2, y: (a.y+b.y)/2 }, gap = dist(a,b), length = Math.max(BOOST_MIN_WIDTH,gap);
@@ -32,6 +37,18 @@ export function orientBoostGate(a: Vec2, b: Vec2, track: TrackGeometry | null) {
   const across={x:forward.y,y:-forward.x};
   return { a:{x:mid.x-across.x*length/2,y:mid.y-across.y*length/2},
     b:{x:mid.x+across.x*length/2,y:mid.y+across.y*length/2},dir:forward,depth:BOOST_DEPTH };
+}
+
+/** Garde le segment tracé et choisit sa normale dans le sens local de la course. */
+export function orientTracedBoostGate(a: Vec2, b: Vec2, track: TrackGeometry) {
+  const { dir: forward, depth } = orientBoostGate(a, b, track);
+  const length = dist(a, b);
+  const normal = { x: (a.y - b.y) / length, y: (b.x - a.x) / length };
+  const alignment = normal.x * forward.x + normal.y * forward.y;
+  const reverse = Math.abs(alignment) < 1e-8
+    ? normal.y < -1e-8 || Math.abs(normal.y) < 1e-8 && normal.x < 0
+    : alignment < 0;
+  return reverse ? { a: b, b: a, dir: { x: -normal.x, y: -normal.y }, depth } : { a, b, dir: normal, depth };
 }
 
 /** Calcule les axes et les dimensions de la zone pour le dessin et les tests de traversée. */

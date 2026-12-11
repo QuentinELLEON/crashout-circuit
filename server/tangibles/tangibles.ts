@@ -39,7 +39,7 @@ export function validTangiblePose(kind: Tangible['kind'], pose: TangiblePose, p:
   const margin = Math.max(p.wallLengthPx, 200);
   if (at.x < -margin || at.x > p.logicalWidth + margin || at.y < -margin || at.y > p.logicalHeight + margin) return false;
 
-  const length = kind === 'wall' ? p.wallLengthPx : p.pylonBasePx;
+  const length = kind === 'wall' ? pose.lengthPx ?? p.wallLengthPx : p.pylonBasePx;
   const width = kind === 'wall' ? p.wallWidthPx : p.pylonBasePx;
   const corners = wallCorners(at, pose.angle, length, width);
   if (insidePanel(at, 0, panels) || corners.some(/* Signale un coin du tangible qui empiète sur un poste joueur. */ v => insidePanel(v, 0, panels))) return false;

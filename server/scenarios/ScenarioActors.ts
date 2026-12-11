@@ -193,6 +193,11 @@ export class ScenarioActors {
     const { rules } = this.engine, s = rules.state, track = s.track;
     if (!track || s.phase !== 'RACE' || rules.now < s.sessionStartAt) return;
     for (const team of TEAMS) {
+      if (this.engine.drivesToEdge(team)) {
+        rules.inputs[team] = { throttle: 1, steer: 0 };
+        rules.lastPilotInputAt[team] = rules.now;
+        continue;
+      }
       const seat = s.seats[`${team}-pilot`];
       const lost = seat.taken && !seat.connected;
       if (!lost && (this.engine.mode !== 'demo' || this.engine.isHuman(team, 'pilot'))) continue;

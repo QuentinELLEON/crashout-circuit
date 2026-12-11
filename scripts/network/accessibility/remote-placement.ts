@@ -4,14 +4,15 @@
  */
 import assert from 'node:assert/strict';
 import { socketFixture, until } from '../socketFixture.js';
-import { transverseAngle } from '../../../client-phone/copilot/placement/placementInput.js';
+import { bearing, transverseAngle } from '../../../client-phone/copilot/placement/placementInput.js';
+import { dist } from '../../../server/geometry.js';
 import type { RemotePlacementTarget } from '../../../server/types.js';
 
 const fixture = await socketFixture();
 const { game, client } = fixture;
 type Player = Awaited<ReturnType<typeof client>>;
 const state = game.getState();
-const wall: RemotePlacementTarget = { kind: 'tangible', id: 1, pos: { x: 900, y: 530 }, angle: 45 };
+const wall = { kind: 'tangible', id: 1, pos: { x: 900, y: 530 }, angle: 45 } as const;
 let requestId = 0;
 
 /** Envoie une pose et récupère sa réponse privée. */
@@ -31,11 +32,21 @@ async function checkTangibles(copilot: Player, oz: Player): Promise<void> {
   assert.equal(state.walls.length, 1);
   assert.equal(state.walls[0].lengthPx, state.params.wallLengthPx);
   assert.ok(Math.abs(state.walls[0].angle - 45) < 1e-6);
+  const short = state.params.wallLengthPx / 2;
+  assert.equal(await place(copilot, { ...wall, lengthPx: short }), 'ok');
+  assert.equal(state.walls[0].lengthPx, short);
+  assert.equal(await place(copilot, { ...wall, pos: { x: 4, y: 500 }, angle: 0, lengthPx: short }), 'outside-table');
+  assert.equal(state.walls[0].lengthPx, short, 'le refus conserve la longueur du mur déjà posé');
   assert.equal(await place(copilot, { ...wall, pos: { x: -1, y: 500 } }), 'outside-table');
   assert.equal(state.walls.length, 1, 'un échec conserve le mur déjà posé');
   assert.equal(await place(copilot, { kind: 'tangible', id: 2, pos: { x: 850, y: 630 }, angle: 0 }), 'ok');
   assert.equal(await place(copilot, { kind: 'tangible', id: 3, pos: { x: 1050, y: 630 }, angle: 0 }), 'ok');
   assert.equal(state.arcs.length, 1);
+  copilot.send({ type: 'TangibleRemoved', id: 2 });
+  await copilot.flush();
+  assert.equal(state.tangibles[2].status, 'parked');
+  assert.equal(state.tangibles[3].status, 'placed');
+  assert.equal(state.arcs.length, 0, 'le retrait d’un pilier coupe la liaison');
 
   oz.send({ type: 'TangiblePrepare', id: 2 });
   await oz.flush();
@@ -51,14 +62,17 @@ async function checkTangibles(copilot: Player, oz: Player): Promise<void> {
 async function checkBonuses(copilot: Player): Promise<void> {
   const track = state.track!;
   const pos = track.centerline.find(({ x, y }) => x > 310 && x < 1600 && y > 310 && y < 900)!;
-  const angle = transverseAngle(track, pos);
+  const angle = transverseAngle(track, pos) + 32;
   state.cars.A.heldItem = 'boost';
-  const boost = { kind: 'boost', pos, angle, width: 140, arm: { team: 'A', version: 1 } } as const;
+  const boost = { kind: 'boost', pos, angle, width: 80, arm: { team: 'A', version: 1 } } as const;
   assert.equal(await place(copilot, boost), 'not-armed');
   copilot.send({ type: 'Power' });
   await copilot.flush();
   assert.equal(await place(copilot, boost), 'ok');
   assert.equal(state.boostGates[0].team, 'A');
+  const { a, b } = state.boostGates[0];
+  assert.ok(Math.abs(Math.sin((bearing(a, b) - angle) * Math.PI / 180)) < 1e-6, 'la pose garde l’angle du tracé');
+  assert.ok(Math.abs(dist(a, b) - boost.width) < 1e-6, 'le boost tactile accepte un tracé sous le minimum de la table');
   assert.equal(state.cars.A.heldItem, null);
   assert.equal(await place(copilot, boost), 'not-armed');
 

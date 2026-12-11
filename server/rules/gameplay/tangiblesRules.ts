@@ -101,13 +101,14 @@ export function onTangibleMoved(rules: GameRules, msg: TangibleMovedMsg): void {
   if (!definition || !['READY', 'RACE', 'PAUSED'].includes(rules.state.phase)
     || ![msg.x, msg.y, msg.angle].every(Number.isFinite) || msg.x<0 || msg.x>1 || msg.y<0 || msg.y>1
     || (msg.active !== undefined && typeof msg.active !== 'boolean')) return;
-  if (!validTangiblePose(definition.kind, msg, config, tablePanels(rules.state))) return;
   const old = rules.state.tangibles[id];
   const { x, y } = msg, angle = ((msg.angle % 360) + 360) % 360;
   const parked=inTangibleDepot({x:x*config.logicalWidth,y:y*config.logicalHeight});
   const active = parked ? false : msg.active ?? (old?.status==='placed'?old.active:true);
-  const placementOrigin = { x, y, angle };
-  rules.state.tangibles[id] = { x, y, angle, active, kind: definition.kind, team: null,
+  const lengthPx = definition.kind === 'wall' && old?.status === 'placed' && !parked ? old.lengthPx : undefined;
+  const placementOrigin = { x, y, angle, ...(lengthPx !== undefined && { lengthPx }) };
+  if (!validTangiblePose(definition.kind, placementOrigin, config, tablePanels(rules.state))) return;
+  rules.state.tangibles[id] = { ...placementOrigin, active, kind: definition.kind, team: null,
     dockTeam: null, status: parked?'parked':'placed', placementOrigin };
   rules.tangibleLog.push({ t: rules.now, type: 'TangibleMoved', id, x, y, angle, active });
   rebuildTangibles(rules);
@@ -134,7 +135,8 @@ export function rebuildTangibles(rules: GameRules): void {
   const px = (t: { x: number; y: number }): Vec2 => ({ x: t.x * config.logicalWidth, y: t.y * config.logicalHeight });
   const wall = s.tangibles[1];
   if (wall?.active && wall.status === 'placed') s.walls.push({ id: 'wall-1', team: null, pos: px(wall), angle: wall.angle,
-    lengthPx: config.wallLengthPx, widthPx: config.wallWidthPx, tolerancePx: config.tangibleTolerancePx, disabledUntil: oldDisabled.get('wall-1') ?? 0 });
+    lengthPx: wall.lengthPx ?? config.wallLengthPx, widthPx: config.wallWidthPx,
+    tolerancePx: config.tangibleTolerancePx, disabledUntil: oldDisabled.get('wall-1') ?? 0 });
   const arc = tangibleArc(s.tangibles, config);
   if (arc) s.arcs.push({ ...arc, disabledUntil: oldDisabled.get(arc.id) ?? 0 });
   rules.tutorial?.onTangibles();

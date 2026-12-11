@@ -11,7 +11,6 @@ import { scenarioLogCsv, type ScenarioLogEntry, type ScenarioLogKind } from './s
 import { applySetup, keepViolated, leaveSetup, giveStock, startPresetRace } from './stepSetup.js';
 import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, ScenarioStep } from './scenarioTypes.js';
 import { CopilotGuide } from './copilot/CopilotGuide.js';
-import { prepareRemotePlacement } from '../rules/gameplay/remotePlacementGeometry.js';
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
 const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'stoneImpact', 'boostGate', 'boostHit',
@@ -115,7 +114,18 @@ export class ScenarioEngine {
 
   /** Transmet un retour de jeu existant ; les autres sont ignorés. */
   onFeedback(kind: string, team: Team, item?: ItemKind): void {
+    const crash = kind === 'carDisabled' && this.drivesToEdge(team);
     if (FEEDBACK_EVENTS.has(kind)) this.emit({ kind: kind as ScenarioEventKind, team, ...(this.guide && item && { value: item }) });
+    if (crash) {
+      this.pauseGuide();
+      this.actors.schedule(this.step?.actors);
+    }
+  }
+
+  /** Réserve la sortie de piste dommageable à l’approche du bord dans l’exercice de réparation. */
+  drivesToEdge(team: Team): boolean {
+    return this.entered && this.guide?.team === team && this.step?.setup?.breakdown?.fromTrackEdge === true
+      && !this.needDone(team, 'carDisabled');
   }
 
   /** Reconnaît les essais de direction et de pédale du pilote. */
@@ -221,8 +231,8 @@ export class ScenarioEngine {
     this.run(() => applySetup(this.rules, this.setupFor(step) ?? {}, (ms, run) => this.after(ms, run)));
     if (this.step !== step) return;
     if (step.guideStock) this.run(() => this.guide?.ensureStock(step.guideStock!));
-    if (step.pauseBefore) this.pauseGuide();
-    this.actors.schedule(step.actors);
+    if (step.pauseBefore && !step.setup?.breakdown?.fromTrackEdge) this.pauseGuide();
+    if (!step.setup?.breakdown?.fromTrackEdge) this.actors.schedule(step.actors);
     if (step.question) this.sc.question = { ...step.question };
     this.rules.host.broadcastFull();
     // Quand les deux équipes doivent valider, celle sans attente propre à cette étape est validée d'emblée.
@@ -260,19 +270,6 @@ export class ScenarioEngine {
     if (!this.entered || !step || !this.guide?.expects(step, msg, seat)) return false;
     this.resumeGuide();
     return true;
-  }
-
-  /** Valide un aperçu de mur refusé sur la carte, sans tenter la pose. */
-  guideCommand(seat: SeatId, msg: Extract<ClientMessage, { type: 'ScenarioGuide' }>): void {
-    const guide = this.guide, step = this.step;
-    if (!step || !this.entered || !guide?.accepts(seat, msg, step.id)) return;
-    if (msg.action !== 'wallPreview' || !step.needs.some(need => need.event === 'wallPreviewRefused')
-      || msg.target?.kind !== 'tangible' || msg.target.id !== 1) return;
-    const preview = prepareRemotePlacement(this.rules.state, msg.target);
-    if ('reason' in preview && (preview.reason === 'blocked-zone' || preview.reason === 'outside-table')) {
-      this.resumeGuide();
-      this.emit({ kind: 'wallPreviewRefused', seat, team: guide.team, value: preview.reason });
-    }
   }
 
   /** Amène la partie dans la phase voulue quand aucun humain n'a à la jouer. */

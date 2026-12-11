@@ -45,6 +45,7 @@ export interface TangiblePlacementRequest { id: TangibleId; token: number; expir
 /** Conserve la pose et l’activation d’un objet réel indépendamment des effets qu’il produit. */
 export interface Tangible {
   x: number; y: number; angle: number; // normalized position, angle in degrees
+  lengthPx?: number; // longueur d'un mur tracé sur téléphone
   kind: 'wall' | 'pylon';
   team: Team | null;
   active: boolean;

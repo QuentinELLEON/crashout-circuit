@@ -2,9 +2,9 @@
  * Convertit le tracé et les commandes de précision en positions logiques sur la carte.
  * Liens : AccessiblePlacement.ts, server/rules/gameplay/remotePlacementGeometry.ts.
  */
-import type { GameParams, TrackGeometry, Vec2 } from '../../../server/types.js';
+import type { GameState, RemotePlacementTarget, TrackGeometry, Vec2 } from '../../../server/types.js';
+import type { TangibleId } from '../../../server/tangibles/tangibles.js';
 import { dist, nearestOnTrack, trackTangent } from '../../../server/geometry.js';
-import { BOOST_MIN_WIDTH } from '../../../server/track/boostGeometry.js';
 
 /** Renvoie l'angle de la direction indiquée sur la carte. */
 export function bearing(from: Vec2, to: Vec2): number {
@@ -14,9 +14,36 @@ export function bearing(from: Vec2, to: Vec2): number {
 /** Ramène un angle dans un tour complet. */
 export function wrapDegrees(angle: number): number { return ((angle % 360) + 360) % 360; }
 
-/** Respecte la largeur de zone minimale et la longueur maximale du geste physique. */
-export function boostWidth(width: number, params: GameParams): number {
-  return Math.min(params.boostLenMaxPx, Math.max(BOOST_MIN_WIDTH, params.boostLenMinPx, width));
+/** Identifie les objets qui se posent avec un tracé à un doigt. */
+export function usesTrace(target: RemotePlacementTarget): boolean {
+  return target.kind === 'boost' || (target.kind === 'tangible' && target.id === 1);
+}
+
+/** Cherche l'objet visible le plus proche dans une zone de contact adaptée au zoom. */
+export function touchedTangible(state: GameState, point: Vec2, worldPerPixel: number): TangibleId | undefined {
+  const { logicalWidth, logicalHeight, wallWidthPx } = state.params;
+  const minRadius = 18 * worldPerPixel;
+  let touched: TangibleId | undefined, nearest = Infinity;
+  const wall = state.walls.find(item => item.id === 'wall-1');
+  if (state.tangibles[1]?.status === 'placed' && wall) {
+    const radians = wall.angle * Math.PI / 180;
+    const dx = point.x - wall.pos.x, dy = point.y - wall.pos.y;
+    const x = Math.abs(dx * Math.cos(radians) + dy * Math.sin(radians));
+    const y = Math.abs(-dx * Math.sin(radians) + dy * Math.cos(radians));
+    const halfWidth = (wall.widthPx ?? wallWidthPx) / 2;
+    const distance = Math.hypot(Math.max(0, x - wall.lengthPx / 2), Math.max(0, y - halfWidth));
+    if (distance <= Math.max(0, minRadius - halfWidth)) { touched = 1; nearest = distance; }
+  }
+  for (const id of [2, 3] as const) {
+    const pylon = state.tangibles[id];
+    if (pylon?.status !== 'placed') continue;
+    const distance = Math.hypot(point.x - pylon.x * logicalWidth, point.y - pylon.y * logicalHeight);
+    if (distance <= Math.max(minRadius, 15) && (distance < nearest || touched === 1 && distance <= 15)) {
+      nearest = distance;
+      touched = id;
+    }
+  }
+  return touched;
 }
 
 /** Conserve le centre et la direction du tracé. Le mur gardera sa longueur réglementaire. */

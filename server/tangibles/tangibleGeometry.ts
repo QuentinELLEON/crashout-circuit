@@ -6,7 +6,7 @@
 import type { Vec2 } from '../types.js';
 
 /** Décrit le centre normalisé et l’angle d’un tangible sur la table. */
-export interface TangiblePose { x: number; y: number; angle: number }
+export interface TangiblePose { x: number; y: number; angle: number; lengthPx?: number }
 /** Regroupe les dimensions de table, de mur et de socle nécessaires à la validation géométrique. */
 export interface TangibleDimensions {
   logicalWidth: number; logicalHeight: number; wallLengthPx: number; wallWidthPx: number;

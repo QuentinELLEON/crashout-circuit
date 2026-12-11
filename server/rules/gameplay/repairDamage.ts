@@ -102,7 +102,8 @@ export function fallOffTrack(rules: GameRules, team: Team, now: number): void {
   const car = rules.state.cars[team];
   if (car.disabled) return;
   interruptAudienceChallenge(car);
-  if (rules.state.testMode.invincible || rules.state.tutorial || rules.state.scenario?.guide) {
+  const guidedCrash = rules.scenario?.drivesToEdge(team);
+  if (!guidedCrash && (rules.state.testMode.invincible || rules.state.tutorial || rules.state.scenario?.guide)) {
     // Invincible: the fall costs nothing, the car is simply put back on the track
     respawnAtCheckpoint(rules, car);
     rules.host.feedback('fall', car.pos.x, car.pos.y, team);

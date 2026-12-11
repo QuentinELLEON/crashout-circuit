@@ -4,10 +4,23 @@
  */
 import type { GameState, RemotePlacementTarget, Vec2 } from '../../../server/types.js';
 import type { PreparedPlacement } from '../../../server/rules/gameplay/remotePlacementGeometry.js';
-import { wallCorners } from '../../../server/tangibles/tangibleGeometry.js';
+import { wallCorners, wallEndpoints } from '../../../server/tangibles/tangibleGeometry.js';
 import { toScreen, type MapCamera } from '../../../client-shared/raceMap/camera2d.js';
 
 type Ctx = CanvasRenderingContext2D;
+
+/** Dessine la droite du point de départ au doigt au-dessus de la carte. */
+export function drawPlacementTrace(ctx: Ctx, camera: MapCamera, trace: [Vec2, Vec2], dpr: number): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = '#101415';
+  ctx.lineWidth = 6 * dpr;
+  drawPath(ctx, camera, trace);
+  ctx.strokeStyle = '#79e1e6';
+  ctx.lineWidth = 3 * dpr;
+  drawPath(ctx, camera, trace);
+  ctx.restore();
+}
 
 /** Dessine l'emprise et un repère de validation lisible aussi par sa forme. */
 export function drawPlacementPreview(ctx: Ctx, camera: MapCamera, state: GameState, target: RemotePlacementTarget,
@@ -19,14 +32,13 @@ export function drawPlacementPreview(ctx: Ctx, camera: MapCamera, state: GameSta
   ctx.lineWidth = 2 * dpr;
   let marker = target.pos;
   if (target.kind === 'tangible') {
-    const length = target.id === 1 ? state.params.wallLengthPx : state.params.pylonBasePx;
-    const width = target.id === 1 ? state.params.wallWidthPx : state.params.pylonBasePx;
-    const angle = target.id === 1 ? target.angle : 0;
-    drawPath(ctx, camera, wallCorners(target.pos, angle, length, width), true);
+    if (target.id === 1) {
+      drawPath(ctx, camera, wallEndpoints(target.pos, target.angle, target.lengthPx ?? state.params.wallLengthPx));
+    } else {
+      drawPath(ctx, camera, wallCorners(target.pos, 0, state.params.pylonBasePx, state.params.pylonBasePx), true);
+    }
   } else if (valid && preview.kind === 'boost') {
-    const { a, b, dir, depth } = preview.gate;
-    const advance = (point: Vec2): Vec2 => ({ x: point.x + dir.x * depth, y: point.y + dir.y * depth });
-    drawPath(ctx, camera, [a, b, advance(b), advance(a)], true);
+    drawPath(ctx, camera, [preview.gate.a, preview.gate.b]);
   } else if (target.kind === 'slingshot') {
     if (valid && preview.kind === 'slingshot') {
       drawShot(ctx, camera, preview, state.params.stoneRadiusPx, dpr);
