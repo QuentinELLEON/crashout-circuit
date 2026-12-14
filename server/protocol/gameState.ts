@@ -31,8 +31,8 @@ export interface Seat {
 export type SeatDevice = 'table' | 'phone' | 'wiimote';
 /** Nomme les écrans et les états de session partagés par les clients. */
 export type Phase = 'LOBBY' | 'SETUP' | 'MAP' | 'READY' | 'RACE' | 'PAUSED' | 'RESULT';
-/** Distingue les deux bonus ramassables du jeu. */
-export type ItemKind = 'slingshot' | 'boost';
+/** Distingue les bonus ramassables du jeu : lance-pierre, accélération et tache d'encre (sabotage du pilote adverse). */
+export type ItemKind = 'slingshot' | 'boost' | 'ink';
 /** Nomme le niveau de vitesse choisi pour les voitures. */
 export type Difficulty = 'easy' | 'medium' | 'hard';
 /** Distingue l’avance automatique de l’accélération avec pédale maintenue. */
@@ -45,6 +45,7 @@ export interface TangiblePlacementRequest { id: TangibleId; token: number; expir
 /** Conserve la pose et l’activation d’un objet réel indépendamment des effets qu’il produit. */
 export interface Tangible {
   x: number; y: number; angle: number; // normalized position, angle in degrees
+  lengthPx?: number; // longueur d'un mur tracé sur téléphone
   kind: 'wall' | 'pylon';
   team: Team | null;
   active: boolean;
@@ -76,6 +77,7 @@ export interface Car {
   slowUntil: number;     // arc slow-down expiry
   boostUntil: number;    // boost gate effect expiry
   boostK: number;        // boost intensity factor of the active boost
+  inkUntil: number;      // ink splash expiry: the pilot's view or controls are covered and handling is reduced
   audience?: AudienceCarEffects;
 }
 
@@ -207,6 +209,46 @@ export interface TutorialState {
   finished: boolean;
 }
 
+/** Distingue la démonstration (acteurs simulés, consignes visibles) de l'évaluation (humains, aucun indice visible). */
+export type ScenarioMode = 'demo' | 'eval';
+
+/** Conserve la progression d'une équipe dans l'étape courante d'un scénario guidé. */
+export interface ScenarioTeamProgress {
+  /** L'équipe a validé tous les événements attendus (ou utilisé « Passer »). */
+  done: boolean;
+  /** Nombre d'occurrences déjà vues pour chaque événement attendu, dans l'ordre de l'étape. */
+  progress: number[];
+  /** Niveau d'aide courant, de 0 (aucune aide) à 4 (assistance technique). */
+  aid: number;
+}
+
+/** Question de compréhension posée à une équipe sur la table ou sur son téléphone. */
+export interface ScenarioQuestion {
+  id: string;
+  text: string;
+  choices: string[];
+  team: Team;
+  device: 'table' | 'phone';
+}
+
+/** Réunit la progression commune des deux équipes dans un scénario guidé (étapes validées par des événements réels). */
+export interface ScenarioState {
+  id: string;
+  mode: ScenarioMode;
+  /** Identifiants des étapes, dans l'ordre ; `step` vaut leur nombre une fois le scénario terminé. */
+  steps: string[];
+  step: number;
+  teams: Record<Team, ScenarioTeamProgress>;
+  finished: boolean;
+  question: ScenarioQuestion | null;
+  /** Démonstration : l'étape est validée et reste affichée un instant avant la suivante, pour laisser lire le résultat. */
+  validated?: boolean;
+  /** Poste guidé et instant d'un arrêt pédagogique, indépendant de la pause de séance. */
+  guide?: { seat: SeatId; pausedAt?: number; ready: boolean };
+  /** Message ciblé affiché une seule fois sur le téléphone d'un poste (par exemple « bonus volé »). */
+  notice: Partial<Record<SeatId, string>>;
+}
+
 /** Décrit les réglages de jeu et les dimensions transmis aux clients avec l’état. */
 export interface GameParams {
   difficulty: Difficulty;
@@ -261,6 +303,8 @@ export interface GameState {
   developerTools: boolean;
   /** Active une séance locale réservée à un seul pilote téléphone. */
   soloTest: boolean;
+  /** Mode VS CPU : équipe entièrement jouée par l'ordinateur (ses deux places sont marquées prises) ; null pour une partie sans IA. */
+  vsCpu: { team: Team } | null;
   /** Driving scheme selected independently by each pilot. */
   driveMode: Record<Team, DriveMode>;
   seats: Record<SeatId, Seat>;
@@ -310,4 +354,8 @@ export interface GameState {
   testMode: { invincible: boolean; allItems: boolean };
   /** Non-null during the guided tutorial (phase RACE, no laps, no damage). */
   tutorial: TutorialState | null;
+  /** Non-null pendant un scénario guidé (menu SCÉNARIOS, issue #77) ; le tutoriel reste exclusif de celui-ci. */
+  scenario: ScenarioState | null;
+  /** Le bouton TUTORIEL de l'accueil n'apparaît que si ce réglage serveur est actif (voir TUTORIAL_BUTTON_ENABLED). */
+  tutorialButton: boolean;
 }

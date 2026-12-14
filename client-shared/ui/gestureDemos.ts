@@ -1,10 +1,10 @@
 /**
  * Dessine les démonstrations animées des gestes dans les cartes du tutoriel, sans créer de faux contacts de
  * jeu.
- * Liens : server/types.ts, client-table/ui/icons.ts.
- * Référencé par client-table/ui/TutorialOverlay.ts.
+ * Liens : server/types.ts, client-shared/ui/icons.ts.
+ * Référencé par client-table/ui/TutorialOverlay.ts, client-table/ui/ScenarioOverlay.ts, client-phone/ui/ScenarioPanel.ts.
  */
-import type { GestureDemoId } from '../../client-shared/tutorialLessons.js';
+import type { GestureDemoId } from '../tutorialLessons.js';
 import { icon } from './icons.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */

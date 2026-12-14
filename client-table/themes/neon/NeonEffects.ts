@@ -102,6 +102,15 @@ export class NeonEffects {
           if (heavy && k < .35) { ctx.globalAlpha *= 1 - k / .35; ctx.strokeStyle = NEON.white; ctx.lineWidth = 2; ctx.strokeRect(-8 - k * 20, -8 - k * 20, 16 + k * 40, 16 + k * 40); }
           break;
         }
+        case 'inkSplat': {
+          // Éclaboussure d'encre autour de la voiture dont le pilote vient d'être touché.
+          ctx.fillStyle = '#b79cff';
+          for (let i = 0; i < (reduced ? 4 : 9); i++) {
+            const a = noise(i * 17) * TAU, d = 10 + k * (30 + noise(i * 5) * 40);
+            ctx.beginPath(); ctx.arc(Math.cos(a) * d, Math.sin(a) * d, 4 + noise(i * 3) * 5 * (1 - k * .5), 0, TAU); ctx.fill();
+          }
+          break;
+        }
         case 'repairDone': {
           glow(ctx, 0, 0, 75, NEON.mint, .7 * fade);
           ctx.strokeStyle = NEON.mint; ctx.lineWidth = 2;

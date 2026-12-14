@@ -3,7 +3,7 @@
  * Liens : client-table/index.html (#spectator-options), server/net/spectatorSwitch.ts, client-shared/sessionInfo.ts.
  * Appelé par client-table/main.ts ; `onChange` rafraîchit le QR de l'écran de préparation.
  */
-import { readSession, type SessionInfo } from '../../client-shared/sessionInfo.js';
+import { readSession, spectatorUrl, type SessionInfo } from '../../client-shared/sessionInfo.js';
 import type { TableApp } from './tableApp.js';
 
 const REFRESH_MS = 4000;
@@ -19,7 +19,7 @@ export function setupSpectatorSettings(app: TableApp, onChange: () => void): voi
   const share = document.getElementById('spectators-share') as HTMLDivElement;
   const qr = document.getElementById('spectators-qr') as HTMLCanvasElement;
   const count = document.getElementById('spectators-count') as HTMLParagraphElement;
-  const link = document.getElementById('spectators-link') as HTMLParagraphElement;
+  const link = document.getElementById('spectators-link') as HTMLAnchorElement;
   const notice = document.getElementById('spectators-notice') as HTMLParagraphElement;
   let shownUrl = '';
 
@@ -42,9 +42,11 @@ export function setupSpectatorSettings(app: TableApp, onChange: () => void): voi
     const on = session.spectators === true;
     toggle.setAttribute('aria-pressed', String(on));
     toggle.textContent = on ? 'Fermer aux spectateurs' : 'Ajouter des spectateurs';
-    const url = on ? session.spectatorUrls?.[0] : undefined;
+    const path = spectatorUrl(session);
+    const url = path ? new URL(path, session.baseUrls[0] ?? location.origin).href : undefined;
     share.hidden = !url;
     if (!url) { shownUrl = ''; return; }
+    link.href = url;
     link.textContent = url;
     count.textContent = `${session.viewers ?? 0} spectateurs connectés`;
     void drawQr(url);

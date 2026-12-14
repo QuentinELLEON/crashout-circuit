@@ -21,6 +21,7 @@ import { drawSpectatorEmotes } from './renderer/emoteLayer.js';
 import { CameraControlsUI } from './ui/CameraControls.js';
 import { EmoteDock } from './ui/EmoteDock.js';
 import { AudienceVote } from './ui/AudienceVote.js';
+import { InkOverlay } from '../client-shared/inkOverlay.js';
 import type { CameraMode, SpectatorView } from './spectatorState.js';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#spectator-canvas')!;
@@ -40,6 +41,7 @@ const director = new IncidentDirector();
 const replayIndicator = document.querySelector<HTMLElement>('#replay-indicator')!;
 const shotFade = document.querySelector<HTMLElement>('#shot-fade')!;
 const transition = new ShotTransition();
+const scenarioBanner = document.querySelector<HTMLElement>('#scenario-banner')!;
 const plan = new SpectatorPlan();
 const raceScreen = new RaceScreen();
 const scoreboard = new RaceScoreboard();
@@ -52,6 +54,8 @@ const scene = new SceneSlot(reason => {
 });
 scene.canvas.id = 'spectator-webgl';
 canvas.after(scene.canvas);
+// La vue cockpit reprend le regard du pilote : sa tache d'encre passe sous les commandes du spectateur.
+const ink = new InkOverlay({ zIndex: 1, after: scene.canvas });
 const viewport = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight) });
 let theme: ThemeId | null = null;
 const modes = { pov: 'cockpit', tps: 'chase', overview: 'overview' } as const;
@@ -65,6 +69,7 @@ const controls = interactive ? new CameraControlsUI({
 const connection = new SpectatorConnection({
   frame: ({ state, t }) => {
     view.state = sync.apply(state, t);
+    document.body.classList.toggle('has-race', !!view.state.track);
     frames.update(view.state, t);
     director.record(view.state, t);
     scoreboard.sync(view.state);
@@ -79,6 +84,12 @@ const connection = new SpectatorConnection({
     if (usesIncidentReplay(view.mode) && view.state) director.incident(incident, view.state);
   },
   emote: receiveEmote,
+  join: href => {
+    const join = document.querySelector<HTMLAnchorElement>('#join-race');
+    if (!join) return;
+    join.href = href;
+    join.hidden = false;
+  },
   status: (connected, status) => {
     if (!connected) director.clearClips();
     view.connected = connected;
@@ -99,7 +110,7 @@ const updateCamera = controls ? attachCameraControls(canvas, view, camera, free,
 controls?.sync(view);
 requestAnimationFrame(draw);
 void connection.open().catch(() => {
-  view.status = 'SERVEUR INJOIGNABLE';
+  view.status = 'Serveur injoignable';
   controls?.sync(view);
 });
 
@@ -131,6 +142,15 @@ function receiveEmote(msg: EmoteMsg): void {
   if (view.emotes.length > 24) view.emotes.shift();
 }
 
+/** Annonce le scénario guidé en cours : titre, étape (en démonstration) ou simple mention d'évaluation. */
+function showScenario(scenario: NonNullable<typeof view.state>['scenarioBanner'] | null): void {
+  if (!scenarioBanner) return;
+  scenarioBanner.hidden = !scenario;
+  const text = !scenario ? '' : scenario.finished ? `${scenario.title} · terminé`
+    : scenario.stepTitle ? `${scenario.title} · étape ${scenario.step}/${scenario.total} · ${scenario.stepTitle}` : `${scenario.title} · évaluation en cours`;
+  if (scenarioBanner.textContent !== text) scenarioBanner.textContent = text;
+}
+
 /** Peint la scène et affiche les messages de phase sur la même horloge que la course. */
 function draw(nowPerf: number): void {
   requestAnimationFrame(draw);
@@ -139,9 +159,11 @@ function draw(nowPerf: number): void {
   audience?.sync(view.state?.audiencePoll ?? null, view.state?.phase === 'PAUSED' ? view.state.pausedAt : now, view.connected);
   const message = raceMessage(view, now);
   raceScreen.sync(message);
+  showScenario(view.connected ? view.state?.scenarioBanner ?? null : null);
   if (message || !view.state?.track || view.sceneFailed || document.hidden) resetShot();
   if (!view.connected || document.hidden) {
     canvas.style.pointerEvents = 'none';
+    ink.update(0, 0, false);
     return;
   }
 
@@ -152,6 +174,7 @@ function draw(nowPerf: number): void {
     travelling.reset(view.followTeam);
     canvas.hidden = true;
     scene.hide();
+    ink.update(0, 0, false);
     return;
   }
   if (snapshot.phase === 'PAUSED' && lastRaceFrameTheme && (interactive || lastRaceFrameTheme === snapshot.theme)) {
@@ -165,11 +188,12 @@ function draw(nowPerf: number): void {
   prepareCanvas(vp);
   if (state.phase === 'MAP') {
     scene.hide();
+    ink.update(0, 0, false);
     canvas.style.pointerEvents = 'none';
     plan.drawDraft(ctx, state, vp.w, vp.h);
     return;
   }
-  if (!state.track) { scene.hide(); return; }
+  if (!state.track) { scene.hide(); ink.update(0, 0, false); return; }
 
   if (interactive && state.phase === 'RESULT' && !victory) victory = { orbit: new VictoryOrbit(state.track), since: nowPerf };
   const elapsed = victory && !reduced.matches ? nowPerf - victory.since : 0;
@@ -177,6 +201,7 @@ function draw(nowPerf: number): void {
   const raceNow = state.phase === 'PAUSED' ? state.pausedAt : now;
   const rendered3D = renderRaceView(state, poses, vp, raceNow, nowPerf, elapsed, message?.kind);
   if (!rendered3D) scene.hide();
+  ink.update(state.cars[view.followTeam].inkUntil, raceNow, rendered3D && view.mode === 'pov' && (state.phase === 'RACE' || state.phase === 'PAUSED'));
   const map = rendered3D ? null : victory ? victory.orbit.map(vp, elapsed) : camera.transform(vp);
   if (map) plan.draw(ctx, map, state, poses, raceNow, reduced.matches, camera.hoverTeam);
   canvas.style.pointerEvents = interactive && !message && (view.mode === 'plan' || view.mode === 'free') ? '' : 'none';

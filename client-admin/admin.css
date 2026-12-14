@@ -9,3 +9,10 @@ label { display: grid; gap: .3rem; }
 select { font: inherit; min-height: 48px; border-radius: 10px; background: var(--card); color: inherit; border: 1px solid #435569; padding-inline: .5rem; }
 ul { padding-left: 0; list-style: none; }
 li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; border-top: 1px solid #2f4052; padding-block: .55rem; }
+#scenarios label { margin-bottom: .5rem; }
+#scenarios h3 { margin: .2rem 0; font-size: 1.05rem; }
+#scenarios h4 { margin: .6rem 0 .2rem; font-size: .95rem; color: var(--muted); }
+#scenarios li { border-top: 0; padding-block: .15rem; justify-content: flex-start; }
+#scenario-note-text { flex: 1 1 14rem; min-height: 48px; border-radius: 10px; background: var(--card); color: inherit; border: 1px solid #435569; padding-inline: .6rem; font: inherit; }
+.scenario-team { align-items: center; margin-top: .4rem; }
+.scenario-team-state { min-width: 12rem; }

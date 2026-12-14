@@ -65,12 +65,12 @@ export type SetupHit =
   | { kind: 'randomTheme' }
   | { kind: 'back' };
 
-/** Retrouve la commande située sous un contact de la table, ou `null` s'il tombe à côté ; `connectable` : postes dont la manette Wii manque. */
-export function setupHit(p: Vec2, connectable: readonly SeatId[] = []): SetupHit | null {
+/** Retrouve la commande située sous un contact de la table, ou `null` s'il tombe à côté ; `connectable` : postes dont la manette Wii manque ; `locked` : postes de l'ordinateur, sans choix d'appareil. */
+export function setupHit(p: Vec2, connectable: readonly SeatId[] = [], locked: readonly SeatId[] = []): SetupHit | null {
   if (inRect(SETUP_START, p)) return { kind: 'start' };
   if (inRect(SETUP_BACK, p)) return { kind: 'back' };
   if (inRect(SETUP_RANDOM_THEME, p)) return { kind: 'randomTheme' };
-  for (const seat of Object.keys(SEAT_CARDS) as SeatId[]) {
+  for (const seat of (Object.keys(SEAT_CARDS) as SeatId[]).filter(id => !locked.includes(id))) {
     const local = toCardLocal(seat, p);
     if (connectable.includes(seat) && inRect(WIIMOTE_BUTTON, local)) return { kind: 'connect', seat };
     for (const device of devicesFor(seat)) {

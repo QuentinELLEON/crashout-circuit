@@ -16,10 +16,11 @@ export function drawMovePreview(dc: DrawContext): void {
     const t = s.tangibles[id];
     const p = ozMap.hover;
     if (t?.kind === 'wall') {
+      const lengthPx = t.lengthPx ?? s.params.wallLengthPx;
       if (ozMap.movingWallStep === 0) {
         const angle = ozMap.movingWallDraftAngle ?? t.angle;
-        const corners = wallCorners(p, angle, s.params.wallLengthPx, s.params.wallWidthPx);
-        const isValid = validTangiblePose('wall', { x: p.x / W, y: p.y / H, angle }, s.params, tablePanels(s));
+        const corners = wallCorners(p, angle, lengthPx, s.params.wallWidthPx);
+        const isValid = validTangiblePose('wall', { x: p.x / W, y: p.y / H, angle, lengthPx }, s.params, tablePanels(s));
         const strokeColor = isValid ? '#00e5ff' : '#f59e0b';
         const fillColor = isValid ? 'rgba(0, 229, 255, 0.35)' : 'rgba(245, 158, 11, 0.35)';
 
@@ -36,7 +37,7 @@ export function drawMovePreview(dc: DrawContext): void {
         ctx.stroke();
         ctx.shadowBlur = 0;
 
-        const [wa, wb] = wallEndpoints(p, angle, s.params.wallLengthPx);
+        const [wa, wb] = wallEndpoints(p, angle, lengthPx);
         for (const pt of [wa, wb]) {
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();
@@ -76,9 +77,8 @@ export function drawMovePreview(dc: DrawContext): void {
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Wall preview rectangle (120 px length)
-        const corners = wallCorners(center, angle, s.params.wallLengthPx, s.params.wallWidthPx);
-        const isValid = validTangiblePose('wall', { x: center.x / W, y: center.y / H, angle }, s.params, tablePanels(s));
+        const corners = wallCorners(center, angle, lengthPx, s.params.wallWidthPx);
+        const isValid = validTangiblePose('wall', { x: center.x / W, y: center.y / H, angle, lengthPx }, s.params, tablePanels(s));
         const wallStroke = isValid ? '#00e5ff' : '#f59e0b';
         const wallFill = isValid ? 'rgba(0, 229, 255, 0.45)' : 'rgba(245, 158, 11, 0.35)';
 
@@ -96,7 +96,7 @@ export function drawMovePreview(dc: DrawContext): void {
         ctx.shadowBlur = 0;
 
         // Endpoints of the wall
-        const [wa, wb] = wallEndpoints(center, angle, s.params.wallLengthPx);
+        const [wa, wb] = wallEndpoints(center, angle, lengthPx);
         for (const endPt of [wa, wb]) {
           ctx.fillStyle = '#ffffff';
           ctx.beginPath();

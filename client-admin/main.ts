@@ -3,8 +3,9 @@ import { readSession } from '../client-shared/sessionInfo.js';
 import { playerTeam, roleLabel, SEAT_IDS, TEAM_LABEL } from '../client-shared/seatLabels.js';
 import { THEMES } from '../server/protocol/theme.js';
 import type { GameState, Phase } from '../server/types.js';
+import { initScenarioPanel } from './scenarioPanel.js';
 
-type Snapshot = Pick<GameState, 'phase' | 'seats' | 'theme' | 'soloTest' | 'wideTable'>
+type Snapshot = Pick<GameState, 'phase' | 'seats' | 'theme' | 'soloTest' | 'wideTable' | 'scenario' | 'tutorialButton'>
   & Pick<GameState['params'], 'difficulty' | 'lapsToWin' | 'sessionMaxSeconds'> & { room: string };
 
 const phaseLabel: Record<Phase, string> = { LOBBY: 'Accueil', SETUP: 'Préparation des postes', MAP: 'Dessin', READY: 'Prêt',
@@ -18,12 +19,14 @@ const seats = document.querySelector('#seats')!;
 const commands = [...document.querySelectorAll<HTMLButtonElement>('[data-command]')];
 const select = form.elements.namedItem('theme') as HTMLSelectElement;
 for (const theme of THEMES) select.add(new Option(theme.name, theme.id));
+const renderScenario = initScenarioPanel(message => send(message));
 let current: Snapshot | null = null, busy = false, editing = false, seatKey = '';
 
 function apply(value: Snapshot): void {
   current = value;
   room.textContent = `Salon ${value.room} · ${phaseLabel[value.phase]}${value.wideTable ? ' · circuit agrandi' : ''}`;
   oz.hidden = value.soloTest;
+  renderScenario(value);
   if (!editing) {
     for (const key of ['theme', 'difficulty', 'lapsToWin', 'sessionMaxSeconds'] as const) {
       (form.elements.namedItem(key) as HTMLInputElement).value = String(value[key]);
@@ -31,6 +34,7 @@ function apply(value: Snapshot): void {
   }
   for (const control of commands) {
     const action = control.dataset.command;
+    control.hidden = action === 'tutorial' && !value.tutorialButton;
     control.disabled = busy || ((action === 'tutorial' || action === 'quickRace') && (value.soloTest || value.phase !== 'LOBBY'))
       || (action === 'pause' && value.phase !== 'RACE' && value.phase !== 'PAUSED');
   }

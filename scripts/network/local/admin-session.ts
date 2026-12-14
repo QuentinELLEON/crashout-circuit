@@ -17,7 +17,9 @@ child.stdout.on('data', chunk => { output += chunk; });
 
 try {
   for (let i = 0; i < 100 && !output.includes('/admin?host='); i++) await wait(25);
-  const privateLink = new URL(output.match(/http:\/\/localhost:\d+\/admin\?host=[a-f0-9]+/)![0]);
+  const announcedAdmin = output.match(/Administration:\s+(http:\/\/[^\s]+\/admin\?host=[a-f0-9]+)/)?.[1];
+  assert.ok(announcedAdmin);
+  const privateLink = new URL(announcedAdmin);
   const url = (pathname: string) => new URL(pathname, privateLink);
   assert.equal((await fetch(url('/admin'), { signal })).status, 401);
   const api = url('/api/admin');

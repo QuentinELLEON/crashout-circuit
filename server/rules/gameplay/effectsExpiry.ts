@@ -11,6 +11,7 @@ import { wallContact } from '../../tangibles/tangibleGeometry.js';
 import { CAR_RADIUS, WALL_HALF_THICKNESS, PICKUP_RADIUS, TEAMS, clamp } from '../session/rulesBasics.js';
 import type { GameRules } from '../GameRules.js';
 import { crossAudienceCheckpoint } from './audienceEffects.js';
+import { soloInkDrill } from './ink/soloInkDrill.js';
 
 /** Retire les effets terminés, fait réapparaître les bonus et actualise les besoins du tutoriel. */
 export function expire(rules: GameRules, now: number): void {
@@ -20,7 +21,7 @@ export function expire(rules: GameRules, now: number): void {
 
   for (const p of s.pickups) {
     if (p.respawnAt !== 0 && p.respawnAt <= now) {
-      p.respawnAt = 0; p.kind = s.tutorial ? (p.id%2===0?'slingshot':'boost') : rules.randomItem();
+      p.respawnAt = 0; p.kind = s.tutorial || s.scenario ? (s.scenario && rules.scenario?.forcedItem('A')) || (p.id%2===0?'slingshot':'boost') : rules.randomItem();
       if (s.track) p.pos = clampToTrackRibbon(s.track.pickupPositions[p.id] ?? p.pos, s.track, 25);
     }
   }
@@ -32,6 +33,7 @@ export function expire(rules: GameRules, now: number): void {
       car.itemArmExpiry = 0;
     }
   }
+  soloInkDrill(rules, now);
   rules.tutorial?.tick();
 }
 
@@ -43,18 +45,19 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
   if (!track || car.disabled || car.respawnUntil>now) return;
 
   // Ramassage des bonus ; la réapparition est réglée dans expire.
-  if (car.heldItem === null) {
+  if (car.heldItem === null && rules.scenario?.allowsPickup(team) !== false) {
     for (const p of s.pickups) {
-      const expected = rules.tutorial?.forcedItem(team);
+      const expected = rules.tutorial?.forcedItem(team) ?? rules.scenario?.forcedItem(team);
       if (p.respawnAt === 0 && (!expected || p.kind===expected) && dist(car.pos, p.pos) <= PICKUP_RADIUS) {
         car.heldItem = p.kind;
         car.lastPickup = { at: now, kind: p.kind };
-        p.respawnAt = now + (s.tutorial ? TUTORIAL_PICKUP_RESPAWN_S : config.pickupRespawnS) * 1000;
+        p.respawnAt = now + (s.tutorial || s.scenario ? TUTORIAL_PICKUP_RESPAWN_S : config.pickupRespawnS) * 1000;
         rules.host.feedback('pickup', p.pos.x, p.pos.y, team, p.kind);
         break;
       }
     }
   }
+  if (s.scenario?.guide?.pausedAt !== undefined) return;
 
   // Traversée d’une zone d’accélération de son équipe.
   if (car.boostUntil <= now) {
@@ -66,6 +69,8 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
         car.boostUntil = now + config.boostDurationS * 1000;
         car.speed = Math.max(car.speed, 0) * (1 + config.boostGain * k);
         rules.host.feedback('boostHit', car.pos.x, car.pos.y, team);
+        rules.scenarioEvent({ kind: 'boostCrossed', team });
+        if (s.scenario?.guide?.pausedAt !== undefined) return;
         break;
       }
     }

@@ -7,15 +7,17 @@ import { tablePanels } from '../../server/tableStations.js';
 import { presentingTrack } from '../../server/track/trackPresentation.js';
 import { LOGICAL_W, padLocal, panelWidth, PANEL_H, PEDAL_LOCAL, POWER_BTN_LOCAL, worldToLocal, steerArea as steerAreaForState, inTangibleDepot, inNeutralUi } from '../../server/layout.js';
 import { trackTangent, nearestTrackEdge } from '../../server/geometry.js';
-import { RESULT_BUTTON, START_TABLE_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, START_TANGIBLE_TEST_BUTTON, START_WIIMOTE_BUTTON, PAUSE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from '../renderer/Renderer.js';
+import { RESULT_BUTTON, START_TABLE_BUTTON, START_VSCPU_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, PAUSE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from '../renderer/Renderer.js';
 import { inTutorialCard, tutorialButtonAt, tutorialIdentifying } from '../ui/TutorialOverlay.js';
 import { tangibleTouchPose, TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
 import { tangibleDefinition } from '../../server/tangibles/tangibles.js';
 import { setupHit } from '../setup/setupLayout.js';
+import { lobbyScenarioContact, runningScenarioContact } from './scenarioContacts.js';
 import { otherThemeId } from '../../server/protocol/theme.js';
 import { remotePilot } from '../ui/remotePilot.js';
 import { wiimoteConnected } from '../wiimote/wiimoteView.js';
 import { seatsWaiting } from '../../server/rules/session/seatSetup.js';
+import { isCpuSeat } from '../../server/modes/cpu/cpuSeats.js';
 import { tuning } from './gestureTuning.js';
 import { MAX_CONTACTS } from './gestureConstants.js';
 import type { Contact } from './gestureTypes.js';
@@ -43,15 +45,14 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
 
   // 0 — lobby: start button
   if (state.phase === 'LOBBY') {
-    // Le panneau Wii s'ouvre à la levée du doigt, dans une autre fenêtre : la table reste ouverte.
-    if (hit(START_WIIMOTE_BUTTON)) { c.zone = 'wiimote'; return; }
-    if (state.soloTest) { c.zone = 'rejected'; return; }
+    if (!state.soloTest && lobbyScenarioContact(recognizer, c, p)) return;
     if (hit(START_TABLE_BUTTON) || state.developerTools && hit(START_PC_BUTTON)) {
       c.zone = 'result';
       recognizer.send({ type: 'StartGame', mode: hit(START_PC_BUTTON) ? 'pc' : 'table' });
-    } else if (state.developerTools && hit(START_TANGIBLE_TEST_BUTTON)) {
-      c.zone = 'result'; recognizer.send({ type: 'StartTangibleTest' });
-    } else if (hit(START_TUTORIAL_BUTTON)) {
+    } else if (!state.soloTest && hit(START_VSCPU_BUTTON)) {
+      c.zone = 'result';
+      recognizer.send({ type: 'StartVsCpu' });
+    } else if (state.tutorialButton && hit(START_TUTORIAL_BUTTON)) {
       // Starting with a mouse must keep the four real stations and touch lessons.
       c.zone = 'result';
       recognizer.send({ type: 'StartTutorial', mode: recognizer.view.tutorialMode });
@@ -59,10 +60,13 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
     return;
   }
 
+  // 0a — scénario en cours : « Passer › », réponse à une question, sortie ; les cartes ne déclenchent aucun geste de jeu
+  if (runningScenarioContact(recognizer, c, p)) return;
+
   // 0b — préparation : appareil de chaque poste, départ de la création du circuit, retour à l'accueil
   if (state.phase === 'SETUP') {
     const missing = (['A-pilot', 'B-pilot'] as const).filter(seat => state.seatDevices?.[seat] === 'wiimote' && !wiimoteConnected(recognizer.view.wiimotes[seat[0] as 'A' | 'B']));
-    const target = setupHit(p, missing);
+    const target = setupHit(p, missing, (['A-pilot', 'A-copilot', 'B-pilot', 'B-copilot'] as const).filter(seat => isCpuSeat(state, seat)));
     c.zone = target ? 'result' : 'rejected';
     if (target?.kind === 'connect' || (target?.kind === 'device' && target.device === 'wiimote')) {
       c.zone = 'wiimoteConnect';

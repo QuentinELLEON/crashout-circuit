@@ -72,12 +72,14 @@ export function drawExpectedBonus(renderer: Renderer, ctx: Ctx,state: GameState)
 
 /** Dessine la réserve des tangibles et la zone de commandes neutres. */
 export function drawNeutralZones(renderer: Renderer, ctx: Ctx,state: GameState): void {
+  const tangibles = Object.values(state.tangibles);
+  const zones = state.scenario?.guide && !tangibles.length ? [NEUTRAL_CONTROLS] : [TANGIBLE_DEPOT, NEUTRAL_CONTROLS];
   ctx.save();
-  for(const r of [TANGIBLE_DEPOT,NEUTRAL_CONTROLS]){
+  for(const r of zones){
     const look=themeLook(renderer.theme);ctx.fillStyle=look.panel+'ee';ctx.strokeStyle=look.line+'88';ctx.lineWidth=1.5;
     ctx.beginPath();ctx.roundRect(r.x,r.y,r.w,r.h,themeLook(renderer.theme).radius);ctx.fill();ctx.stroke();
   }
-  for(const t of Object.values(state.tangibles))if(t.status==='parked'){
+  for(const t of tangibles)if(t.status==='parked'){
     const at={x:t.x*LOGICAL_W,y:t.y*LOGICAL_H};if(!inTangibleDepot(at))continue;
     ctx.save();ctx.translate(at.x,at.y);ctx.rotate(t.angle*Math.PI/180);ctx.strokeStyle='#a0b7bf';ctx.fillStyle='#798e9814';ctx.setLineDash([4,5]);ctx.lineWidth=2;
     const l=t.kind==='wall'?state.params.wallLengthPx:state.params.pylonBasePx,w=t.kind==='wall'?state.params.wallWidthPx:state.params.pylonBasePx;

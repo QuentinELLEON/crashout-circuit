@@ -18,14 +18,22 @@
     <div class="hud-overlay">
       <header id="top-bar" class="panel">
         <div class="scoreboard" aria-label="Tours des équipes">
-          <div class="team-card cyan"><span class="team-tag">Cyan</span><strong id="team-a-lap">Tour —</strong></div>
-          <div class="team-card rose" id="team-b-card"><span class="team-tag">Rose</span><strong id="team-b-lap">Tour —</strong></div>
+          <div class="team-card cyan">
+            <div class="team-stats"><span class="team-tag">Cyan</span><strong id="team-a-lap">Tour —</strong></div>
+            <div class="hp-track"><div id="team-a-hp" class="hp-fill"></div></div>
+          </div>
+          <div id="timer-label"></div>
+          <div class="team-card rose" id="team-b-card">
+            <div class="team-stats"><span class="team-tag">Rose</span><strong id="team-b-lap">Tour —</strong></div>
+            <div class="hp-track"><div id="team-b-hp" class="hp-fill"></div></div>
+          </div>
         </div>
+        <a id="join-race" class="control" hidden>Jouer</a>
       </header>
 
       <div class="spectator-sidebar">
         <details id="camera-menu">
-          <summary class="panel" title="Caméras (← / →)" aria-label="Afficher les caméras"><span aria-hidden="true">&#128065;&#65038;</span></summary>
+          <summary class="panel" title="Caméras (← / →)" aria-label="Afficher les caméras"><span aria-hidden="true">&#128065;&#65038;</span><span id="camera-label">Caméra</span></summary>
           <nav id="camera-bar" class="panel" aria-label="Choix de caméra">
             <button type="button" class="cam-btn active" data-cam-mode="director">Réalisation auto</button>
             <button type="button" class="cam-btn" data-cam-mode="plan">🗺️ Plan</button>
@@ -57,6 +65,7 @@
         </aside>
       </div>
       <div id="replay-indicator" hidden><span aria-hidden="true">&#9654;&#65038;</span> Replay</div>
+      <output id="scenario-banner" class="panel" role="status" hidden></output>
       <aside id="audience-vote" class="panel" aria-labelledby="audience-title" hidden>
         <div class="audience-heading">
           <strong id="audience-title">Vote du public</strong>

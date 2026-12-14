@@ -4,21 +4,24 @@
  */
 import type { Car, GameState, ItemKind, SeatId, Team } from '../../server/types.js';
 import { PAD_LOCAL_COPILOT, POWER_BTN_LOCAL } from '../../server/layout.js';
-import { playerTeam } from '../../client-shared/seatLabels.js';
+import { playerTeam, TEAM_LABEL } from '../../client-shared/seatLabels.js';
 import { mobileLesson } from '../../client-shared/tutorialLessons.js';
 import { createControls } from '../../client-shared/controls.js';
 import { drawPowerControl, drawRepairControl, powerInk, STATION_TEAM_COLOR } from '../../client-shared/ui/stationControls.js';
 import { armedPickup } from '../../server/rules/armedPickup.js';
 import { actionButton, holdButton } from '../ui/press.js';
+import { GyroUpgrade } from '../ui/GyroUpgrade.js';
 import type { PhoneSession } from '../session.js';
 import { CopilotAction } from './CopilotAction.js';
 import { stationButton } from './stationButton.js';
 import { TangibleCards } from './TangibleCards.js';
 import { requestVibration } from './pickupVibration.js';
 import { AccessiblePlacement } from './placement/AccessiblePlacement.js';
+import { copilotMenu } from './copilotMenu.js';
 import { SlingshotPull } from './SlingshotPull.js';
+import { ScenarioPanel } from '../ui/ScenarioPanel.js';
 
-const ITEM_LABEL = { boost: '⚡ Boost', slingshot: '◈ Lance-pierre' } as const;
+const ITEM_LABEL = { boost: 'Boost', slingshot: 'Lance-pierre', ink: 'Encre' } as const;
 const PICKUP_ALERT_MS = 2_000;
 const PICKUP_VIBRATION_MS = 150;
 const POWER_LABEL = 'POWER · Armer le bonus';
@@ -38,6 +41,9 @@ export class CopilotScreen {
   private readonly tangibles;
   private readonly placement;
   private readonly sling;
+  private readonly menu;
+  private readonly gyroSetup = new GyroUpgrade();
+  private readonly scenario;
   private pickupTimeout: ReturnType<typeof setTimeout> | undefined;
   private visibleSince = -Infinity;
   private followingPickups = false;
@@ -51,12 +57,14 @@ export class CopilotScreen {
     this.power = actionButton(POWER_LABEL, () => {
       const car = this.session.state?.cars[team];
       if (!car) return;
+      if (car.itemArmed && !audienceBoostReady(car, session.sync.now()) && this.placement.resumeBonus()) return;
       const previousVersion = car.itemArmVersion;
       const previousCharges = car.audience?.boostExpiries.length ?? 0;
       const previousBoostUntil = car.boostUntil;
+      const previousInk = car.heldItem === 'ink';
       this.action.run(() => controls.power(team), state => {
         const current = state.cars[team];
-        return current.itemArmVersion > previousVersion
+        return current.itemArmVersion > previousVersion || (previousInk && current.heldItem === null)
           || ((current.audience?.boostExpiries.length ?? 0) < previousCharges && current.boostUntil > previousBoostUntil);
       });
     }, 'power');
@@ -81,14 +89,24 @@ export class CopilotScreen {
     this.tangibles = new TangibleCards(session, this.action);
     const buttons = document.createElement('div');
     buttons.className = 'copilot-controls';
-    buttons.append(this.power, this.repair.button);
+    buttons.append(labeledControl(this.power, 'Bonus'), labeledControl(this.repair.button, 'Réparer'));
     const station = document.createElement('div'), stationHome = document.createElement('div');
     station.className = 'copilot-station';
     station.append(buttons, this.stock, this.pickupAlert, this.actionStatus, this.progress);
+    stationHome.className = 'copilot-station-home';
     stationHome.append(station);
-    this.placement = new AccessiblePlacement(session, seat, station, stationHome);
+    this.scenario = new ScenarioPanel(team, 'copilot', msg => session.send(msg));
+    const scenarioHome = document.createElement('div');
+    scenarioHome.append(this.scenario.root);
+    this.placement = new AccessiblePlacement(session, seat, station, stationHome, this.scenario.root, scenarioHome, this.action);
     this.sling = new SlingshotPull(session);
-    this.root.append(this.lesson, stationHome, this.sling.root, this.placement.root, this.tangibles.root);
+    this.menu = copilotMenu(this.placement.modeControl, this.gyroSetup.root, this.tangibles.root);
+    const header = document.createElement('header');
+    const title = document.createElement('h1');
+    title.textContent = 'Copilote · ' + TEAM_LABEL[team];
+    header.className = 'copilot-header';
+    header.append(title, this.menu.screen.root);
+    this.root.append(header, scenarioHome, this.lesson, this.sling.root, stationHome, this.placement.root);
     document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('pagehide', this.suspend);
   }
@@ -97,21 +115,31 @@ export class CopilotScreen {
   update(state: GameState): void {
     const team = playerTeam(this.seat);
     const car = state.cars[team];
-    const canPlay = this.isActive() && state.phase === 'RACE';
+    const inRace = this.isActive() && state.phase === 'RACE';
+    const tutorial = state.scenario?.guide;
+    const step = state.scenario?.steps[state.scenario.step];
+    const frozen = tutorial?.pausedAt !== undefined, guided = tutorial?.seat === this.seat;
+    const canPlay = inRace && (!tutorial || !state.scenario?.finished);
+    const canArm = canPlay && (!frozen || (guided && step?.startsWith('arm-')));
+    const guidedRepair = guided && step === 'repair';
+    const canRepair = canPlay && (!frozen || guidedRepair) && (!guidedRepair || car.disabled);
     this.action.update(state, canPlay);
     const armed = armedPickup(state);
     const now = this.session.sync.now();
-    const audienceBoost = !!car.audience?.boostExpiries.length && !car.disabled
-      && car.respawnUntil <= now && car.boostUntil <= now;
-    const powerBlocked = !canPlay || !!state.tangiblePlacement || this.action.waiting
-      || (!audienceBoost && (!!armed || !car.heldItem));
+    const audienceBoost = audienceBoostReady(car, now);
+    const inkReady = car.heldItem === 'ink';
+    const resumeBonus = !!state.seats[this.seat]?.accessible && armed?.team === team && !inkReady && !audienceBoost;
+    const canUsePower = resumeBonus ? canPlay : canArm && (audienceBoost || inkReady || !!car.heldItem && !armed);
+    const powerBlocked = !canUsePower || !!state.tangiblePlacement || this.action.waiting;
     this.power.disabled = powerBlocked;
-    const powerLabel = audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
+    const powerLabel = resumeBonus ? 'POWER · Reprendre le bonus armé'
+      : audienceBoost ? 'POWER · Activer le boost du public' : POWER_LABEL;
     if (this.power.getAttribute('aria-label') !== powerLabel) this.power.setAttribute('aria-label', powerLabel);
     const item = car.heldItem ? ITEM_LABEL[car.heldItem] : 'Réserve vide';
     const stock = car.itemArmed ? `${item} armé` : car.heldItem ? `${item} en stock` : item;
     const detail = state.phase === 'PAUSED' ? 'Partie en pause.'
       : state.tangiblePlacement ? 'Pose en cours.'
+      : inkReady ? 'POWER éclabousse d’encre le pilote adverse.'
       : car.itemArmed ? this.armedHint(state, car)
       : armed && car.heldItem ? 'Un bonus adverse est déjà armé.' : '';
     const info = [stock, audienceBoost ? 'Boost du public prêt' : '', detail].filter(Boolean).join(' · ');
@@ -121,32 +149,39 @@ export class CopilotScreen {
     const lesson = mobileLesson(state, team, 'copilot');
     if (lesson !== this.lesson.textContent) this.lesson.textContent = lesson;
     this.lesson.hidden = !lesson;
-    this.repair.button.disabled = !canPlay;
-    if (!canPlay) {
-      this.repair.release();
-      this.clearPickup();
-    }
+    this.scenario.update(state);
+    this.repair.button.disabled = !canRepair;
+    if (!canRepair) this.repair.release();
     this.progress.value = state.repairProgress[team];
     this.drawButtons(state, team, powerBlocked, audienceBoost);
-    this.updatePickup(car.lastPickup, canPlay);
-    this.placement.update(state, this.isActive());
+    if (!inRace) this.clearPickup();
+    this.updatePickup(car.lastPickup, inRace);
+    const classic = !state.seats[this.seat]?.accessible;
     const fork = state.hybridSlingshot;
-    this.sling.update(canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
+    this.sling.update(classic, canPlay && !state.tangiblePlacement && car.itemArmed && car.heldItem === 'slingshot',
       fork?.team === team && fork.version === car.itemArmVersion ? fork : undefined);
+    if (classic) this.gyroSetup.updateCopilot(this.session);
+    else {
+      this.gyroSetup.update('');
+      this.menu.screen.close();
+    }
+    this.menu.objectsButton.hidden = !!tutorial;
+    this.placement.update(state, this.isActive());
     this.tangibles.update(state, canPlay);
   }
 
   /** Indique les parcours disponibles pour le bonus déjà armé. */
   private armedHint(state: GameState, car: Car): string {
     if (state.seats[this.seat]?.accessible) return 'Utilisez le bonus sur la carte ou la table.';
-    return car.heldItem === 'slingshot' ? 'Visée possible depuis la table ou le téléphone.' : 'Réalisez le geste sur la table.';
+    return car.heldItem === 'slingshot' ? '' : 'Réalisez le geste sur la table.';
   }
 
   /** Dessine les mêmes commandes que sur la table à partir des états de la place. */
   private drawButtons(state: GameState, team: Team, powerBlocked: boolean, audienceBoost: boolean): void {
     const car = state.cars[team], theme = state.theme, teamColor = STATION_TEAM_COLOR[team];
     const stocked = !!car.heldItem || audienceBoost, armed = !!car.heldItem && car.itemArmed;
-    const ink = powerInk(teamColor, stocked, armed || (audienceBoost && !powerBlocked), powerBlocked);
+    const ready = (audienceBoost || car.heldItem === 'ink') && !powerBlocked;
+    const ink = powerInk(teamColor, stocked, armed || ready, powerBlocked);
     this.drawPower((ctx, disc) => drawPowerControl(ctx, disc, { theme, teamColor, ink, stocked, armed }));
     const held = this.repairHeld || state.repairPads[this.seat].held;
     this.drawRepair((ctx, disc) => drawRepairControl(ctx, disc, {
@@ -174,6 +209,7 @@ export class CopilotScreen {
 
   /** Relâche la réparation et retire l'écran à la fin de la course. */
   close(): void {
+    this.scenario.close();
     this.suspend();
     document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('pagehide', this.suspend);
@@ -199,6 +235,7 @@ export class CopilotScreen {
     this.action.clear();
     this.clearPickup();
     this.followingPickups = false;
+    this.menu.screen.close();
     this.placement.close();
   };
 
@@ -210,4 +247,20 @@ export class CopilotScreen {
 
   /** Redessine depuis le dernier état serveur. */
   private refresh = (): void => { if (this.session.state) this.update(this.session.state); };
+}
+
+/** Le boost du public est prioritaire lorsque POWER peut le déclencher. */
+function audienceBoostReady(car: Car, now: number): boolean {
+  return !!car.audience?.boostExpiries.length && !car.disabled && car.respawnUntil <= now && car.boostUntil <= now;
+}
+
+/** Ajoute le libellé sous le pictogramme hérité de la table. */
+function labeledControl(button: HTMLButtonElement, text: string): HTMLElement {
+  const item = document.createElement('div');
+  const label = document.createElement('span');
+  label.textContent = text;
+  label.setAttribute('aria-hidden', 'true');
+  item.className = 'copilot-control ' + (button.classList.contains('power') ? 'bonus-control' : 'repair-control');
+  item.append(button, label);
+  return item;
 }

@@ -19,7 +19,8 @@ export class HybridFork {
       return;
     }
     if (this.offered?.locked) this.offered = null;
-    if (armed?.kind !== 'slingshot' || !state?.seats?.[`${armed.team}-copilot`]?.connected
+    const copilot = armed && state?.seats?.[`${armed.team}-copilot`];
+    if (armed?.kind !== 'slingshot' || !copilot?.connected || copilot.accessible
       || gestures.borderPull || gestures.bonusCommitted) {
       this.withdraw(gestures);
       return;

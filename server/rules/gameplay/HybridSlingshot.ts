@@ -29,8 +29,10 @@ export class HybridSlingshot {
     }
     const state = this.rules.state, armed = armedPickup(state);
     if (this.phone || (this.table && this.table.client !== client) || !Number.isSafeInteger(msg.offer) || msg.offer < 1) return;
-    if (state.phase !== 'RACE' || state.tangiblePlacement || armed?.kind !== 'slingshot'
-      || armed.team !== msg.team || armed.version !== msg.version || !state.seats[`${msg.team}-copilot`].connected) return;
+    if (state.phase !== 'RACE' || state.scenario?.guide?.pausedAt !== undefined || state.tangiblePlacement || armed?.kind !== 'slingshot'
+      || armed.team !== msg.team || armed.version !== msg.version) return;
+    const copilot = state.seats[`${msg.team}-copilot`];
+    if (!copilot.connected || copilot.accessible) return;
     if (!validAnchors(state, msg.anchors)) {
       if (this.table?.client === client) this.clear();
       return;
@@ -64,7 +66,9 @@ export class HybridSlingshot {
       return;
     }
     this.clear();
-    this.rules.onSlingshot({ type: 'Slingshot', t: Date.now(), team: take.team, anchor, pouch });
+    if (this.rules.onSlingshot({ type: 'Slingshot', t: Date.now(), team: take.team, anchor, pouch })) {
+      this.rules.scenarioEvent({ kind: 'hybridShot', team: take.team, seat });
+    }
   }
 
   /** Abandonne la prise lorsque l'une des connexions qui la détient est remplacée ou quitte. */
@@ -83,7 +87,8 @@ export class HybridSlingshot {
     const state = this.rules.state, take = state.hybridSlingshot;
     if (!take) { this.table = this.phone = null; return; }
     const armed = armedPickup(state);
-    if (state.phase !== 'RACE' || state.tangiblePlacement || !state.seats[`${take.team}-copilot`].connected
+    const copilot = state.seats[`${take.team}-copilot`];
+    if (state.phase !== 'RACE' || state.scenario?.guide?.pausedAt !== undefined || state.tangiblePlacement || !copilot.connected || copilot.accessible
       || armed?.kind !== 'slingshot' || armed.team !== take.team || armed.version !== take.version
       || (this.phone && this.phone.expiresAt <= Date.now())) this.clear();
   }

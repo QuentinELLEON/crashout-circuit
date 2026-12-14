@@ -4,6 +4,7 @@ import { actionButton } from '../../ui/press.js';
 import { PeripheralView } from './PeripheralView.js';
 import { RaceFrames } from '../../../client-shared/raceMap/raceFrames.js';
 import { SceneSlot } from '../../../client-shared/race3d/SceneSlot.js';
+import { InkOverlay } from '../../../client-shared/inkOverlay.js';
 
 type PilotView = 'map' | 'cockpit' | 'chase';
 const nextView: Record<PilotView, PilotView> = { map: 'cockpit', cockpit: 'chase', chase: 'map' };
@@ -22,16 +23,18 @@ export class PilotViewport {
   private mode: PilotView = 'map';
   private readonly mapOptions = document.createElement('div');
   private readonly info = document.createElement('div');
+  private readonly cameraGroup = document.createElement('div');
   private readonly hp = document.createElement('progress');
   private readonly status = document.createElement('p');
   private readonly interference = document.createElement('div');
+  private readonly ink = new InkOverlay();
   private readonly frames = new RaceFrames();
   private readonly peripheral = new PeripheralView();
   private raf = 0;
   private state: GameState | null = null;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(private readonly team: Team, private readonly now: () => number, private readonly showEmptyBonus = false) {
+  constructor(private readonly team: Team, private readonly now: () => number) {
     this.root.className = 'pilot-viewport';
     this.canvas.setAttribute('aria-label', 'Circuit vu de dessus');
     const framing = actionButton('Circuit entier', () => {
@@ -46,19 +49,20 @@ export class PilotViewport {
     for (const button of [framing, heading]) button.setAttribute('aria-pressed', 'false');
     this.mapOptions.className = 'view-controls';
     this.mapOptions.append(framing, heading);
-    this.view.setAttribute('aria-live', 'polite');
     this.info.className = 'pilot-race-info';
     this.hp.setAttribute('aria-label', 'Santé de la voiture');
     this.status.className = 'detail';
     this.status.setAttribute('role', 'status');
     const hud = document.createElement('div');
     hud.className = 'pilot-hud';
-    hud.append(this.info, this.hp, this.view, this.mapOptions);
+    hud.append(this.info, this.hp);
+    this.cameraGroup.className = 'pilot-camera';
+    this.cameraGroup.append(this.view, this.mapOptions);
     this.status.classList.add('pilot-race-status');
     this.interference.className = 'pilot-interference';
     this.interference.hidden = true;
     this.interference.setAttribute('aria-hidden', 'true');
-    this.root.append(this.canvas, this.scene.canvas, this.interference, hud, this.status);
+    this.root.append(this.canvas, this.scene.canvas, this.interference, hud, this.cameraGroup, this.status);
     let saved: string | null = null;
     try { saved = sessionStorage.getItem('crashout-pilot-view'); } catch { /* Préférence facultative. */ }
     this.switchView(saved === 'map' || saved === 'chase' || saved === 'cockpit' ? saved : 'cockpit');
@@ -72,22 +76,22 @@ export class PilotViewport {
     const car = state.cars[this.team];
     this.hp.max = state.params.hpMax;
     this.hp.value = car.hp;
-    const stock = car.heldItem === 'slingshot' ? 'Lance-pierre' : car.heldItem === 'boost' ? 'Boost' : '';
-    const info = `PV ${car.hp}/${state.params.hpMax} · Tour ${Math.min(car.lap + 1, state.params.lapsToWin)}/${state.params.lapsToWin}`
-      + (stock ? ` · ${stock}${car.itemArmed ? ' armé' : ' en réserve'}` : this.showEmptyBonus ? ' · Bonus vide' : '');
+    const info = `Tour ${Math.min(car.lap + 1, state.params.lapsToWin)}/${state.params.lapsToWin}`;
     if (this.info.textContent !== info) this.info.textContent = info;
   }
 
   /** Interrompt la boucle de dessin à la fermeture de l'écran. */
   close(): void {
     cancelAnimationFrame(this.raf);
+    this.ink.close();
     this.scene.close();
   }
 
   private switchView(mode: PilotView): void {
     this.mode = mode;
     this.root.dataset.camera = mode;
-    this.view.textContent = 'Vue · ' + viewLabel[mode];
+    this.view.textContent = viewLabel[mode];
+    this.view.setAttribute('aria-label', `Changer de caméra (vue ${viewLabel[mode]})`);
     this.mapOptions.hidden = mode !== 'map';
     if (mode === 'map') this.scene.hide();
     try { sessionStorage.setItem('crashout-pilot-view', mode); } catch { /* Préférence facultative. */ }
@@ -96,8 +100,9 @@ export class PilotViewport {
   /** Calcule la taille du canvas et dessine un état intermédiaire. */
   private draw = (): void => {
     this.raf = requestAnimationFrame(this.draw);
-    if (!this.state?.track || this.root.hidden || document.hidden) return;
-    const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.now();
+    if (!this.state?.track || this.root.hidden || document.hidden) { this.ink.update(0, 0, false); return; }
+    const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.state.scenario?.guide?.pausedAt ?? this.now();
+    this.ink.update(this.state.cars[this.team].inkUntil, now, this.state.phase === 'RACE' || this.state.phase === 'PAUSED');
     const effects = this.state.cars[this.team].audience;
     this.interference.hidden = this.state.phase !== 'RACE' || (effects?.blurUntil ?? 0) <= now;
     const poses = this.reducedMotion.matches ? this.state.cars : this.frames.poses(now);
@@ -120,12 +125,9 @@ export class PilotViewport {
   private updateStatus(now: number): void {
     if (!this.state) return;
     const car = this.state.cars[this.team];
-    const status = this.state.phase === 'RESULT' ? 'Course terminée'
-      : this.state.phase === 'PAUSED' ? 'Ⅱ  Pause'
-      : car.disabled ? '⚠  Voiture en panne'
-      : car.respawnUntil > now ? `◉  Reprise dans ${Math.ceil((car.respawnUntil - now) / 1000)} s`
-      : this.state.repairProgress[this.team] > 0 ? '✚  Réparation en cours'
-      : now < this.state.sessionStartAt && !this.state.tutorial ? '◉  Départ imminent' : '';
+    const status = this.state.phase !== 'RACE' ? ''
+      : car.respawnUntil > now ? `Reprise dans ${Math.ceil((car.respawnUntil - now) / 1000)} s`
+      : this.state.repairProgress[this.team] > 0 ? 'Réparation en cours' : '';
     const effect = car.audience;
     const audience = !this.interference.hidden ? 'Brouillage du public'
       : effect?.challenge === 'clean' ? 'Défi du public · secteur sans choc'

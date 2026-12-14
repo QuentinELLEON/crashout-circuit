@@ -1,0 +1,78 @@
+.tangible-cards { display: grid; gap: .65rem; }
+.copilot-station { display: grid; gap: .85rem; padding: 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); text-align: center; }
+.copilot-controls > div { display: grid; justify-items: center; grid-template-rows: 5.75rem auto; align-items: center; gap: .4rem; color: var(--ink); font-size: .9rem; font-weight: 650; }
+.copilot-controls { display: flex; align-items: center; justify-content: center; gap: clamp(1rem, 5vw, 2rem); }
+.copilot-controls .station-button {
+  display: grid;
+  width: min(100%, 5.75rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  opacity: 1;
+}
+.copilot-controls .power { width: min(100%, 4.85rem); }
+.copilot-controls .station-button canvas { display: block; width: 100%; height: auto; pointer-events: none; }
+.copilot-controls .hold { touch-action: none; user-select: none; -webkit-user-select: none; }
+.copilot-screen #copilot-stock, .copilot-action, .pickup-alert { margin: 0; }
+.copilot-action { color: var(--muted); }
+.copilot-action:empty { display: none; }
+.pickup-alert {
+  position: fixed;
+  inset: max(.75rem, env(safe-area-inset-top)) 1rem auto;
+  z-index: 2;
+  text-align: center;
+  pointer-events: none;
+  font-weight: 750;
+}
+.pickup-alert:not(:empty) { padding: .55rem; border-radius: 6px; background: var(--accent); color: #102026; }
+.copilot-repair-progress { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.copilot-sling {
+  display: grid; flex: 1; grid-template-rows: auto auto minmax(3rem, 1fr); gap: .45rem; position: relative;
+}
+.copilot-screen {
+  position: fixed; inset: 0; overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: .8rem;
+  padding: max(.6rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    max(.85rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  background: var(--background);
+}
+body:has(.copilot-screen) { overflow: hidden; }
+body.player-page:has(.copilot-screen) > main > header { display: none; }
+body:has(.copilot-screen) #notice {
+  position: fixed; z-index: 2; inset: calc(max(.6rem, env(safe-area-inset-top)) + 3.1rem) .7rem auto;
+  padding: .3rem .6rem; border-radius: var(--radius); background: var(--panel); text-align: center; pointer-events: none;
+}
+.copilot-screen > :is(.copilot-header, .tutorial-lesson, .copilot-station-home) {
+  flex: none; width: min(100%, 35rem); margin-inline: auto;
+}
+.copilot-station-home { margin-block-start: auto; }
+.copilot-header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.copilot-header h1 { font-size: clamp(1.12rem, 5vw, 1.65rem); letter-spacing: -.035em; margin: 0; }
+.copilot-sling h2 { margin: 0; font-size: 1rem; }
+.copilot-sling p { margin: 0; color: var(--muted); font-size: .86rem; }
+.copilot-sling-pad {
+  display: grid; place-items: center; border: 1px solid var(--accent);
+  border-radius: var(--radius); background: var(--surface); font-weight: 650;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.copilot-sling-pad[aria-disabled="true"] { border: 1px dashed var(--line); color: var(--muted); }
+.copilot-sling-pad.pulling { background: color-mix(in srgb, var(--surface), var(--accent) 14%); }
+.copilot-sling progress { position: absolute; inset: auto 1rem .65rem; width: calc(100% - 2rem); height: .35rem; accent-color: var(--accent); }
+.accessible-placement { display: contents; }
+.accessibility-switch { display: flex; align-items: center; gap: .75rem; min-height: 48px; color: inherit; cursor: pointer; }
+.accessibility-switch input { min-height: 0; width: 1.35rem; height: 1.35rem; margin: 0; accent-color: var(--accent); }
+.tangible-cards article { padding: .55rem .8rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.tangible-cards article h3, .tangible-cards article p { margin: .4rem 0; }
+.tangible-cards article div { display: flex; flex-wrap: wrap; gap: .4rem; }
+.tutorial-lesson { border-left: 3px solid var(--accent); background: var(--card); padding: .6rem .75rem; margin: 0; }
+
+@media (orientation: landscape) {
+  .copilot-screen { gap: .45rem; }
+  .copilot-sling { gap: .28rem; }
+  .copilot-screen > :is(.copilot-header, .tutorial-lesson, .copilot-station-home) { width: min(100%, 43rem); }
+  .copilot-station-home .copilot-station { padding: .5rem; gap: .35rem; }
+  .copilot-station-home .copilot-controls > div { grid-template-rows: 3.8rem auto; }
+  .copilot-station-home .copilot-controls .station-button { width: 3.7rem; min-height: 42px; }
+}

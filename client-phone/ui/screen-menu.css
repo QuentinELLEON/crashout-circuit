@@ -1,0 +1,12 @@
+.screen-menu { flex: none; }
+.screen-menu-dialog {
+  width: min(25rem, calc(100% - 2rem)); max-height: calc(100dvh - 1.5rem);
+  margin: auto; padding: .85rem; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--background); color: var(--ink); overscroll-behavior: contain;
+}
+.screen-menu-dialog::backdrop { background: #080c10b8; }
+.screen-menu-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .7rem; }
+.screen-menu-heading h2 { margin: 0; font-size: 1.1rem; }
+.screen-menu-body { display: grid; gap: .4rem; }
+.screen-menu-body label { display: grid; gap: .4rem; }
+.screen-menu-body .accessibility-switch { display: flex; padding: .45rem; }

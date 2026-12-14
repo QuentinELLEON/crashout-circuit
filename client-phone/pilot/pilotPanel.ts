@@ -22,14 +22,3 @@ export function themeControl(change: (theme: string) => void): HTMLLabelElement 
   label.append(select);
   return label;
 }
-
-export function settingsMenu(...controls: HTMLElement[]): HTMLDetailsElement {
-  const menu = document.createElement('details');
-  menu.className = 'pilot-settings';
-  const toggle = document.createElement('summary');
-  toggle.textContent = 'Réglages';
-  const panel = document.createElement('div');
-  panel.append(...controls);
-  menu.append(toggle, panel);
-  return menu;
-}

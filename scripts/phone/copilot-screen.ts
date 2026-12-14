@@ -9,73 +9,9 @@ import { requestVibration } from '../../client-phone/copilot/pickupVibration.js'
 import { PhoneSession } from '../../client-shared/playerSession.js';
 import { createInitialState } from '../../server/rules/session/initialState.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
+import { COPILOT_ACCESSIBLE } from '../../server/scenarios/copilot/tutorials.js';
 import type { ItemKind, Team } from '../../server/types.js';
-
-class TestElement extends EventTarget {
-  textContent = '';
-  disabled = false;
-  hidden = false;
-  open = false;
-  className = '';
-  id = '';
-  parentElement: TestElement | null = null;
-  readonly children: TestElement[] = [];
-  readonly attributes = new Map<string, string>();
-  private pointer: number | null = null;
-  readonly classList = { add: () => {}, remove: () => {} };
-
-  setAttribute(name: string, value: string): void { this.attributes.set(name, value); }
-  getAttribute(name: string): string | null { return this.attributes.get(name) ?? null; }
-  getContext(): null { return null; }
-  append(...children: (TestElement | string)[]): void {
-    for (const child of children) {
-      const element = typeof child === 'string' ? Object.assign(new TestElement(), { textContent: child }) : child;
-      element.remove();
-      element.parentElement = this;
-      this.children.push(element);
-    }
-  }
-  before(element: TestElement): void {
-    if (!this.parentElement) return;
-    element.remove();
-    element.parentElement = this.parentElement;
-    const siblings = this.parentElement.children;
-    siblings.splice(siblings.indexOf(this), 0, element);
-  }
-  remove(): void {
-    if (!this.parentElement) return;
-    const siblings = this.parentElement.children;
-    siblings.splice(siblings.indexOf(this), 1);
-    this.parentElement = null;
-  }
-  showModal(): void { this.open = true; }
-  close(): void { this.open = false; this.dispatchEvent(new Event('close')); }
-  focus(): void { document.activeElement = this; }
-  setPointerCapture(id: number): void { this.pointer = id; }
-  hasPointerCapture(id: number): boolean { return this.pointer === id; }
-  releasePointerCapture(): void { this.pointer = null; }
-}
-
-class TestSocket extends EventTarget {
-  static OPEN = 1;
-  readyState = TestSocket.OPEN;
-  readonly sent: Record<string, unknown>[] = [];
-  constructor() {
-    super();
-    sockets.push(this);
-    queueMicrotask(() => this.dispatchEvent(new Event('open')));
-  }
-  send(raw: string): void { this.sent.push(JSON.parse(raw)); }
-  close(): void {
-    this.readyState = 3;
-    this.dispatchEvent(new Event('close'));
-  }
-  receive(message: unknown): void {
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(message) }));
-  }
-}
-
-const sockets: TestSocket[] = [];
+import { matching, sockets, TestElement, TestSocket } from './phoneTestBrowser.js';
 const document = Object.assign(new EventTarget(), {
   hidden: false, activeElement: null as TestElement | null, createElement: () => new TestElement(),
 });
@@ -108,10 +44,12 @@ const session = new PhoneSession(
 );
 const screen = new CopilotScreen(session, 'A-copilot');
 const elements = (screen.root as unknown as TestElement).children;
+const elementWith = (className: string) => matching(screen.root as unknown as TestElement, el => el.className === className)!;
 const station = elements.flatMap(element => element.children).find(element => element.className === 'copilot-station')!.children;
 const controls = station.find(element => element.className === 'copilot-controls')!;
-const power = controls.children.find(element => element.attributes.get('aria-label')?.startsWith('POWER'))!;
-const repair = controls.children.find(element => element.attributes.get('aria-label') === 'Maintenir pour réparer')!;
+const stationButtons = controls.children.flatMap(control => control.children);
+const power = stationButtons.find(element => element.attributes.get('aria-label')?.startsWith('POWER'))!;
+const repair = stationButtons.find(element => element.attributes.get('aria-label') === 'Maintenir pour réparer')!;
 const stock = station.find(element => element.id === 'copilot-stock')!;
 const pickupAlert = station.find(element => element.className === 'pickup-alert')!;
 const actionStatus = station.find(element => element.className === 'copilot-action')!;
@@ -242,7 +180,7 @@ function checkAudienceBoost(): void {
 
 /** Vérifie que le téléphone contrôle les objets déjà posés et ne propose aucune annonce. */
 function checkTangibleControls(): void {
-  const cards = elements.find(element => element.className === 'tangible-cards')!;
+  const cards = elementWith('tangible-cards');
   const wall = cards.children.find(element => element.children[0]?.textContent === 'Mur')!;
   const actions = wall.children[2].children;
   assert.deepEqual(actions.map(element => element.textContent), ['Activer', 'Retirer']);
@@ -253,35 +191,49 @@ function checkTangibleControls(): void {
   actions[0].dispatchEvent(new Event('click'));
   assert.equal(socket.sent.at(-1)?.type, 'TangibleControl');
   assert.equal(socket.sent.at(-1)?.id, 1);
+  state.tangibles[1].active = true;
+  snapshot();
 }
 
 /** Vérifie l'ouverture de la carte et une pose utilisable au clavier depuis le curseur. */
 function checkAccessiblePlacement(): void {
-  const section = elements.find(element => element.className === 'accessible-placement')!;
-  const [label, open, dialog] = section.children;
-  const toggle = label.children[0] as TestElement & { checked: boolean };
-  assert.equal(open.hidden, true);
+  const section = elementWith('accessible-placement');
+  const [dialog] = section.children;
+  const sling = elementWith('copilot-sling');
+  const toggle = elementWith('accessibility-switch').children[0] as TestElement & { checked: boolean };
+  assert.equal(dialog.open, false);
+  assert.equal(sling.hidden, false);
   toggle.checked = true;
   toggle.dispatchEvent(new Event('change'));
   assert.equal(socket.sent.at(-1)?.type, 'SetAccessibility');
   assert.equal(socket.sent.at(-1)?.on, true);
-  assert.equal(open.hidden, true, 'le serveur doit confirmer le mode');
+  assert.equal(dialog.open, false, 'le serveur doit confirmer le mode');
   state.seats['A-copilot'].accessible = true;
   state.track = generatePreset();
   state.wideTable = true;
   snapshot();
-  assert.equal(open.hidden, false);
-  open.dispatchEvent(new Event('click'));
   assert.equal(dialog.open, true);
+  assert.equal(sling.hidden, true);
+  const menu = matching(dialog, child => child.className === 'screen-menu')!;
+  assert.equal(menu.hidden, false, 'les réglages restent visibles sans adresse HTTPS');
+  const [trigger, settings] = menu.children;
+  trigger.dispatchEvent(new Event('click'));
+  const upgrade = matching(settings, el => el.textContent === 'Activer le gyroscope en HTTPS' && !el.hidden)!;
+  assert.equal(upgrade.disabled, true);
+  assert.ok(matching(settings, el => el.textContent.includes('npm run start:local')));
+  matching(settings, el => el.textContent === 'Fermer')!.dispatchEvent(new Event('click'));
   assert.ok(dialog.children.some(child => child.className === 'copilot-station'));
 
-  const tools = dialog.children.find(child => child.children.some(button => button.textContent === 'Mur'))!;
+  const tools = matching(dialog, child => child.children.some(button => button.textContent === 'Mur'))!;
+  assert.deepEqual(tools.children.map(button => button.textContent), ['Mur', 'Pilier 1', 'Pilier 2']);
   tools.children.find(element => element.textContent === 'Mur')!.dispatchEvent(new Event('click'));
-  const precision = dialog.children.find(child => child.children[0]?.textContent === 'Viser avec les commandes')!;
+  const precision = matching(dialog, child => child.children[0]?.textContent === 'Viser avec les commandes')!;
+  precision.open = true;
+  precision.dispatchEvent(new Event('toggle'));
   const position = precision.children[1].children[1] as TestElement & { value: string };
   position.value = '50';
   position.dispatchEvent(new Event('input'));
-  const actions = dialog.children.find(child => child.children.some(button => button.textContent === 'Confirmer'))!;
+  const actions = matching(dialog, child => child.children.some(button => button.textContent === 'Confirmer'))!;
   assert.equal(actions.children[0].disabled, false);
   actions.children[0].focus();
   actions.children[0].dispatchEvent(new Event('click'));
@@ -289,18 +241,62 @@ function checkAccessiblePlacement(): void {
   assert.equal(sent.type, 'RemotePlacement');
   assert.equal(actions.children[0].disabled, true);
   socket.receive({ type: 'RemotePlacementResult', requestId: sent.requestId, ok: true });
-  assert.ok(dialog.children.some(child => child.textContent.includes('Action confirmée')));
+  assert.ok(matching(dialog, child => child.textContent.includes('Action confirmée')));
   assert.equal(document.activeElement?.textContent, 'Mur');
-  state.cars.A.heldItem = 'slingshot';
+  state.cars.A.heldItem = 'boost';
   state.cars.A.itemArmed = true;
+  state.cars.A.itemArmVersion++;
   snapshot();
-  tools.children.find(element => element.textContent === 'Lance-pierre')!.dispatchEvent(new Event('click'));
+  assert.match(matching(dialog, child => child.className === 'placement-instruction')!.textContent, /zone de boost/);
+  assert.equal(precision.hidden, false, 'le boost armé devient actif sans choix supplémentaire');
+  state.cars.A.heldItem = 'slingshot';
+  state.cars.A.itemArmVersion++;
+  snapshot();
+  assert.match(matching(dialog, child => child.className === 'placement-instruction')!.textContent, /direction du tir/);
   assert.equal(actions.children[0].hidden, true, 'le geste au lance-pierre ne propose pas de bouton de confirmation');
   precision.open = true;
   precision.dispatchEvent(new Event('toggle'));
   assert.equal(actions.children[0].hidden, false, 'la confirmation reste accessible dans la visée manuelle');
-  dialog.close();
+  const exit = matching(dialog, el => el.textContent === 'Mode classique')!;
+  exit.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'SetAccessibility');
+  assert.equal(socket.sent.at(-1)?.on, false);
+  assert.equal(dialog.open, true, 'la carte attend la confirmation du serveur');
+  state.seats['A-copilot'].accessible = false;
+  snapshot();
+  assert.equal(dialog.open, false);
+  assert.equal(sling.hidden, false);
   assert.ok(elements.flatMap(element => element.children).some(child => child.className === 'copilot-station'));
+}
+
+/** Le panneau d'un tutoriel reste utilisable au-dessus de la vraie carte modale. */
+function checkGuideOnMap(): void {
+  state.seats['A-copilot'].accessible = true;
+  const steps = COPILOT_ACCESSIBLE.steps.map(step => step.id);
+  state.scenario = {
+    id: 'T2', mode: 'demo', steps, step: steps.indexOf('place-wall'), finished: false, question: null, notice: {},
+    teams: { A: { done: false, progress: [0], aid: 0 }, B: { done: false, progress: [0], aid: 0 } },
+    guide: { seat: 'A-copilot', ready: true, pausedAt: Date.now() },
+  };
+  snapshot();
+  const [dialog] = elementWith('accessible-placement').children;
+  const panel = matching(dialog, el => el.className === 'scenario-panel')!;
+  const wall = matching(dialog, el => el.textContent === 'Mur')!;
+  assert.equal(panel.hidden, false);
+  assert.ok(matching(panel, el => el.textContent.toLowerCase().includes('tracez un segment')));
+  assert.equal(matching(panel, el => el.textContent === 'Essayer'), undefined);
+  assert.equal(wall.disabled, false);
+  wall.dispatchEvent(new Event('click'));
+  const precision = matching(dialog, el => el.children[0]?.textContent === 'Viser avec les commandes')!;
+  precision.open = true;
+  precision.dispatchEvent(new Event('toggle'));
+  const position = precision.children[1].children[1] as TestElement & { value: string };
+  position.value = '50';
+  position.dispatchEvent(new Event('input'));
+  const confirm = matching(dialog, el => el.textContent === 'Confirmer')!;
+  assert.equal(confirm.disabled, false);
+  confirm.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'RemotePlacement', 'la pose est envoyée directement pendant l’arrêt');
 }
 
 mock.timers.enable({ apis: ['setTimeout', 'Date'], now: Date.now() });
@@ -310,6 +306,7 @@ try {
   checkAudienceBoost();
   checkTangibleControls();
   checkAccessiblePlacement();
+  checkGuideOnMap();
   assert.equal(requestVibration(500), 'accepted');
   assert.equal(vibrations.at(-1), 500, 'le test manuel permet de sentir une impulsion plus longue');
   console.log('✓ Téléphone copilote : vibration au ramassage, signal visuel, reprise et confirmation des commandes');

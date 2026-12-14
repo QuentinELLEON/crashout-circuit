@@ -40,12 +40,13 @@ export function startRace(rules: GameRules, track = generatePreset(), waitForPla
   for (const pad of Object.values(s.repairPads)) { pad.held = false; pad.startedAt = 0; }
   s.walls = []; s.arcs = []; s.boostGates = []; s.stones = [];
   s.pickups = s.soloTest ? [] : track.pickupPositions.map(/* Construit chaque ramassable avec une pose sûre et un type adapté au tutoriel ou à la course. */ (pos, i) => ({
-    id: i, pos: clampToTrackRibbon(pos, track, 25), kind: s.tutorial ? (i%2===0?'slingshot':'boost') : rules.randomItem(), respawnAt: 0,
+    id: i, pos: clampToTrackRibbon(pos, track, 25), kind: s.tutorial || s.scenario ? (i%2===0?'slingshot':'boost') : rules.randomItem(), respawnAt: 0,
   }));
   s.winner = null;
   s.sessionStartAt = waitForPlayers ? 0 : rules.now + COUNTDOWN_MS;
   s.raceDeadline=!waitForPlayers&&s.params.sessionMaxSeconds>0?s.sessionStartAt+s.params.sessionMaxSeconds*1000:0;
-  for(const id of [1,2,3])rules.state.tangibles[id]=rules.parkedTangible(id);
+  if (rules.scenario?.def.copilotTutorial === 'classic') s.tangibles = {};
+  else for (const id of [1, 2, 3]) s.tangibles[id] = rules.parkedTangible(id);
   rules.rebuildTangibles();
   rules.host.transition(waitForPlayers ? 'READY' : 'RACE', { startsAt: s.sessionStartAt });
   rules.host.broadcastFull();
@@ -66,6 +67,7 @@ export function beginRace(rules: GameRules): void {
 export function startTangibleTest(rules: GameRules): void {
   const s = rules.state;
   if (s.phase !== 'LOBBY') return;
+  s.soloTest = false;
   s.sessionMode = 'tangibles-test';
   s.mapMode = 'table';
   s.testMode = { invincible: false, allItems: false };

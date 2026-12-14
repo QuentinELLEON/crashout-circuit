@@ -6,9 +6,9 @@ type Message = { kind: string; title: string; detail?: string; team?: 'A' | 'B' 
 /** Utilise la même heure serveur que la simulation pour les feux de départ. */
 export function raceMessage(view: Pick<SpectatorView, 'state' | 'status' | 'connected'>, now: number): Message | null {
   if (!view.connected) {
-    if (view.status.startsWith('RECONNEXION')) return { kind: 'reconnect', title: 'Connexion interrompue', detail: 'Reconnexion en cours…' };
-    if (view.status === 'SERVEUR INJOIGNABLE') return { kind: 'reconnect', title: 'Serveur injoignable' };
-    if (view.status === 'SÉANCE INDISPONIBLE') return { kind: 'reconnect', title: 'Séance indisponible' };
+    if (view.status.startsWith('Reconnexion')) return { kind: 'reconnect', title: 'Connexion interrompue', detail: 'Reconnexion en cours…' };
+    if (view.status === 'Serveur injoignable') return { kind: 'reconnect', title: 'Serveur injoignable' };
+    if (view.status === 'Séance spectateur indisponible') return { kind: 'reconnect', title: 'Séance indisponible' };
     return { kind: 'wait', title: 'Connexion…' };
   }
   const state = view.state;
@@ -30,7 +30,7 @@ export function raceMessage(view: Pick<SpectatorView, 'state' | 'status' | 'conn
       if (left > 0) return { kind: 'countdown', title: String(Math.ceil(left / 1000)) };
       return left > -650 ? { kind: 'countdown', title: 'Partez !' } : null;
     }
-    default: return { kind: 'wait', title: 'En attente de la prochaine course' };
+    default: return { kind: 'wait', title: 'En attente du départ' };
   }
 }
 

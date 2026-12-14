@@ -8,7 +8,7 @@ import type { EmoteTarget, EmoteId } from '../server/protocol/emotes.js';
  * client-table/themes/neon/NeonEffects.ts.
  */
 import { noWiimote, type WiimoteView } from './wiimote/wiimoteView.js';
-import type { GameState, Team, Vec2, ItemKind } from '../server/types.js';
+import type { GameState, Team, Vec2, ItemKind, ScenarioMode } from '../server/types.js';
 import type { DividerCheck } from '../server/layout.js';
 import type { ThemeId } from './themes/themes.js';
 import type { SlingshotShot } from '../server/geometry.js';
@@ -53,6 +53,8 @@ export interface View {
   reducedMotion: boolean;
   /** Explicit desktop alternative; a mouse click must not change a four-player tutorial. */
   tutorialMode: 'table' | 'pc';
+  /** Menu SCÉNARIOS de l'accueil : ouvert ou non, et mode choisi pour le prochain lancement. */
+  scenarioMenu: { open: boolean; mode: ScenarioMode };
   theme: ThemeId;
   /** Local animation clock, frozen in pause and capped after hidden-tab gaps. */
   visualTime: number;
@@ -124,6 +126,7 @@ export function createView(now: () => number): View {
     state: null,
     reducedMotion: false,
     tutorialMode: 'table',
+    scenarioMenu: { open: false, mode: 'demo' },
     theme: 'classic',
     visualTime: 0,
     now,

@@ -6,6 +6,7 @@ import type { PlacementFailure, RemotePlacementTarget, SeatId } from '../../type
 import type { GameRules } from '../GameRules.js';
 import { prepareRemotePlacement } from './remotePlacementGeometry.js';
 import { applyTouchTangible } from './tangiblesRules.js';
+import { onBoostGate } from './armedItems.js';
 
 /** Valide les droits et la pose au moment de la confirmation. */
 export function placeRemotely(rules: GameRules, seat: SeatId, target: RemotePlacementTarget): PlacementFailure | null {
@@ -19,7 +20,7 @@ export function placeRemotely(rules: GameRules, seat: SeatId, target: RemotePlac
     return null;
   }
   const applied = placement.kind === 'boost'
-    ? rules.onBoostGate({ type: 'BoostGate', t, team, a: placement.a, b: placement.b })
+    ? onBoostGate(rules, { type: 'BoostGate', t, team, a: placement.gate.a, b: placement.gate.b }, placement.gate)
     : rules.onSlingshot({ type: 'Slingshot', t, team, anchor: placement.anchor, pouch: placement.pouch });
   return applied ? null : 'invalid';
 }

@@ -11,6 +11,7 @@ import { socketFixture, until } from '../socketFixture.js';
 class Surface extends EventTarget {
   readonly children: Surface[] = [];
   style = {};
+  readonly classList = { toggle: () => false };
   value = 0;
   private capture?: number;
   constructor(readonly width = 200, readonly height = 200) { super(); }
@@ -97,14 +98,14 @@ async function checkHybrid(table: Client, copilot: Client, pilot: Client, oppone
     assert.equal(state.hybridSlingshot?.pouch, null);
   }
   const pull = new SlingshotPull({ state, send: copilot.send } as unknown as PhoneSession);
-  const pad = (pull.root as unknown as Surface).children[1];
+  const pad = (pull.root as unknown as Surface).children[2];
   try {
-    pull.update(true, structuredClone(take));
+    pull.update(true, true, structuredClone(take));
     const since = copilot.messages.length;
     pad.touch('pointerdown', 7, 100, 100);
     const snapshot = await copilot.receive('State', since);
     assert.deepEqual(snapshot.state.hybridSlingshot?.pouch, anchor);
-    pull.update(true, snapshot.state.hybridSlingshot);
+    pull.update(true, true, snapshot.state.hybridSlingshot);
     rig.apply();
     rig.lift();
     table.send(cast);
@@ -116,7 +117,7 @@ async function checkHybrid(table: Client, copilot: Client, pilot: Client, oppone
     const moved = await until(() => state.hybridSlingshot?.pouch && state.hybridSlingshot.pouch.x !== anchor.x
       ? state.hybridSlingshot.pouch : undefined, 'Traction du téléphone non reçue');
     assert.deepEqual(moved, expected);
-    assert.ok((pull.root as unknown as Surface).children[2].value > 0);
+    assert.ok((pull.root as unknown as Surface).children[3].value > 0);
     pad.touch('pointerup', 7, 50, 150);
     await copilot.flush();
     assert.equal(state.stones.length, 2);
@@ -169,7 +170,18 @@ async function checkInterrupted(table: Client, copilot: Client): Promise<void> {
   await copilot.flush();
   assert.equal(state.stones.length, 2);
   assert.equal(state.cars.B.itemArmed, true);
-  await start(5);
+  const changed = await start(5);
+  copilot.send({ type: 'SetAccessibility', on: true });
+  await copilot.flush();
+  assert.equal(state.hybridSlingshot, undefined, 'changer de mode libère la traction hybride');
+  await offer(6, anchors);
+  assert.equal(state.hybridSlingshot, undefined, 'le mode accessibilité ne publie pas de fourche');
+  copilot.send({ type: 'PhoneSlingshot', id: changed, action: 'release', drag: { x: 0, y: 1 } });
+  await copilot.flush();
+  assert.equal(state.stones.length, 2);
+  copilot.send({ type: 'SetAccessibility', on: false });
+  await copilot.flush();
+  await start(7);
   copilot.ws.terminate();
   await until(() => !state.seats['B-copilot'].connected ? true : undefined, 'Le téléphone est resté connecté');
   assert.equal(state.hybridSlingshot, undefined);
@@ -179,14 +191,14 @@ async function checkInterrupted(table: Client, copilot: Client): Promise<void> {
 /** Rejoue l'interruption du doigt après l'affichage de l'aperçu. */
 async function cancelPhoneContact(copilot: Client): Promise<void> {
   const pull = new SlingshotPull({ state, send: copilot.send } as unknown as PhoneSession);
-  const pad = (pull.root as unknown as Surface).children[1];
+  const pad = (pull.root as unknown as Surface).children[2];
   try {
-    pull.update(true, structuredClone(state.hybridSlingshot));
+    pull.update(true, true, structuredClone(state.hybridSlingshot));
     const since = copilot.messages.length;
     pad.touch('pointerdown', 8, 100, 100);
     const snapshot = await copilot.receive('State', since);
     assert.ok(snapshot.state.hybridSlingshot?.pouch);
-    pull.update(true, snapshot.state.hybridSlingshot);
+    pull.update(true, true, snapshot.state.hybridSlingshot);
     pad.touch('pointermove', 8, 180, 150);
     pad.touch('pointercancel', 8, 180, 150);
     pad.touch('pointerup', 8, 180, 150);

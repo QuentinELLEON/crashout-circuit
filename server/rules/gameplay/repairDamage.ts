@@ -17,6 +17,7 @@ export function onPadHold(rules: GameRules, msg: PadHoldMsg): void {
   if (!pad) return;
   pad.held = !!msg.on;
   pad.startedAt = pad.held ? rules.now : 0;
+  if (pad.held) rules.scenario?.noteHuman(msg.team, msg.role);
   if (pad.held && rules.state.phase === 'RACE' && rules.state.tutorial) {
     const wasIdentifying = rules.tutorialIdentifying();
     rules.tutorial?.onStation(msg.team, msg.role);
@@ -84,7 +85,7 @@ export function respawnAtCheckpoint(rules: GameRules, car: Car): void {
 export function damage(rules: GameRules, car: Car, amount: number, now: number,feedback='hit'): void {
   if (car.disabled || rules.state.testMode.invincible) return;
   interruptAudienceChallenge(car);
-  if (rules.state.tutorial) amount = 0; // lessons show the hit, never its cost
+  if (rules.state.tutorial || rules.state.scenario?.guide) amount = 0;
   car.hp = Math.max(0, car.hp - amount);
   rules.host.feedback(feedback, car.pos.x, car.pos.y, car.team);
   if (car.hp === 0) {
@@ -101,7 +102,8 @@ export function fallOffTrack(rules: GameRules, team: Team, now: number): void {
   const car = rules.state.cars[team];
   if (car.disabled) return;
   interruptAudienceChallenge(car);
-  if (rules.state.testMode.invincible || rules.state.tutorial) {
+  const guidedCrash = rules.scenario?.drivesToEdge(team);
+  if (!guidedCrash && (rules.state.testMode.invincible || rules.state.tutorial || rules.state.scenario?.guide)) {
     // Invincible: the fall costs nothing, the car is simply put back on the track
     respawnAtCheckpoint(rules, car);
     rules.host.feedback('fall', car.pos.x, car.pos.y, team);

@@ -33,7 +33,7 @@ export function allSetupUrls(links: Pick<SetupLinks, 'room' | 'base' | 'spectato
 export async function loadSetupLinks(seats: readonly SeatId[]): Promise<SetupLinks | null> {
   const session = await readSession();
   if (!session.baseUrls.length) return null;
-  const links: SetupLinks = { room: session.room, base: session.baseUrls[0], spectator: session.spectators ? session.spectatorUrls?.[0] : undefined, qr: new Map() };
+  const links: SetupLinks = { room: session.room, base: session.baseUrls[0], spectator: session.spectators ? new URL('/watch?room=' + session.room, session.baseUrls[0]).href : undefined, qr: new Map() };
   const { toCanvas } = await import('qrcode');
   await Promise.all(allSetupUrls(links, seats).map(async url => {
     const canvas = document.createElement('canvas');

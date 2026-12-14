@@ -15,10 +15,18 @@ import './acceptance/tutorial/tutorialLessons.js';
 import './acceptance/tutorial/tutorialTable.js';
 import './acceptance/tangibles/tangibles.js';
 import './acceptance/race/items.js';
+import './acceptance/race/ink.js';
 import './acceptance/race/abilitiesRepair.js';
 import './acceptance/race/testSwitchesBorderPull.js';
 import './acceptance/tangibles/ozConsole.js';
 import './acceptance/tangibles/ozFastConsole.js';
+import './acceptance/scenarios/scenarioRules.js';
+import './acceptance/scenarios/scenarioJournal.js';
+import './acceptance/scenarios/scenarioTable.js';
+import './acceptance/scenarios/scenarioLessons.js';
+import './acceptance/scenarios/scenarioInk.js';
+import './acceptance/scenarios/scenarioPacing.js';
+import './acceptance/scenarios/scenarioProvisoires.js';
 
 let passed = 0;
 let failed = 0;

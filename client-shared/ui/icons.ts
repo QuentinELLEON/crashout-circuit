@@ -1,7 +1,7 @@
 /**
  * Dessine les pictogrammes vectoriels des commandes et les petits repères de doigts partagés par les
  * interfaces.
- * Liens : stationControls.ts, client-table/ui/HUD.ts, client-table/ui/TutorialGestures.ts.
+ * Liens : stationControls.ts, client-table/ui/HUD.ts, client-shared/ui/gestureDemos.ts.
  */
 /** Limite les pictogrammes dessinables aux formes définies dans le module. */
 export type Icon = 'power' | 'play' | 'pause' | 'home' | 'replay' | 'touch' | 'mouse'

@@ -457,7 +457,7 @@ test('switching themes preserves race data, reuses each deck and clears incompat
 test('the public lobby has only the tutorial and race; test tools require the host opt-in',()=>{
  const {view,state,renderer}=scene();state.phase='LOBBY';state.developerTools=false;recordedText=[];renderer.render(view);
  assert.ok(recordedText.includes('TUTORIEL'));assert.ok(recordedText.includes('COURSE'));assert.ok(!recordedText.some(/* Détecte un intitulé de développement qui ne doit pas apparaître dans le menu public. */ t=>/ESSAI|CLAVIER|TEST TANGIBLES/.test(t)));
- state.developerTools=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('ESSAI OBJETS'));recordedText=null;
+ state.developerTools=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('CLAVIER'));assert.ok(!recordedText.includes('ESSAI OBJETS'));assert.ok(!recordedText.includes('MANETTE WII'));recordedText=null;
 });
 /** Vérifie que l’écran de préparation ne montre un QR individuel que pour les postes joués hors de la table. */
 test('the setup screen draws one QR card per phone or Wii seat, the spectator QR, and a start button that waits for them', () => {

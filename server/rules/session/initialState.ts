@@ -6,6 +6,7 @@
 import type { GameState, Team, Car } from '../../types.js';
 import { config } from '../../config.js';
 import { LOGICAL_W } from '../../layout.js';
+import { TUTORIAL_BUTTON_ENABLED } from '../../scenarios/tutorialButton.js';
 
 /** Crée une voiture avec ses valeurs initiales de santé, de mouvement et de stock. */
 export function makeCar(team: Team): Car {
@@ -30,6 +31,7 @@ export function makeCar(team: Team): Car {
     slowUntil: 0,
     boostUntil: 0,
     boostK: 0,
+    inkUntil: 0,
   };
 }
 
@@ -41,6 +43,7 @@ export function createInitialState(): GameState {
     sessionMode: 'race',
     developerTools: false,
     soloTest: false,
+    vsCpu: null,
     driveMode: { A: 'auto', B: 'auto' },
     seats: {
       'A-pilot': { taken: false, connected: false },
@@ -87,6 +90,8 @@ export function createInitialState(): GameState {
     tangiblePlacement: null,
     testMode: { invincible: false, allItems: false },
     tutorial: null,
+    scenario: null,
+    tutorialButton: TUTORIAL_BUTTON_ENABLED,
     params: {
       difficulty: 'easy',
       hpMax: config.hpMax,

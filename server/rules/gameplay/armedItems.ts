@@ -12,13 +12,17 @@ import { nearestStationTeam } from '../../layout.js';
 import { CAR_RADIUS, clamp } from '../session/rulesBasics.js';
 import type { GameRules } from '../GameRules.js';
 import { activateAudienceBoost } from './audienceEffects.js';
+import { useInk } from './ink/inkItem.js';
 
 /** Arme le stock du copilote si aucun autre bonus ne réserve déjà le geste partagé. */
 // POWER arme le stock du copilote ; la réservation commune est dans armedPickup.ts.
 export function onPower(rules: GameRules, team: Team, _msg?: PowerMsg): void {
   if (rules.state.phase !== 'RACE' || rules.state.tangiblePlacement) return;
+  rules.scenario?.noteHuman(team, 'copilot');
   const car = rules.state.cars[team];
-  if (activateAudienceBoost(rules, car, rules.now) || armedPickup(rules.state)) return;
+  if (activateAudienceBoost(rules, car, rules.now)) return;
+  if (useInk(rules, team)) return; // sans geste : n'attend pas la réservation de la table
+  if (armedPickup(rules.state)) return;
   if (car.heldItem !== null && !car.itemArmed) {
     car.itemArmed = true;
     car.itemArmVersion++;
@@ -66,6 +70,7 @@ export function onSlingshot(rules: GameRules, msg: SlingshotMsg): boolean {
   if (!owner) return false;
   const team = gestureTeam(rules, anchor, msg.team);
   consumeItem(rules, owner);
+  if (owner !== team) rules.scenario?.onStolen(owner, team);
   const now = rules.now;
   rules.state.stones.push({
     id: rules.nextId('stone'),
@@ -98,7 +103,7 @@ export function updateStones(rules: GameRules, now: number): void {
 }
 
 /** Valide les deux contacts puis consomme le bonus armé pour créer une zone d’accélération. */
-export function onBoostGate(rules: GameRules, msg: BoostGateMsg): boolean {
+export function onBoostGate(rules: GameRules, msg: BoostGateMsg, traced?: ReturnType<typeof orientBoostGate>): boolean {
   if (rules.state.hybridSlingshot?.pouch) return false;
   rules.tickTangiblePlacement(rules.now);
   if (rules.state.tangiblePlacement) return false;
@@ -107,20 +112,20 @@ export function onBoostGate(rules: GameRules, msg: BoostGateMsg): boolean {
   const b = { x: msg.b.x, y: msg.b.y };
   if (![a.x, a.y, b.x, b.y].every(Number.isFinite)) return false;
   const len = dist(a, b);
-  if (len < config.boostLenMinPx - 1e-6 || len > config.boostLenMaxPx + 1e-6) return false;
+  if (len < (traced ? 1e-6 : config.boostLenMinPx - 1e-6) || len > config.boostLenMaxPx + 1e-6) return false;
   const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   const owner = resolveArmedTeam(rules, 'boost', mid);
   if (!owner) return false;
   const team = gestureTeam(rules, mid, msg.team);
   consumeItem(rules, owner);
-  addBoostGate(rules, team, a, b);
+  if (owner !== team) rules.scenario?.onStolen(owner, team);
+  addBoostGate(rules, team, a, b, traced ?? orientBoostGate(a, b, rules.state.track));
   return true;
 }
 
 /** Oriente et installe la zone d’accélération dans le sens local du circuit. */
-function addBoostGate(rules: GameRules, team: Team, a: Vec2, b: Vec2): void {
+function addBoostGate(rules: GameRules, team: Team, a: Vec2, b: Vec2, pose: ReturnType<typeof orientBoostGate>): void {
   const mid = { x: (a.x+b.x)/2, y: (a.y+b.y)/2 };
-  const pose = orientBoostGate(a,b,rules.state.track);
   rules.state.boostGates.push({
     id: rules.nextId('gate'),
     team,

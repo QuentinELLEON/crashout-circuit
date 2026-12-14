@@ -5,6 +5,7 @@
  */
 import type { GameState, SeatDevice, SeatId, SetSeatDeviceMsg, SetWiimoteMsg } from '../../types.js';
 import { isSeatId } from './playerSeats.js';
+import { isCpuSeat } from '../../modes/cpu/cpuSeats.js';
 import type { GameRules } from '../GameRules.js';
 
 const DEVICES: readonly SeatDevice[] = ['table', 'phone', 'wiimote'];
@@ -33,14 +34,16 @@ export function setWiimote(rules: GameRules, msg: SetWiimoteMsg): void {
   if (rules.state.wiimotes[msg.team] === number) return;
   rules.state.wiimotes[msg.team] = number;
   rules.host.broadcastFull();
+  if (number !== null) rules.scenario?.emit({ kind: 'wiimoteLinked', team: msg.team });
 }
 
 /** Ouvre l'écran de préparation depuis l'accueil ; un joueur déjà connecté garde son poste hors de la table. */
 export function enterSetup(rules: GameRules): void {
   const s = rules.state;
   if (s.phase !== 'LOBBY') return;
+  s.soloTest = false;
   for (const seat of Object.keys(s.seatDevices) as SeatId[]) {
-    if (s.seats[seat].taken && s.seatDevices[seat] === 'table') s.seatDevices[seat] = 'phone';
+    if (s.seats[seat].taken && s.seatDevices[seat] === 'table' && !isCpuSeat(s, seat)) s.seatDevices[seat] = 'phone';
   }
   rules.host.transition('SETUP');
   rules.host.broadcastFull();
@@ -49,7 +52,9 @@ export function enterSetup(rules: GameRules): void {
 /** Enregistre l'appareil choisi pour un poste pendant la préparation. */
 export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
   const s = rules.state;
-  if (s.phase !== 'SETUP' || !isSeatId(msg.seat) || !deviceAllowed(msg.seat, msg.device)) return;
+  if (s.phase !== 'SETUP' || !isSeatId(msg.seat) || isCpuSeat(s, msg.seat) || !deviceAllowed(msg.seat, msg.device)) return;
+  if (s.scenario?.guide?.seat === msg.seat && msg.device !== 'phone') return;
+  rules.scenario?.emit({ kind: 'deviceChosen', team: msg.seat.startsWith('A-') ? 'A' : 'B', seat: msg.seat });
   if (s.seatDevices[msg.seat] === msg.device) return;
   s.seatDevices[msg.seat] = msg.device;
   rules.host.broadcastFull();
@@ -58,5 +63,7 @@ export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
 /** Ouvre la création du circuit, à condition que tous les joueurs annoncés hors de la table soient connectés. */
 export function confirmSetup(rules: GameRules): void {
   if (rules.state.phase !== 'SETUP' || seatsWaiting(rules.state).length) return;
+  if (rules.scenario?.onSetupConfirmed()) return;
+  if (rules.state.vsCpu) { rules.startVsCpuRace(); return; }
   rules.enterMap('table');
 }

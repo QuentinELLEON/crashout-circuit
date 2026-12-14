@@ -212,8 +212,9 @@ export function drawTangibles(dc: DrawContext): void {
     }
 
     if (t.kind === 'wall') {
-      const [a, b] = wallEndpoints(center, t.angle, s.params.wallLengthPx);
-      const points = wallCorners(center, t.angle, s.params.wallLengthPx, s.params.wallWidthPx);
+      const length = t.lengthPx ?? s.params.wallLengthPx;
+      const [a, b] = wallEndpoints(center, t.angle, length);
+      const points = wallCorners(center, t.angle, length, s.params.wallWidthPx);
       ctx.strokeStyle = t.active ? '#ff3b3b' : '#7a8498';
       ctx.shadowColor = t.active ? '#ff3b3b' : '#000000';
       ctx.shadowBlur = t.active ? 12 * unit : 0;

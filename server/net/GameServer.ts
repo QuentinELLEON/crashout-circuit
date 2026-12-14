@@ -25,7 +25,9 @@ import { GameRules, createInitialState } from '../rules/GameRules.js';
 import type { RulesHost } from '../rules/GameRules.js';
 import { PhysicsLoop } from '../PhysicsLoop.js';
 import { PlayerSeats, isSeatId } from '../rules/session/playerSeats.js';
-import { handlePlayerCommand, releasePlayerControls } from './playerCommands.js';
+import { soloSeatsAvailable } from '../rules/session/soloRace.js';
+import { isCpuSeat } from '../modes/cpu/cpuSeats.js';
+import { handlePlayerCommand, releasePlayerControls, seatTeam } from './playerCommands.js';
 import { handleTableSession, handleTableGameplay, releaseTableSteering } from './tableCommands.js';
 import { handleOzCommand } from './ozCommands.js';
 import { HybridSlingshot } from '../rules/gameplay/HybridSlingshot.js';
@@ -135,6 +137,7 @@ export class GameServer {
       if (seat) {
         this.mobilePads.delete(seat);
         releasePlayerControls(this.rules, seat);
+        this.rules.scenarioEvent({ kind: 'seatDisconnected', team: seatTeam(seat), seat });
         this.afterPlayerDeparture();
       }
       return;
@@ -158,11 +161,12 @@ export class GameServer {
       return;
     }
     if (client.role === 'oz') {
-      if (!this.state.soloTest) handleOzCommand(this.rules, msg);
+      if (!this.state.soloTest && !this.state.scenario?.guide) handleOzCommand(this.rules, msg);
       return;
     }
     if (client.role === 'table') {
       if (msg.type === 'SlingshotFork') {
+        if (this.state.scenario?.guide?.pausedAt !== undefined) this.rules.scenario?.resumeForInput(msg);
         this.hybridSlingshot.offer(client.id, msg);
         return;
       }
@@ -183,25 +187,54 @@ export class GameServer {
       return;
     }
     const seat = this.playerSeats.seatOf(client.id);
-    if (!seat) return;
+    if (seat) this.handleSeatedPlayer(client, seat, msg);
+  }
+
+  /** Reçoit les commandes authentifiées du poste et arbitre l'arrêt pédagogique. */
+  private handleSeatedPlayer(client: ConnectedClient, seat: SeatId, msg: ClientMessage): void {
+    if (msg.type === 'RemotePlacement') {
+      this.handleRemotePlacement(client, seat, msg);
+      return;
+    }
+    if (this.state.scenario?.guide?.pausedAt !== undefined && msg.type !== 'TangibleRemoved'
+      && !(msg.type === 'PadHold' && msg.on === false)
+      && !this.rules.scenario?.resumeForInput(msg, seat)) return;
     if (msg.type === 'PhoneSlingshot') {
       const previous = this.state.hybridSlingshot?.pouch;
       this.hybridSlingshot.control(client.id, seat, msg);
       if (msg.action !== 'aim' && previous !== this.state.hybridSlingshot?.pouch) this.broadcastTick();
       return;
     }
-    if (msg.type === 'RemotePlacement') {
-      this.hybridSlingshot.sync();
-      if (!Number.isSafeInteger(msg.requestId) || msg.requestId <= 0) return;
-      const reason = this.rules.placeRemotely(seat, msg.target);
-      this.sendTo(client.ws, { type: 'RemotePlacementResult', t: Date.now(), requestId: msg.requestId,
-        ...(reason ? { ok: false, reason } as const : { ok: true } as const) });
-      return;
-    }
     const held = handlePlayerCommand(this.rules, seat, msg);
     if (msg.type !== 'PadHold' || typeof msg.on !== 'boolean') return;
     if (held) this.mobilePads.add(seat);
     else this.mobilePads.delete(seat);
+  }
+
+  /** Renvoie le résultat de la pose puis valide son effet et sa provenance dans le scénario. */
+  private handleRemotePlacement(client: ConnectedClient, seat: SeatId, msg: Extract<ClientMessage, { type: 'RemotePlacement' }>): void {
+    this.hybridSlingshot.sync();
+    if (!msg.target || !Number.isSafeInteger(msg.requestId) || msg.requestId <= 0) return;
+    const { state, rules } = this, { target } = msg, guide = state.scenario?.guide;
+    const previous = target.kind === 'tangible' ? state.tangibles[target.id] : undefined;
+    const reason = guide && guide.seat !== seat ? 'disabled'
+      : guide?.pausedAt !== undefined && !rules.scenario?.resumeForInput(msg, seat) ? 'guide-action'
+      : rules.placeRemotely(seat, target);
+    this.sendTo(client.ws, { type: 'RemotePlacementResult', t: Date.now(), requestId: msg.requestId,
+      ...(reason ? { ok: false, reason } as const : { ok: true } as const) });
+    const team = seatTeam(seat);
+    if (reason) { rules.scenarioEvent({ kind: 'remoteRefused', team, seat, value: reason }); return; }
+    const placed = target.kind === 'tangible' ? state.tangibles[target.id] : undefined;
+    if (guide && placed?.status === 'parked') return;
+    const moved = previous?.status === 'placed';
+    const samePose = placed && previous && placed.x === previous.x && placed.y === previous.y && placed.angle === previous.angle
+      && (placed.lengthPx ?? state.params.wallLengthPx) === (previous.lengthPx ?? state.params.wallLengthPx);
+    if (!guide || !moved || !samePose) {
+      rules.scenarioEvent({ kind: moved ? 'remoteMoved' : 'remotePlaced', team, seat, value: target.kind === 'tangible' ? target.id : target.kind });
+    }
+    if (target.kind === 'tangible' && target.id !== 1 && state.arcs.some(arc => arc.id === 'arc-2-3')) {
+      rules.scenarioEvent({ kind: 'remoteArc', team, seat });
+    }
   }
 
   /** Confirme ou refuse la demande d'une place sans diffuser le jeton de réservation. */
@@ -217,6 +250,10 @@ export class GameServer {
       this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: 'solo-seat' });
       return;
     }
+    if (msg.seat !== undefined && isCpuSeat(this.state, msg.seat)) {
+      this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: 'seat-taken' });
+      return;
+    }
     const device = msg.seat === undefined ? undefined : this.state.seatDevices[msg.seat];
     if (this.state.phase === 'SETUP' && (device === 'table' || device === 'wiimote')) {
       this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: device === 'table' ? 'seat-on-table' : 'seat-wiimote' });
@@ -225,10 +262,14 @@ export class GameServer {
     const result = this.playerSeats.claim(client.id, msg, now);
     if ('reason' in result) {
       this.sendTo(client.ws, { type: 'JoinRejected', t: now, reason: result.reason });
+      if (msg.seat && result.reason !== 'bad-token') this.rules.scenarioEvent({ kind: 'seatRefused', team: seatTeam(msg.seat), seat: msg.seat, value: result.reason });
       return;
     }
     this.sendTo(client.ws, { type: 'Joined', t: now, seat: result.seat, token: result.token });
     if (result.changed) {
+      if (this.state.phase === 'RACE' || this.state.phase === 'PAUSED') {
+        this.rules.scenarioEvent({ kind: msg.token === result.token ? 'seatResumed' : 'seatTakenOver', team: seatTeam(result.seat), seat: result.seat });
+      }
       this.hybridSlingshot.releaseSeat(result.seat);
       this.mobilePads.delete(result.seat);
       releasePlayerControls(this.rules, result.seat);
@@ -307,6 +348,7 @@ export class GameServer {
   // Synchronisation : snapshots allégés par tick, géométrie complète lors d’un changement.
   private broadcastTick(): void {
     this.playerSeats.expire(Date.now());
+    if (this.rules.soloByDefault && this.state.phase === 'LOBBY') this.state.soloTest = soloSeatsAvailable(this.state);
     this.hybridSlingshot.sync();
     const changed = this.broadcastTrackVersion !== this.state.trackVersion;
     this.broadcast({
@@ -346,6 +388,7 @@ export class GameServer {
 
   /** Affiche une réaction sur la table et sur les téléphones des postes visés. */
   deliverEmote(msg: Extract<ServerMessage, { type: 'Emote' }>): void {
+    this.rules.scenarioEvent({ kind: 'emote' });
     this.sendToRole('table', msg);
     const payload = JSON.stringify(msg);
     for (const client of this.clients) {

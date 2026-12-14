@@ -133,6 +133,7 @@ test('tutorial buttons on the table: lobby entry keeps the table mode even with 
     const c = tableClient('table');
     const state = c.view.state!;
     state.phase = 'LOBBY';
+    state.tutorialButton = true; // le réglage CRASHOUT_TUTORIAL_BUTTON=1 réactive le bouton ; sans lui il est masqué (scenarioTable.ts)
     c.down(1, centre(START_TUTORIAL_BUTTON), 'touch'); c.up(1, centre(START_TUTORIAL_BUTTON));
     c.down(2, centre(START_TUTORIAL_BUTTON), 'mouse'); c.up(2, centre(START_TUTORIAL_BUTTON));
     assert.deepEqual(c.sent.map(/* Extrait le type et le mode des commandes de lancement pour les assertions. */ m => [m.type, m.mode]), [['StartTutorial', 'table'], ['StartTutorial', 'table']]);

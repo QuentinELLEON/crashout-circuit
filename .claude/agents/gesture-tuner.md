@@ -1,6 +1,6 @@
 ---
 name: gesture-tuner
-description: Spécialiste de la reconnaissance multitouch de la table (GestureRecognizer, gestureTuning, GestureLog, TutorialGestures). À utiliser pour un geste raté ou parasite, un seuil à régler, la priorité entre gestes, la pose tactile des tangibles ou le protocole d'essai sur dalle (issue #38).
+description: Spécialiste de la reconnaissance multitouch de la table (GestureRecognizer, gestureTuning, GestureLog, gestureDemos (client-shared/ui)). À utiliser pour un geste raté ou parasite, un seuil à régler, la priorité entre gestes, la pose tactile des tangibles ou le protocole d'essai sur dalle (issue #38).
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---

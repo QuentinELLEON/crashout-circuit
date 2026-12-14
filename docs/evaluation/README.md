@@ -7,6 +7,8 @@ Préparation de l'étape 1 de l'évaluation coopérative d'IHM (cours d'Anne-Mar
 | `feuilles-notation.pdf` / `.html` | Feuille d'observation | 1 exemplaire par observateur et par séance |
 | `questionnaire-fin.pdf` / `.html` | Questionnaire de fin | 1 exemplaire par joueur (4 par séance) |
 
+**Scénarios guidés (issue #77)** : le menu SCÉNARIOS peut conduire la séance (E1 : tâches 5 à 16 du texte de l'équipe, sans les séquences Magicien d'Oz). En mode Évaluation la table n'affiche aucune consigne ; l'animateur lit la consigne et l'échelle d'aide dans /admin, consigne le niveau d'aide par équipe et des observations, puis télécharge le journal horodaté (`/api/scenario-log?format=csv`) à joindre à la feuille d'observation. Voir `docs/ihm-reparties/scenarios-implementation.md`.
+
 Imprimer en **A4, noir et blanc, recto verso**, échelle 100 %. Aucune information n'est portée par la couleur.
 
 ## Feuille d'observation

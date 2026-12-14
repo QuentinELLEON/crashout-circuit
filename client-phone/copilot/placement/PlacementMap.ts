@@ -6,12 +6,18 @@ import type { GameState, RemotePlacementTarget, Vec2 } from '../../../server/typ
 import type { PreparedPlacement } from '../../../server/rules/gameplay/remotePlacementGeometry.js';
 import { RaceMap } from '../../../client-shared/raceMap/RaceMap.js';
 import { toWorld, type MapCamera } from '../../../client-shared/raceMap/camera2d.js';
-import { drawPlacementPreview } from './placementPreview.js';
+import { drawPlacementPreview, drawPlacementTrace } from './placementPreview.js';
+import { usesTrace } from './placementInput.js';
 import { beginPinch, boundedFocus, resizePinch, type Pinch } from './pinchZoom.js';
 
 export type MapGesture =
-  | { phase: 'start' | 'move' | 'end'; point: Vec2 }
+  | { phase: 'start'; point: Vec2; worldPerPixel: number }
+  | { phase: 'move'; point: Vec2 }
+  | { phase: 'end'; point: Vec2; tapStart?: Vec2; worldPerPixel: number }
   | { phase: 'cancel' };
+
+type PlacementContact = { id: number; camera: MapCamera; start: Vec2; worldPerPixel: number; dragged: boolean };
+const TAP_SLOP_PX = 8;
 
 export class PlacementMap {
   readonly canvas = document.createElement('canvas');
@@ -19,7 +25,7 @@ export class PlacementMap {
   private readonly ctx = this.canvas.getContext('2d');
   private camera: MapCamera | null = null;
   private readonly touches = new Map<number, { point: Vec2; type: string }>();
-  private placement: { id: number; camera: MapCamera } | null = null;
+  private placement: PlacementContact | null = null;
   private pinch: Pinch | null = null;
   private zoom = 1;
   private focus: Vec2 | null = null;
@@ -46,7 +52,8 @@ export class PlacementMap {
   }
 
   /** Redessine la géométrie courante et l'aperçu issu des validations partagées. */
-  draw(state: GameState, target: RemotePlacementTarget | null, preview: PreparedPlacement | null, now: number): void {
+  draw(state: GameState, target: RemotePlacementTarget | null, preview: PreparedPlacement | null, now: number,
+    trace?: [Vec2, Vec2] | null, showPrecision = false): void {
     if (!this.ctx || !state.track) return;
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.round(this.canvas.clientWidth * ratio), height = Math.round(this.canvas.clientHeight * ratio);
@@ -64,7 +71,10 @@ export class PlacementMap {
       ...frame, center: boundedFocus(frame, logicalWidth, logicalHeight),
     };
     this.map.draw(this.ctx, camera, state, state.cars, now);
-    if (target && preview) drawPlacementPreview(this.ctx, camera, state, target, preview, ratio);
+    if (trace) drawPlacementTrace(this.ctx, camera, trace, ratio);
+    else if (target && preview && (showPrecision || !usesTrace(target))) {
+      drawPlacementPreview(this.ctx, camera, state, target, preview, ratio);
+    }
   }
 
   /** Convertit un contact en pixels locaux du canvas. */
@@ -85,8 +95,10 @@ export class PlacementMap {
     this.touches.set(id, { point, type: event.pointerType });
     this.canvas.setPointerCapture(id);
     if (!first) {
-      this.placement = { id, camera: this.camera };
-      this.gesture({ phase: 'start', point: toWorld(this.camera, point) });
+      const worldPerPixel = this.canvas.width / this.canvas.getBoundingClientRect().width / this.camera.scale;
+      const start = toWorld(this.camera, point);
+      this.placement = { id, camera: this.camera, start, worldPerPixel, dragged: false };
+      this.gesture({ phase: 'start', point: start, worldPerPixel });
     } else if (this.touches.size === 2) {
       this.pinch = beginPinch(this.camera, this.zoom, first.point, point);
       this.cancelPlacement();
@@ -98,8 +110,11 @@ export class PlacementMap {
     const touch = this.touches.get(event.pointerId);
     if (!touch) return;
     touch.point = this.pointerPoint(event);
-    if (this.placement?.id === event.pointerId) {
-      this.gesture({ phase: 'move', point: toWorld(this.placement.camera, touch.point) });
+    const placement = this.placement;
+    if (placement?.id === event.pointerId) {
+      const point = toWorld(placement.camera, touch.point);
+      placement.dragged ||= exceededTapSlop(placement, point);
+      this.gesture({ phase: 'move', point });
     } else if (this.pinch) {
       const [a, b] = this.touches.values();
       const view = resizePinch(this.pinch, a.point, b.point);
@@ -129,7 +144,13 @@ export class PlacementMap {
     if (this.placement?.id !== id) return;
     const placement = this.placement;
     this.placement = null;
-    this.gesture(cancelled ? { phase: 'cancel' } : { phase: 'end', point: toWorld(placement.camera, this.pointerPoint(event)) });
+    if (cancelled) {
+      this.gesture({ phase: 'cancel' });
+      return;
+    }
+    const point = toWorld(placement.camera, this.pointerPoint(event));
+    const tapStart = !placement.dragged && !exceededTapSlop(placement, point) ? placement.start : undefined;
+    this.gesture({ phase: 'end', point, tapStart, worldPerPixel: placement.worldPerPixel });
   }
 
   /** Abandonne la pose quand un autre geste prend le relais. */
@@ -143,4 +164,9 @@ export class PlacementMap {
   private releaseCapture(id: number): void {
     if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
   }
+}
+
+/** Un aller-retour du doigt reste un tracé, même s'il se termine près du départ. */
+function exceededTapSlop(contact: PlacementContact, point: Vec2): boolean {
+  return Math.hypot(point.x - contact.start.x, point.y - contact.start.y) > TAP_SLOP_PX * contact.worldPerPixel;
 }

@@ -22,6 +22,30 @@
         <button type="button" data-command="reset">Réinitialiser le salon</button>
       </div>
     </section>
+    <section id="scenarios">
+      <h2>Scénarios</h2>
+      <div id="scenario-launch" class="actions">
+        <label>Scénario<select id="scenario-id"></select></label>
+        <label>Mode<select id="scenario-mode"><option value="demo">Démonstration (acteurs simulés, consignes visibles)</option><option value="eval">Évaluation (joueurs seuls, aucun indice visible)</option></select></label>
+        <button type="button" id="scenario-start" class="primary">Lancer le scénario</button>
+      </div>
+      <div id="scenario-run" hidden>
+        <h3 id="scenario-current"></h3>
+        <div id="scenario-live">
+        <p id="scenario-read"></p>
+        <h4>À observer</h4><ul id="scenario-observe"></ul>
+        <h4>Échelle d'aide</h4><ul id="scenario-aid"></ul>
+        <div id="scenario-teams"></div>
+        </div>
+        <div class="actions">
+          <input id="scenario-note-text" type="text" maxlength="200" placeholder="Observation (200 caractères)" aria-label="Observation de l'animateur">
+          <button type="button" id="scenario-note-save">Consigner</button>
+          <button type="button" data-command="pause">Pause / Reprendre</button>
+          <button type="button" id="scenario-stop">Arrêter / revenir à l'accueil</button>
+        </div>
+      </div>
+      <p><a href="/api/scenario-log?format=csv" download="journal-scenario.csv">Télécharger le journal (CSV)</a> · <a href="/api/scenario-log" download="journal-scenario.json">JSON</a></p>
+    </section>
     <form id="settings">
       <h2>Réglages</h2>
       <label>Difficulté<select name="difficulty"><option value="easy">Facile</option><option value="medium">Moyen</option><option value="hard">Difficile</option></select></label>

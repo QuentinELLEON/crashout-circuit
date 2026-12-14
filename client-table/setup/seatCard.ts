@@ -13,6 +13,7 @@ import type { WiimoteView } from '../wiimote/wiimoteView.js';
 import { drawWiimote } from './wiimoteCard.js';
 import { CARD, SEAT_CARDS, devicesFor, tileRect } from './setupLayout.js';
 import { seatUrl, type SetupLinks } from './setupLinks.js';
+import { isCpuSeat } from '../../server/modes/cpu/cpuSeats.js';
 
 export type Look = ReturnType<typeof themeLook>;
 
@@ -22,11 +23,12 @@ const DEVICE_LOOK: Record<SeatDevice, { glyph: Icon; label: string }> = {
   wiimote: { glyph: 'remote', label: 'MANETTE WII' },
 };
 const QR_SIDE = 156;
+const LEVEL_NAME = { easy: 'facile', medium: 'moyen', hard: 'difficile' } as const;
 
 /** Dessine la fiche d'un poste dans son coin, tournée vers le joueur concerné. */
 export function drawSeatCard(ctx: Ctx, seat: SeatId, state: GameState, links: SetupLinks | null, look: Look, time: number, wiimote: WiimoteView): void {
   const { cx, cy, rot } = SEAT_CARDS[seat];
-  const team = playerTeam(seat), color = TEAM_COLOR[team], device = state.seatDevices[seat];
+  const team = playerTeam(seat), color = TEAM_COLOR[team], device = state.seatDevices[seat], cpu = isCpuSeat(state, seat);
   ctx.save();
   ctx.translate(cx, cy);
   ctx.rotate(rot);
@@ -40,6 +42,7 @@ export function drawSeatCard(ctx: Ctx, seat: SeatId, state: GameState, links: Se
   ctx.stroke();
   glow(ctx, 0, -CARD.h / 2, 170, color, .12, .4);
   drawHeader(ctx, seat, color, look);
+  if (cpu) { drawCpuHint(ctx, state, color, look); ctx.restore(); return; }
   for (const choice of devicesFor(seat)) drawTile(ctx, seat, choice, choice === device, color, look);
   if (device === 'table') drawTableHint(ctx, look);
   else if (device === 'wiimote') drawWiimote(ctx, wiimote, color, look, time);
@@ -80,6 +83,20 @@ function drawTile(ctx: Ctx, seat: SeatId, device: SeatDevice, chosen: boolean, c
   ctx.fillText(label, x + w / 2, y + 90);
   ctx.textAlign = 'left';
   if (chosen) icon(ctx, 'check', x + w - 17, y + 17, 18, color);
+}
+
+/** Annonce que ce poste est joué par l'ordinateur, avec son niveau : aucun appareil à choisir. */
+function drawCpuHint(ctx: Ctx, state: GameState, color: string, look: Look): void {
+  const top = -CARD.h / 2 + 90;
+  icon(ctx, 'target', 0, top + 90, 96, color);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = look.ink;
+  ctx.font = '800 34px system-ui';
+  ctx.fillText('ORDINATEUR', 0, top + 190);
+  ctx.fillStyle = look.ink + 'cc';
+  ctx.font = '600 22px system-ui';
+  ctx.fillText(`Niveau ${LEVEL_NAME[state.params.difficulty]} (réglage de la course)`, 0, top + 226, CARD.w - 2 * CARD.pad);
+  ctx.textAlign = 'left';
 }
 
 /** Indique qu'un poste resté sur la table n'a rien à scanner. */

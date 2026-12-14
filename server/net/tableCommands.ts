@@ -7,6 +7,7 @@ import { isThemeId } from '../protocol/theme.js';
 import { generatePreset } from '../track/MapGenerator.js';
 import { lockTableFormat, playAreaFor, isPhoneStation } from '../tableStations.js';
 import type { GameRules } from '../rules/GameRules.js';
+import { cpuTeamOf } from '../modes/cpu/cpuSeats.js';
 
 /** Applique les commandes de préparation, de départ et de fin de séance. */
 export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
@@ -18,13 +19,15 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
     }
     return;
   }
-  if (soloTest && msg.type !== 'Pause' && msg.type !== 'Reset' && msg.type !== 'NewGame') return;
+  // La table peut choisir le parcours normal depuis le salon, avant tout départ en solo.
+  if (soloTest && phase !== 'LOBBY' && msg.type !== 'Pause' && msg.type !== 'Reset' && msg.type !== 'NewGame') return;
   switch (msg.type) {
     case 'RaceSettings':
       rules.updateRaceSettings(msg);
       break;
     case 'StartPreset':
       if (phase === 'LOBBY') {
+        rules.state.soloTest = false;
         lockTableFormat(rules.state);
         rules.state.mapMode = 'table';
         rules.startRace(generatePreset(playAreaFor(rules.state)));
@@ -35,6 +38,9 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
       if (phase !== 'LOBBY') break;
       if (msg.mode === undefined || msg.mode === 'table') rules.enterSetup();
       else if (msg.mode === 'pc' && developerTools) rules.enterMap('pc');
+      break;
+    case 'StartVsCpu':
+      rules.startVsCpu();
       break;
     case 'SetSeatDevice':
       rules.setSeatDevice(msg);
@@ -55,6 +61,15 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
       break;
     case 'TutorialRace':
       rules.tutorialRace();
+      break;
+    case 'StartScenario':
+      rules.startScenario(msg.id, msg.mode);
+      break;
+    case 'ScenarioControl':
+      rules.scenarioControl(msg);
+      break;
+    case 'ScenarioAnswer':
+      rules.scenario?.answer(msg.team, msg.choice);
       break;
     case 'TutorialSkip':
       rules.tutorialSkip(msg.team);
@@ -87,6 +102,16 @@ export function handleTableSession(rules: GameRules, msg: ClientMessage): void {
 /** Applique la conduite, les gestes et les appuis permis depuis la table. */
 export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void {
   if (rules.state.soloTest) return;
+  // L'équipe ordinateur joue uniquement via ses propres règles.
+  const cpu = cpuTeamOf(rules.state);
+  if (cpu && 'team' in msg && msg.team === cpu) return;
+  const guide = rules.state.scenario?.guide;
+  if (guide && msg.type === 'BoostGate') {
+    if (!rules.scenario?.step?.needs.some(need => need.event === 'boostGate')) return;
+    // Dans le tutoriel, le poste guidé place son boost sur tout le circuit.
+    msg = { ...msg, team: guide.seat === 'A-copilot' ? 'A' : 'B' };
+  }
+  if (guide?.pausedAt !== undefined && !rules.scenario?.resumeForInput(msg)) return;
   switch (msg.type) {
     case 'PilotInput':
       if ((msg.team === 'A' || msg.team === 'B') && !isPhoneStation(rules.state, msg.team, 'pilot')) {
@@ -94,6 +119,7 @@ export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void 
       }
       break;
     case 'Power':
+      if (guide) break;
       if (msg.role === 'copilot' && (msg.team === 'A' || msg.team === 'B') && !isPhoneStation(rules.state, msg.team, msg.role)) {
         rules.onPower(msg.team, msg);
       }
@@ -106,7 +132,7 @@ export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void 
         && !isPhoneStation(rules.state, msg.team, msg.role)) rules.onPadHold(msg);
       break;
     case 'Slingshot':
-      rules.onSlingshot(msg);
+      if (!guide) rules.onSlingshot(msg);
       break;
     case 'BoostGate':
       rules.onBoostGate(msg);
@@ -115,7 +141,7 @@ export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void 
       rules.onBorderPull(msg);
       break;
     case 'TangibleTouchPlaced':
-      rules.onTangibleTouchPlaced(msg);
+      if (!guide) rules.onTangibleTouchPlaced(msg);
       break;
   }
 }

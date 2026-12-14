@@ -4,17 +4,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { setImmediate as settle } from 'node:timers/promises';
 import { RepairAlert } from '../../client-phone/copilot/RepairAlert.js';
+import { RepairSound } from '../../client-phone/copilot/RepairSound.js';
 import { PhoneSession } from '../../client-shared/playerSession.js';
 import { createInitialState, GameRules } from '../../server/rules/GameRules.js';
 import { generatePreset } from '../../server/track/MapGenerator.js';
-
-class Element extends EventTarget {
-  readonly children: Element[] = [];
-  hidden = false;
-  textContent = '';
-  append(...children: Element[]): void { this.children.push(...children); }
-  setAttribute(): void {}
-}
 
 class Socket extends EventTarget {
   static OPEN = 1;
@@ -42,7 +35,7 @@ class Context {
 }
 
 let socket: Socket;
-const page = { hidden: false, createElement: () => new Element() };
+const page = { hidden: false };
 const window = new EventTarget();
 const storage = new Map<string, string>();
 Object.assign(globalThis, {
@@ -57,9 +50,9 @@ Object.assign(globalThis, {
   },
 });
 const session = new PhoneSession(() => alert.update(), 'A-copilot');
-const alert = new RepairAlert(session);
+const sound = new RepairSound();
+const alert = new RepairAlert(session, sound);
 session.onFeedback = msg => alert.onFeedback(msg);
-const [button, status] = (alert.root as unknown as Element).children;
 const state = createInitialState();
 state.phase = 'RACE';
 state.track = generatePreset();
@@ -85,16 +78,14 @@ function repair(): void {
 
 try {
   const first = await join();
-  assert.equal(alert.root.hidden, false);
-  button.dispatchEvent(new Event('click'));
-  await settle();
-  assert.match(status.textContent, /indisponible/);
+  await assert.rejects(sound.unlock(), /Audio bloqué/);
+  assert.equal(sound.play(), false);
   allowAudio = true;
   window.dispatchEvent(new Event('pointerup'));
   await settle();
   assert.equal(played, 0, 'le premier appui prépare le son');
-  button.dispatchEvent(new Event('click'));
-  await settle();
+  assert.equal(sound.ready, true);
+  assert.equal(sound.play(), true);
   assert.equal(played, 1);
   assert.equal(loaded, 1);
 
@@ -124,7 +115,6 @@ try {
   assert.equal(played, 3, 'le retour au premier plan ne rejoue pas le son');
 
   await join('A-pilot');
-  assert.equal(alert.root.hidden, true);
   repair();
   rules.damage(state.cars.A, 100, ++time);
   assert.equal(played, 3, 'le téléphone du pilote reste silencieux');
