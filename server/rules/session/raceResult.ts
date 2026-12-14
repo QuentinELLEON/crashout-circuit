@@ -10,7 +10,8 @@ import type { GameRules } from '../GameRules.js';
 /** Détermine le résultat lorsque le nombre de tours ou la durée de course est atteint. */
 export function checkEnd(rules: GameRules, now: number): void {
   const s = rules.state;
-  if (s.phase !== 'RACE' || s.tutorial || s.scenario || s.sessionMode === 'tangibles-test' || now < s.sessionStartAt) return;
+  const endlessScenario = !!s.scenario && !rules.scenario?.def.endsRace;
+  if (s.phase !== 'RACE' || s.tutorial || endlessScenario || s.sessionMode === 'tangibles-test' || now < s.sessionStartAt) return;
   /** Classe la progression d’une voiture à partir de ses tours et de son prochain checkpoint. */
   const progress = (c: Car) => c.lap * 8 + c.checkpointIndex;
   let winner: Team | 'draw' | null = null;
@@ -26,4 +27,5 @@ export function checkEnd(rules: GameRules, now: number): void {
   rules.inputs.B = { throttle: 0, steer: 0 };
   rules.host.transition('RESULT', { winner });
   rules.host.broadcastFull();
+  rules.scenario?.emit({ kind: 'raceFinished', ...(winner !== 'draw' && { team: winner }) });
 }

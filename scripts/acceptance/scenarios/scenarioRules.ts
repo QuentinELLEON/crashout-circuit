@@ -5,24 +5,9 @@
  */
 import assert from 'node:assert/strict';
 import { SCENARIOS } from '../../../server/scenarios/catalog/index.js';
-import type { ScenarioDefinition, ScenarioEvent } from '../../../server/scenarios/scenarioTypes.js';
 import { TUTORIAL_BUTTON_ENABLED } from '../../../server/scenarios/tutorialButton.js';
 import { section, test, rig } from '../harness.js';
-import { scenarioRig, stepId, playDemo, advanceUntil, replay, logKinds } from './scenarioRig.js';
-
-const TEAMS = ['A', 'B'] as const;
-
-/** Événements qui valident une étape, produits comme le ferait le jeu (une équipe puis l'autre). */
-function eventsFor(def: ScenarioDefinition, id: string): ScenarioEvent[] {
-  const step = def.steps.find(candidate => candidate.id === id)!;
-  const events: ScenarioEvent[] = [];
-  for (const need of step.needs) {
-    for (const team of need.team ? [need.team] : TEAMS) {
-      for (let i = 0; i < (need.count ?? 1); i++) events.push({ kind: need.event, team, ...(need.value !== undefined ? { value: need.value } : {}) });
-    }
-  }
-  return events;
-}
+import { scenarioRig, stepId, playDemo, advanceUntil, replay, logKinds, eventsFor } from './scenarioRig.js';
 
 section('Scénarios guidés : catalogue');
 
@@ -44,7 +29,7 @@ test('scenario catalogue is declarative and every step is validated by a real ev
       assert.ok(!/magicien|\boz\b/i.test(JSON.stringify(step)), `${where} : le Magicien d'Oz est hors périmètre`);
     }
   }
-  assert.deepEqual(SCENARIOS.map(def => def.id), ['N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
+  assert.deepEqual(SCENARIOS.map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
 });
 
 test('the parcours P0 only reuses steps of the other scenarios', () => {
@@ -79,7 +64,8 @@ test('a scenario refuses an unknown id or mode, and excludes the tutorial once s
 
 section('Scénarios guidés : démonstrations');
 
-for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial)) {
+// Un circuit dessiné par les joueurs (`drawCircuit: 'always'`) ne se joue pas seul : voir scenarioProvisoires.ts.
+for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial && candidate.drawCircuit !== 'always')) {
   test(`${def.id} plays to the end in demonstration with simulated actors and no skip`, () => {
     const r = scenarioRig(def.id, 'demo');
     const seen = playDemo(r);
