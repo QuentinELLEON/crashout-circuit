@@ -27,6 +27,11 @@ function row(label: string, value: string): string {
   return `   ${`${label}:`.padEnd(20)}${value}`;
 }
 
+/** Donne les deux liens publics sur le port spectateur. */
+export function spectatorLines(url: string): string[] {
+  return [row('Spectateur', url), row('Grand Prix', new URL('/grand-prix', url).href)];
+}
+
 /** Produit les liens directs, avec localhost pour les commandes de l'hôte. */
 function connectionLines(options: BannerOptions): string[] {
   const { port, protocol, baseUrls, room } = options;
@@ -43,7 +48,7 @@ function connectionLines(options: BannerOptions): string[] {
     ?? (protocol === 'https' ? local : undefined);
   if (secure) lines.push(row('Pilote gyroscope', secure + play + '&input=gyro' + (soloTools ? '&seat=A-pilot' : '')));
   if (options.localHttps) lines.push(row('Certificat local', shared + '/certificat-local.cer'));
-  if (options.spectatorUrl) lines.push(row('Spectateur', options.spectatorUrl));
+  if (options.spectatorUrl) lines.push(...spectatorLines(options.spectatorUrl));
   lines.push(row('Oz', options.hostUrl(shared, '/oz')));
   if (options.adminUrl) lines.push(row('Administration', options.adminUrl));
   if (!baseUrls.length) lines.push(row('Réseau', 'aucune adresse trouvée : connectez la table à un réseau local'));

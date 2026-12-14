@@ -19,7 +19,7 @@ import { HostAccess, socketRole } from './net/hostAccess.js';
 import { SpectatorStream } from './net/SpectatorStream.js';
 import { applyAudienceBonus } from './rules/gameplay/audienceEffects.js';
 import { config } from './config.js';
-import { startupLines, watchNetworkLinks, type BannerOptions } from './net/startupBanner.js';
+import { spectatorLines, startupLines, watchNetworkLinks, type BannerOptions } from './net/startupBanner.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -78,7 +78,7 @@ const handleRequest: RequestListener = (req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   if (url.pathname === '/api/session') { sendSessionInfo(req, res); return; }
-  if (['/watch', '/watch/', '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
+  if (['/watch', '/watch/', '/grand-prix', '/grand-prix/', '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
     serveSpectator(req, res, url);
     return;
   }
@@ -164,8 +164,12 @@ const handleSpectatorRequest: RequestListener = (req, res) => {
 
 function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): void {
   if (url.pathname === '/api/spectator') {
-    spectators.connect(req, res, url.searchParams.get('room'), url.searchParams.get('voter'));
-    if (spectators.enabled && url.searchParams.get('room') === gameServer.room) gameServer.rules.scenarioEvent({ kind: 'spectatorJoined' });
+    const room = url.searchParams.get('room');
+    const interactive = url.searchParams.get('view') !== 'grand-prix';
+    spectators.connect(req, res, room, url.searchParams.get('voter'), interactive);
+    if (interactive && req.method === 'GET' && spectators.enabled && room === gameServer.room) {
+      gameServer.rules.scenarioEvent({ kind: 'spectatorJoined' });
+    }
     return;
   }
   if (url.pathname === '/api/spectator/emotes') {
@@ -177,8 +181,8 @@ function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): vo
     return;
   }
   const path = url.pathname.replace(/\/$/, '');
-  if (path === '' || path === '/watch') {
-    if (spectators.enabled && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator/index.html'))) return;
+  if (path === '' || path === '/watch' || path === '/grand-prix') {
+    if (spectators.enabled && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator', path === '/grand-prix' ? 'grand-prix.html' : 'index.html'))) return;
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Spectateurs</title><p>Les spectateurs ne sont pas ouverts pour cette partie.</p></html>');
     return;
@@ -297,7 +301,7 @@ function announceSpectators(enabled: boolean): void {
   console.log('   Spectateurs ouverts : liens privés pour la table et Oz sur le réseau.');
   const base = announcedAddresses(port).baseUrls[0] ?? `${protocol}://localhost:${port}`;
   const [spectatorUrl] = spectatorAddresses();
-  if (spectatorUrl) console.log(`   Spectateur: ${spectatorUrl}`);
+  if (spectatorUrl) console.log(spectatorLines(spectatorUrl).join('\n'));
   console.log(`   Table: ${hostAccess.url(base, soloTools ? '/table' : '/')}`);
   console.log(`   Oz:    ${hostAccess.url(base, '/oz')}`);
 }
