@@ -20,7 +20,6 @@ import { setupSpectatorSettings } from './app/spectatorSettings.js';
 import { setupKeyboardControls } from './app/keyboardControls.js';
 import { setupFullscreenControls } from './app/fullscreenControls.js';
 import { createMessageHandler } from './app/serverMessages.js';
-import { loadLobbyJoin } from './renderer/lobbyJoin.js';
 import { loadSetupLinks } from './setup/setupLinks.js';
 import { SEAT_IDS } from '../client-shared/seatLabels.js';
 import { TableWiimotes } from './wiimote/TableWiimotes.js';
@@ -29,7 +28,6 @@ import { startRenderLoop } from './app/renderLoop.js';
 
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const statusEl = document.getElementById('status') as HTMLDivElement;
-const joinLink = document.querySelector<HTMLAnchorElement>('#player-join-link')!;
 setupCanvasSizing(canvas);
 const ctx = canvas.getContext('2d')!;
 
@@ -41,24 +39,6 @@ try{tableAudio.restore(window.localStorage);}catch{/* Audio preferences are opti
 const urlParams = new URLSearchParams(location.search);
 view.tutorialMode='table';
 
-let invitationPending = false;
-
-/** Actualise le QR si l’ordinateur change d’adresse pendant que le salon est ouvert. */
-async function refreshInvitation(): Promise<void> {
-  if (invitationPending) return;
-  invitationPending = true;
-  try {
-    const invite = await loadLobbyJoin(renderer.lobbyJoin);
-    renderer.lobbyJoin = invite;
-    joinLink.hidden = !invite;
-    if (invite) joinLink.href = invite.url;
-    refreshSetupLinks();
-  } catch {
-    renderer.lobbyJoin = null;
-    joinLink.hidden = true;
-  } finally { invitationPending = false; }
-}
-
 /** Traite les messages du serveur ; remplacé par le vrai traitement une fois les menus branchés. */
 let handleServerMessage: (msg: ServerMessage) => void = () => {};
 const conn = connectWs('/ws', {
@@ -66,14 +46,13 @@ const conn = connectWs('/ws', {
   onOpen: () => {
     statusEl.hidden = true;
     tableAudio.connection(true);
-    void refreshInvitation();
     refreshSetupLinks();
   },
   /** Affiche la reconnexion, relâche les contacts et arrête les sons de la connexion perdue. */
   onClose: () => { tableAudio.connection(false); statusEl.textContent = 'Connexion perdue · Reconnexion…'; statusEl.hidden = false; gestures.releaseAll(); },
   onMessage: (msg) => handleServerMessage(msg),
 });
-/** Recharge les adresses et QR de l'écran de préparation, par exemple après l'ouverture aux spectateurs. */
+/** Recharge les adresses et QR de l'écran de préparation, par exemple après l'ouverture aux spectateurs ou un changement d'adresse de l'ordinateur. */
 function refreshSetupLinks(): void {
   void loadSetupLinks(SEAT_IDS).then(links => { renderer.setupLinks = links; }).catch(() => { renderer.setupLinks = null; });
 }
@@ -99,7 +78,7 @@ setupFullscreenControls(app, keyboard);
 /** Mesure régulièrement le trajet aller-retour vers le serveur avec un Ping. */
 setInterval(() => conn.send({ type: 'Ping' }), 2000);
 setInterval(() => {
-  if (conn.isOpen() && (!view.state || ['LOBBY', 'SETUP'].includes(view.state.phase))) void refreshInvitation();
+  if (conn.isOpen() && (!view.state || ['LOBBY', 'SETUP'].includes(view.state.phase))) refreshSetupLinks();
 }, 3500);
 
 // ── Retours du serveur, puis boucle de rendu ──
