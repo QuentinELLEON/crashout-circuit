@@ -80,12 +80,12 @@ test('the menu starts the touched scenario in the chosen mode, from either side 
   assert.equal(c.sent.length, 0);
 });
 
-test('the temporary menu shows the six presentation sequences in both modes, the older scenarios staying in the catalogue', () => {
+test('the temporary menu shows the six sequences in both modes plus the two copilot tutorials in demonstration only', () => {
   assert.equal(PROVISIONAL_MENU, true, 'menu provisoire actif');
-  for (const mode of ['demo', 'eval'] as const) {
-    assert.deepEqual(menuScenarios(mode).map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
-  }
-  for (const kept of ['N1', 'N10', 'E1', 'P0', 'T1', 'T2']) assert.ok(scenarioById(kept), `${kept} reste lançable depuis /admin`);
+  assert.deepEqual(menuScenarios('demo').map(def => def.id), ['T1', 'T2', 'S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
+  assert.deepEqual(menuScenarios('eval').map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
+  assert.deepEqual(menuScenarios('demo').slice(0, 2).map(def => def.title), ['Copilote · Mode classique', 'Copilote · Mode accessibilité']);
+  for (const kept of ['N1', 'N10', 'E1', 'P0']) assert.ok(scenarioById(kept), `${kept} reste lançable depuis /admin`);
 });
 
 test('every scenario card fits in its half of the table and none overlaps another', () => {

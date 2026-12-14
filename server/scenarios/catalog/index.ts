@@ -19,7 +19,8 @@ import { P0 } from './p0Soutenance.js';
 import { PROVISIONAL_SCENARIOS } from './provisoire/menuProvisoire.js';
 
 /**
- * Menu provisoire : les six séquences de présentation remplacent les cartes habituelles, dans les deux modes.
+ * Menu provisoire : les six séquences de présentation remplacent les cartes habituelles, dans les deux modes ; les deux
+ * tutoriels du copilote (T1, T2) restent en tête en Démonstration, le seul mode où ils existent.
  * Passer à false rétablit l'ancien menu ; les anciens scénarios restent lançables depuis /admin dans tous les cas.
  */
 export const PROVISIONAL_MENU: boolean = true;
@@ -29,9 +30,12 @@ export const SCENARIOS: readonly ScenarioDefinition[] = [...PROVISIONAL_SCENARIO
 const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, N10, P0];
 const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PUBLIC_SCENARIOS];
 
+/** Menu provisoire : les deux tutoriels du copilote d'abord, en Démonstration seulement, puis les six séquences. */
+const PROVISIONAL_DEMO = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PROVISIONAL_SCENARIOS];
+
 /** Cartes publiques dans l'ordre où elles sont dessinées et sélectionnées. */
 export function menuScenarios(mode: ScenarioMode): readonly ScenarioDefinition[] {
-  if (PROVISIONAL_MENU) return PROVISIONAL_SCENARIOS;
+  if (PROVISIONAL_MENU) return mode === 'demo' ? PROVISIONAL_DEMO : PROVISIONAL_SCENARIOS;
   return mode === 'demo' ? DEMO_SCENARIOS : PUBLIC_SCENARIOS;
 }
 

@@ -1,6 +1,6 @@
 # Menu SCÉNARIOS provisoire : six séquences de présentation
 
-Le menu SCÉNARIOS de la table affiche **provisoirement** six séquences (S1 à S6), dans les modes Démonstration et Évaluation. Les anciens scénarios (N1 à N10, E1, P0 et les tutoriels du copilote T1 et T2) **restent dans le catalogue** : ils se lancent depuis **/admin**, et reviennent dans le menu en passant `PROVISIONAL_MENU` à `false` dans `server/scenarios/catalog/index.ts`.
+Le menu SCÉNARIOS de la table affiche **provisoirement** six séquences (S1 à S6), dans les modes Démonstration et Évaluation. En Démonstration seulement, les deux tutoriels du copilote, **Copilote · Mode classique** (T1) et **Copilote · Mode accessibilité** (T2), précèdent ces séquences ; ils n'existent pas en Évaluation. Les anciens scénarios (N1 à N10, E1, P0) **restent dans le catalogue** : ils se lancent depuis **/admin**, et reviennent dans le menu en passant `PROVISIONAL_MENU` à `false` dans `server/scenarios/catalog/index.ts`.
 
 Code : `server/scenarios/catalog/provisoire/` (un fichier par séquence, `pickSteps.ts` pour reprendre des étapes existantes, `menuProvisoire.ts` pour la liste). Tests : `scripts/acceptance/scenarios/scenarioProvisoires.ts`.
 
