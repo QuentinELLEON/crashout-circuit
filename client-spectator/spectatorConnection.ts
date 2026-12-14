@@ -18,9 +18,10 @@ export class SpectatorConnection {
   private viewer = '';
   private roomQuery = '';
   private retry = 0;
-  private readonly voter = ballotIdentity();
+  private readonly voter: string | null;
 
-  constructor(private readonly events: SpectatorEvents) {
+  constructor(private readonly events: SpectatorEvents, interactive = true) {
+    this.voter = interactive ? ballotIdentity() : null;
     window.addEventListener('pagehide', this.close);
     window.addEventListener('pageshow', event => {
       if (event.persisted && this.roomQuery) this.connect();
@@ -45,7 +46,7 @@ export class SpectatorConnection {
   }
 
   async send(emote: EmoteId, target: Team): Promise<void> {
-    if (!this.viewer || this.stream?.readyState !== EventSource.OPEN) return;
+    if (!this.voter || !this.viewer || this.stream?.readyState !== EventSource.OPEN) return;
     const res = await fetch('/api/spectator/emotes' + this.roomQuery, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -56,7 +57,7 @@ export class SpectatorConnection {
 
   /** Envoie le choix pour la fenêtre affichée et attend sa confirmation. */
   async vote(poll: AudiencePoll, bonus: AudienceBonus): Promise<void> {
-    if (!this.viewer || this.stream?.readyState !== EventSource.OPEN) throw new Error('Hors ligne');
+    if (!this.voter || !this.viewer || this.stream?.readyState !== EventSource.OPEN) throw new Error('Hors ligne');
     const res = await fetch('/api/spectator/vote' + this.roomQuery, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -67,14 +68,15 @@ export class SpectatorConnection {
 
   private connect = (): void => {
     this.close();
-    const stream = this.stream = new EventSource('/api/spectator' + this.roomQuery + '&voter=' + this.voter);
+    const channel = this.voter ? '&voter=' + this.voter : '&view=grand-prix';
+    const stream = this.stream = new EventSource('/api/spectator' + this.roomQuery + channel);
     stream.addEventListener('viewer', event => {
       this.viewer = JSON.parse(event.data) as string;
       this.events.status(true, 'En direct');
     });
     stream.addEventListener('race', event => this.events.frame(JSON.parse(event.data)));
     stream.addEventListener('incident', event => this.events.incident(JSON.parse(event.data)));
-    stream.addEventListener('emote', event => this.events.emote(JSON.parse(event.data)));
+    if (this.voter) stream.addEventListener('emote', event => this.events.emote(JSON.parse(event.data)));
     stream.onerror = () => {
       if (this.stream !== stream) return;
       this.viewer = '';

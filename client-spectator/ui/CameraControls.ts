@@ -1,5 +1,5 @@
 /**
- * Barre de caméras, sélecteur d'ambiance et bandeau de score du client spectateur.
+ * Barre de caméras et sélecteur d'ambiance du client spectateur interactif.
  * Liens : server/types.ts, client-table/themes/themes.ts, client-spectator/spectatorState.ts.
  */
 import type { Team } from '../../server/types.js';
@@ -13,7 +13,7 @@ export interface CameraUiCallbacks {
   onThemeChange(theme: ThemeId | null): void;
 }
 
-/** Synchronise les boutons de caméra, le score des deux équipes et les aides visuelles. */
+/** Synchronise les boutons de caméra et les aides visuelles. */
 export class CameraControlsUI {
   private readonly menu = document.querySelector<HTMLDetailsElement>('#camera-menu')!;
   private readonly buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-cam-mode]')];
@@ -22,15 +22,12 @@ export class CameraControlsUI {
   private readonly hintEl = document.getElementById('cam-hint')!;
   private readonly label = document.getElementById('camera-label')!;
   private readonly dock = document.getElementById('emote-dock')!;
-  private readonly rose = document.querySelector<HTMLElement>('.team-card.rose')!;
   private readonly timer = document.getElementById('timer-label')!;
   private readonly teamMeta = {
     A: {
-      lap: document.getElementById('team-a-lap')!,
       hp: document.getElementById('team-a-hp') as HTMLElement,
     },
     B: {
-      lap: document.getElementById('team-b-lap')!,
       hp: document.getElementById('team-b-hp') as HTMLElement,
     },
   };
@@ -46,6 +43,12 @@ export class CameraControlsUI {
     this.themeSelect.value = initialTheme ?? '';
     this.themeSelect.addEventListener('change', () => callbacks.onThemeChange(this.themeSelect.value ? this.themeSelect.value as ThemeId : null));
     this.recenter.addEventListener('click', () => callbacks.onResetFree());
+    const grandPrix = document.querySelector<HTMLAnchorElement>('#grand-prix-link')!;
+    if (location.pathname.startsWith('/client-spectator/')) grandPrix.href = './grand-prix.html';
+    const url = new URL(grandPrix.href);
+    const room = new URLSearchParams(location.search).get('room');
+    if (room) url.searchParams.set('room', room);
+    grandPrix.href = url.href;
 
     for (const btn of this.buttons) {
       btn.addEventListener('click', () => {
@@ -83,9 +86,7 @@ export class CameraControlsUI {
   sync(view: SpectatorView): void {
     const state = view.state;
     const hasTrack = Boolean(state?.track);
-    this.menu.hidden = this.dock.hidden = !hasTrack;
-    this.rose.hidden = state?.soloTest === true;
-    document.body.classList.toggle('has-race', hasTrack);
+    this.dock.hidden = this.themeSelect.hidden = !hasTrack;
     this.recenter.hidden = view.mode !== 'free';
 
     for (const btn of this.buttons) {
@@ -107,10 +108,7 @@ export class CameraControlsUI {
     if (!state) return;
     for (const team of ['A', 'B'] as const) {
       const car = state.cars[team];
-      const lap = Math.min(state.params.lapsToWin, car.lap + 1);
-      const label = hasTrack ? `Tour ${lap}/${state.params.lapsToWin}` : 'Tour —';
       const meta = this.teamMeta[team];
-      if (meta.lap.textContent !== label) meta.lap.textContent = label;
       meta.hp.style.width = `${Math.max(0, Math.min(100, 100 * car.hp / state.params.hpMax))}%`;
       meta.hp.parentElement!.title = car.disabled ? 'En panne' : `${Math.round(car.hp)} PV`;
     }
@@ -141,7 +139,7 @@ export class CameraControlsUI {
     if (view.mode === 'pov') return `POV · Équipe ${view.followTeam === 'A' ? 'Cyan' : 'Rose'}`;
     if (view.mode === 'overview') return 'Circuit 3D · Vue d’ensemble';
     if (view.mode === 'director') return 'Plans de bord de piste et ralentis des incidents';
-    if (view.mode === 'travelling') return 'Caméra de bord de piste · alternance automatique';
+    if (view.mode === 'travelling') return 'Caméra de bord de piste · alternance et ralentis';
     return `TPS · Équipe ${view.followTeam === 'A' ? 'Cyan' : 'Rose'}`;
   }
 }
