@@ -4,7 +4,7 @@
  * Importé par scripts/acceptance.ts, lancé depuis les scripts npm de package.json.
  */
 import assert from 'node:assert/strict';
-import { SCENARIOS } from '../../../server/scenarios/catalog/index.js';
+import { SCENARIOS, supportsScenarioMode } from '../../../server/scenarios/catalog/index.js';
 import { TUTORIAL_BUTTON_ENABLED } from '../../../server/scenarios/tutorialButton.js';
 import { section, test, rig } from '../harness.js';
 import { scenarioRig, stepId, playDemo, advanceUntil, replay, logKinds, eventsFor } from './scenarioRig.js';
@@ -29,7 +29,7 @@ test('scenario catalogue is declarative and every step is validated by a real ev
       assert.ok(!/magicien|\boz\b/i.test(JSON.stringify(step)), `${where} : le Magicien d'Oz est hors périmètre`);
     }
   }
-  assert.deepEqual(SCENARIOS.map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6', 'N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
+  assert.deepEqual(SCENARIOS.map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
 });
 
 test('the parcours P0 only reuses steps of the other scenarios', () => {
@@ -91,7 +91,7 @@ test('evaluation has no simulated actor: the step waits for the real events of t
   assert.equal(r.state.scenario!.mode, 'eval');
 });
 
-for (const def of SCENARIOS.filter(candidate => candidate.start === 'race' && !candidate.copilotTutorial)) {
+for (const def of SCENARIOS.filter(candidate => candidate.start === 'race' && supportsScenarioMode(candidate, 'eval'))) {
   test(`${def.id} in evaluation completes when the real events of each step are replayed`, () => {
     const r = scenarioRig(def.id, 'eval');
     for (const step of def.steps) {

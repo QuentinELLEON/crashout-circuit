@@ -19,8 +19,9 @@ import { P0 } from './p0Soutenance.js';
 import { PROVISIONAL_SCENARIOS } from './provisoire/menuProvisoire.js';
 
 /**
- * Menu provisoire : les six séquences de présentation remplacent les cartes habituelles, dans les deux modes ; les deux
- * tutoriels du copilote (T1, T2) restent en tête en Démonstration, le seul mode où ils existent.
+ * Menu provisoire : les cinq séquences de présentation remplacent les cartes habituelles (quatre en Évaluation : S3 est réservée
+ * à la Démonstration, où l'adversaire est simulé) ; les deux tutoriels du copilote (T1, T2) restent en tête en Démonstration,
+ * le seul mode où ils existent.
  * Passer à false rétablit l'ancien menu ; les anciens scénarios restent lançables depuis /admin dans tous les cas.
  */
 export const PROVISIONAL_MENU: boolean = true;
@@ -30,18 +31,20 @@ export const SCENARIOS: readonly ScenarioDefinition[] = [...PROVISIONAL_SCENARIO
 const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, N10, P0];
 const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PUBLIC_SCENARIOS];
 
-/** Menu provisoire : les deux tutoriels du copilote d'abord, en Démonstration seulement, puis les six séquences. */
+/** Menu provisoire : les deux tutoriels du copilote d'abord, en Démonstration seulement, puis les séquences. */
 const PROVISIONAL_DEMO = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PROVISIONAL_SCENARIOS];
+/** En Évaluation, personne ne joue les rôles simulés : les séquences réservées à la Démonstration n'y figurent pas. */
+const PROVISIONAL_EVAL = PROVISIONAL_SCENARIOS.filter(def => !def.demoOnly);
 
 /** Cartes publiques dans l'ordre où elles sont dessinées et sélectionnées. */
 export function menuScenarios(mode: ScenarioMode): readonly ScenarioDefinition[] {
-  if (PROVISIONAL_MENU) return mode === 'demo' ? PROVISIONAL_DEMO : PROVISIONAL_SCENARIOS;
+  if (PROVISIONAL_MENU) return mode === 'demo' ? PROVISIONAL_DEMO : PROVISIONAL_EVAL;
   return mode === 'demo' ? DEMO_SCENARIOS : PUBLIC_SCENARIOS;
 }
 
-/** Les tutoriels du copilote sont réservés au mode Démonstration. */
+/** Les tutoriels du copilote et les scénarios à adversaire simulé sont réservés au mode Démonstration. */
 export function supportsScenarioMode(def: ScenarioDefinition, mode: ScenarioMode): boolean {
-  return mode === 'demo' || (mode === 'eval' && !def.copilotTutorial);
+  return mode === 'demo' || (mode === 'eval' && !def.copilotTutorial && !def.demoOnly);
 }
 
 /** Retrouve un scénario par son identifiant, ou undefined s'il est inconnu. */

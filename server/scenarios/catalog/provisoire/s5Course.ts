@@ -1,12 +1,12 @@
 /**
- * S6 · Course normale : choisir ses appareils, partir sur le circuit prédéfini et courir jusqu'à l'arrivée, sans consigne en cours de route.
+ * S5 · Course normale : choisir ses appareils, partir sur le circuit prédéfini et courir jusqu'à l'arrivée, sans consigne en cours de route.
  * Contrairement aux autres scénarios, la course se termine vraiment (`endsRace`) : l'étape finale attend l'événement `raceFinished`.
  * Liens : server/rules/session/raceResult.ts (fin de course), server/scenarios/scenarioTypes.ts (endsRace).
  */
 import type { ScenarioDefinition } from '../../scenarioTypes.js';
 
-export const S6: ScenarioDefinition = {
-  id: 'S6',
+export const S5: ScenarioDefinition = {
+  id: 'S5',
   title: 'Course normale',
   summary: 'Les équipes choisissent leurs appareils, la course part sur le circuit prédéfini et se joue jusqu’à l’arrivée, avec tous les bonus.',
   durationMin: 8,
@@ -17,7 +17,7 @@ export const S6: ScenarioDefinition = {
   endsRace: true,
   steps: [
     {
-      id: 's6-appareils', title: 'Choisir l’appareil de chaque poste', stage: 'setup', durationS: 90, completion: 'both',
+      id: 's5-appareils', title: 'Choisir l’appareil de chaque poste', stage: 'setup', durationS: 90, completion: 'both',
       text: {
         pilot: 'Choisissez l’appareil de votre poste : table, téléphone ou manette Wii.',
         copilot: 'Choisissez l’appareil de votre poste : table ou téléphone.',
@@ -30,7 +30,7 @@ export const S6: ScenarioDefinition = {
       observe: ['Le joueur retrouve-t-il sa place sans aide ?'],
     },
     {
-      id: 's6-depart', title: 'Lancer la course', stage: 'setup', durationS: 60, completion: 'any',
+      id: 's5-depart', title: 'Lancer la course', stage: 'setup', durationS: 60, completion: 'any',
       text: { pilot: 'Quand les postes sont prêts, lancez la course.', copilot: 'Quand les postes sont prêts, lancez la course.' },
       needs: [{ event: 'setupConfirmed', by: 'any' }],
       actors: [{ who: 'system', action: 'confirmSetup', afterMs: 1500 }],
@@ -38,7 +38,7 @@ export const S6: ScenarioDefinition = {
       observe: ['Les postes pris sur téléphone ont-ils bien disparu de la table ?'],
     },
     {
-      id: 's6-course', title: 'Courir jusqu’à l’arrivée', stage: 'race', durationS: 600, completion: 'any',
+      id: 's5-course', title: 'Courir jusqu’à l’arrivée', stage: 'race', durationS: 600, completion: 'any',
       text: {
         pilot: 'Course normale : pilotez comme vous voulez, la première voiture qui finit ses tours gagne.',
         copilot: 'Aidez votre pilote et gênez l’autre équipe : zone de boost, lance-pierre, encre, réparation.',

@@ -8,12 +8,12 @@ import { LOGICAL_W, LOGICAL_H } from '../../server/layout.js';
 import { TEAM_COLOR } from '../view.js';
 import { icon, type Icon } from '../ui/icons.js';
 import { tutorialIdentifying } from '../ui/TutorialOverlay.js';
+import { scenarioDefinition } from '../../client-shared/scenarioLessons.js';
 import { drawScenarioMenu } from '../ui/scenarioMenu.js';
 import { themeLook } from '../themes/themes.js';
 import { glow, NEON, plate } from '../themes/neon/neon.js';
 import type { Ctx } from './rendererTypes.js';
 import { START_TABLE_BUTTON, START_VSCPU_BUTTON, START_PC_BUTTON, START_SCENARIO_BUTTON, START_TUTORIAL_BUTTON, RESULT_BUTTON, PAUSE_BUTTON, RACE_START_BUTTON } from './rendererButtons.js';
-import { drawLobbyJoin } from './lobbyJoin.js';
 import type { Renderer } from './Renderer.js';
 
 /** Dessine un bouton de l'accueil : cadre, pictogramme partagé et nom lisible depuis les deux grands côtés. */
@@ -29,7 +29,7 @@ function drawLobbyButton(ctx: Ctx, button: { x: number; y: number; w: number; h:
 }
 
 /** Dessine l’accueil et ses boutons sans révéler les modes de test lors d’une séance publique. */
-export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, seats?: GameState['seats'], soloTest = false, menu?: { open: boolean; mode: ScenarioMode }, tutorialButton = false): void {
+export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, soloTest = false, menu?: { open: boolean; mode: ScenarioMode }, tutorialButton = false): void {
   if (menu?.open && !soloTest) { drawScenarioMenu(ctx, menu.mode); return; }
   ctx.save(); ctx.textAlign = 'center';
   for (const rot of [0, Math.PI]) {
@@ -48,8 +48,6 @@ export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, 
     ...(tutorialButton?[[START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66']] as const:[]),
   ] as const) drawLobbyButton(ctx, button, glyph, label, color);
   ctx.restore();
-  // Le QR du salon reste accessible à côté des commandes de lancement.
-  if (renderer.lobbyJoin && seats) drawLobbyJoin(ctx, renderer.lobbyJoin, seats, soloTest);
 }
 
 // ─── Overlays ─────────────────────────────────────────────────────────────
@@ -105,10 +103,22 @@ export function drawAction(renderer: Renderer, ctx: Ctx, b: { x: number; y: numb
   ctx.shadowBlur = 0; icon(ctx, glyph, b.x + b.w / 2, b.y + b.h / 2, 42, color); ctx.restore();
 }
 
+/** Nomme le bouton de départ dans les deux sens de lecture, au-dessus et en dessous de lui. */
+function drawLaunchLabel(ctx: Ctx): void {
+  ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#00e5ff'; ctx.font = '800 30px system-ui';
+  for (const rotation of [0, Math.PI]) {
+    ctx.save(); ctx.translate(LOGICAL_W / 2, LOGICAL_H / 2); ctx.rotate(rotation);
+    ctx.fillText('LANCER LA COURSE', 0, RACE_START_BUTTON.h / 2 + 44); ctx.restore();
+  }
+  ctx.restore();
+}
+
 /** Affiche le départ lorsque le circuit est prêt à être lancé. */
 export function drawRaceReady(renderer: Renderer, ctx: Ctx, state: GameState): void {
   // Keep the generated track and the four stations visible before launching.
   drawAction(renderer, ctx, RACE_START_BUTTON, 'play');
+  // Un scénario qui s'arrête au départ (S1) nomme le bouton : c'est la seule chose à toucher.
+  if (scenarioDefinition(state)?.endsAtLaunch && !state.scenario?.finished) drawLaunchLabel(ctx);
   if (state.track?.preset) {
     ctx.save(); ctx.textAlign = 'center'; ctx.fillStyle = '#ffbe37'; ctx.font = 'bold 20px sans-serif';
     for (const rotation of [0, Math.PI]) {

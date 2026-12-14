@@ -5,8 +5,8 @@
  */
 import type { ItemKind, DriveMode, SeatId, Team } from '../types.js';
 
-/** Phase de jeu dans laquelle une étape se déroule. */
-export type ScenarioStage = 'setup' | 'map' | 'race';
+/** Phase de jeu dans laquelle une étape se déroule ; `ready` est l'écran où le circuit est prêt et attend le bouton de départ. */
+export type ScenarioStage = 'setup' | 'map' | 'ready' | 'race';
 
 /** Nomme les événements qui valident une étape : retours de jeu existants, puis événements ajoutés pour les scénarios. */
 export type ScenarioEventKind =
@@ -16,7 +16,7 @@ export type ScenarioEventKind =
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'
   | 'remotePlaced' | 'remoteMoved' | 'remoteRemoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
-  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc' | 'wiimoteLinked' | 'raceFinished';
+  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc' | 'wiimoteLinked' | 'raceFinished' | 'raceLaunched';
 
 /** Événement rejouable : un retour de jeu réel ou, à défaut, l'action d'un acteur simulé (champ `by`). */
 export interface ScenarioEvent {
@@ -110,6 +110,8 @@ export interface ScenarioStep {
   id: string;
   title: string;
   stage: ScenarioStage;
+  /** Équipe dont le poste est mis en avant, quand l'attente porte sur l'autre équipe (joueur seul face à un adversaire simulé). */
+  focusTeam?: Team;
   durationS: number;
   text: StepText;
   /** Variantes de consigne propres à une équipe (rôles différents selon le poste). */
@@ -150,5 +152,9 @@ export interface ScenarioDefinition {
   copilotTutorial?: 'classic' | 'accessible';
   /** La course se termine normalement (tours à faire, résultat) au lieu de rester sans fin ; l'événement `raceFinished` le signale. */
   endsRace?: boolean;
+  /** Le bouton « Lancer la course » termine le scénario (événement `raceLaunched`) sans démarrer la course : le circuit dessiné reste affiché derrière l'écran de fin. */
+  endsAtLaunch?: boolean;
+  /** Les rôles adverses sont joués par des acteurs simulés, qui n'existent qu'en Démonstration : le scénario n'a pas de mode Évaluation. */
+  demoOnly?: boolean;
   steps: ScenarioStep[];
 }

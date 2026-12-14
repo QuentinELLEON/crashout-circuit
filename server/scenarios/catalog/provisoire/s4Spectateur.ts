@@ -1,5 +1,5 @@
 /**
- * S5 · Le spectateur seul : démonstration complète vue depuis l'écran du public, tous les rôles joués par des acteurs simulés.
+ * S4 · Le spectateur seul : démonstration complète vue depuis l'écran du public, tous les rôles joués par des acteurs simulés.
  * Le spectateur rejoint, réagit, puis regarde chaque bonus (boost, lance-pierre, encre vue du poste du pilote), une panne réparée et une pause.
  * Les vues de la caméra (réalisateur, plan, POV, poursuite) se changent librement : le serveur ne les connaît pas, elles restent des conseils.
  * Liens : client-spectator/, server/scenarios/catalog/n8PublicAnimateur.ts, e1Evaluation.ts, n10Encre.ts.
@@ -12,8 +12,8 @@ import { pick } from './pickSteps.js';
 
 const CAMERAS = 'Essayez les caméras : réalisateur, plan, POV d’une voiture, poursuite.';
 
-export const S5: ScenarioDefinition = {
-  id: 'S5',
+export const S4: ScenarioDefinition = {
+  id: 'S4',
   title: 'Le spectateur seul : démo complète',
   summary: 'Un spectateur rejoint et réagit, puis regarde tout ce que le jeu peut montrer : boost, lance-pierre, encre, panne réparée, pause.',
   durationMin: 8,
@@ -23,7 +23,7 @@ export const S5: ScenarioDefinition = {
   drawCircuit: 'never',
   steps: [
     {
-      id: 's5-arrivee', title: 'Le spectateur rejoint la course', stage: 'race', durationS: 60, completion: 'any',
+      id: 's4-arrivee', title: 'Le spectateur rejoint la course', stage: 'race', durationS: 60, completion: 'any',
       text: { pilot: 'Un spectateur rejoint la course : continuez à jouer.', copilot: 'Un spectateur rejoint la course : continuez à jouer.', hint: CAMERAS },
       needs: [{ event: 'spectatorJoined', by: 'any' }],
       actors: [{ who: 'system', action: 'emit', value: 'spectatorJoined', afterMs: 2000 }],
@@ -31,7 +31,7 @@ export const S5: ScenarioDefinition = {
       observe: ['Le spectateur comprend-il qui est qui sans explication ?', 'Quelle caméra choisit-il en premier ?'],
     },
     {
-      id: 's5-reaction', title: 'Le spectateur réagit', stage: 'race', durationS: 60, completion: 'any',
+      id: 's4-reaction', title: 'Le spectateur réagit', stage: 'race', durationS: 60, completion: 'any',
       text: { pilot: 'Une émoticône du public apparaît.', copilot: 'Une émoticône du public apparaît.', hint: 'Les réactions du public s’affichent sur la table et chez les joueurs.' },
       needs: [{ event: 'emote', by: 'any' }],
       actors: [{ who: 'system', action: 'emit', value: 'emote', afterMs: 2000 }],

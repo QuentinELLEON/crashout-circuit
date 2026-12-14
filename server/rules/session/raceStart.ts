@@ -55,6 +55,8 @@ export function startRace(rules: GameRules, track = generatePreset(), waitForPla
 /** Lance les feux de départ lorsque la piste est prête et sa présentation terminée. */
 export function beginRace(rules: GameRules): void {
   if (rules.state.phase !== 'READY' || presentingTrack(rules.state,rules.now)) return;
+  // Un scénario qui s'arrête au départ (S1) n'a pas de course : l'appui sur le bouton valide sa dernière étape.
+  if (rules.scenario?.def.endsAtLaunch) { rules.scenario.emit({ kind: 'raceLaunched' }); return; }
   rules.state.trackPresentation=null;
   rules.state.sessionStartAt = rules.now + COUNTDOWN_MS;
   rules.state.raceDeadline=rules.state.params.sessionMaxSeconds>0?rules.state.sessionStartAt+rules.state.params.sessionMaxSeconds*1000:0;
