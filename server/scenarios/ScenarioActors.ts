@@ -26,15 +26,18 @@ export class ScenarioActors {
 
   constructor(private readonly engine: ScenarioEngine) {}
 
-  /** Programme les gestes de l'étape ; en Évaluation personne d'autre que les humains n'agit. */
-  schedule(cues: readonly ActorCue[] | undefined): void {
+  /**
+   * Programme les gestes de l'étape ; en Évaluation personne d'autre que les humains n'agit.
+   * `readMs` laisse le temps de lire la consigne : tous les gestes sont décalés d'autant, sans changer leur écart.
+   */
+  schedule(cues: readonly ActorCue[] | undefined, readMs = 0): void {
     if (this.engine.mode !== 'demo') return;
     const seat = this.engine.sc.guide?.seat;
     const teams: readonly Team[] = seat ? [seat === 'A-copilot' ? 'A' : 'B'] : TEAMS;
     for (const cue of cues ?? []) {
       const once = cue.who === 'system' && cue.action !== 'chooseDevices';
       for (const team of cue.team ? [cue.team] : once ? teams.slice(0, 1) : teams) {
-        this.engine.after((cue.afterMs ?? 0) + (team === 'B' ? cue.staggerMs ?? 0 : 0), () => this.play(cue, team));
+        this.engine.after(readMs + (cue.afterMs ?? 0) + (team === 'B' ? cue.staggerMs ?? 0 : 0), () => this.play(cue, team));
       }
     }
   }

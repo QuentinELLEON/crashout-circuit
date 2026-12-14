@@ -56,6 +56,7 @@ export function scenarioCard(state: GameState, team: Team, role: Role): Scenario
   const step = currentScenarioStep(state);
   if (!step) return { ...base, title: def.title, text: 'Scénario terminé.' };
   if (sc.guide && !sc.guide.ready) return null;
+  if (sc.validated) return { ...base, title: step.title, text: 'Étape validée.', hint: 'La consigne suivante arrive dans un instant.' };
   if (sc.teams[team].done) {
     return { ...base, title: step.title, text: 'Votre équipe a terminé cette étape.', hint: 'En attente de l’autre équipe.' };
   }
@@ -71,12 +72,13 @@ export interface ScenarioFocus { team: Team; role: Role }
  * Désigne le poste à regarder pendant une étape de démonstration : l'équipe qui a encore quelque chose à faire (l'équipe visée
  * par l'attente, sinon par l'acteur simulé, sinon cyan) et le rôle du premier acteur simulé, ou le pilote à défaut.
  * Une seule interaction à la fois : quand cette équipe a fini, le regard passe à l'autre.
+ * Une étape validée, en pause avant la suivante, garde le poste qu'elle désignait au départ : la carte reste en place.
  */
 export function scenarioFocus(state: GameState): ScenarioFocus | null {
   const sc = state.scenario, step = currentScenarioStep(state);
   if (!sc || !step || sc.mode !== 'demo') return null;
   if (sc.guide) return sc.guide.ready ? { team: playerTeam(sc.guide.seat), role: 'copilot' } : null;
-  const waiting = (['A', 'B'] as const).filter(team => !sc.teams[team].done);
+  const waiting = (['A', 'B'] as const).filter(team => sc.validated || !sc.teams[team].done);
   if (!waiting.length) return null;
   const lead = step.needs.find(need => need.team && waiting.includes(need.team))?.team
     ?? step.actors?.find(cue => cue.team && waiting.includes(cue.team))?.team;
