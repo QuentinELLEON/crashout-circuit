@@ -204,7 +204,7 @@ Durées indicatives, rôles tenus par des humains ; tous les autres sont simulé
 2. Le copilote rose touche POWER : pas de geste, la tache part sur le pilote cyan. *Validation* : `inkSplat` sur cyan.
 3. Le pilote cyan répond sur son téléphone à ce qu'il a vu. *Validation* : réponse.
 
-**Observations** : le pilote lit-il la question malgré la tache ? la baisse de maniabilité (60 % de rotation pendant 5 s) est-elle perçue ? **[CODE]** `server/rules/gameplay/ink/inkItem.ts`, `client-shared/inkOverlay.ts`, `server/scenarios/catalog/n10Encre.ts`. **[À VÉRIFIER]** sur un vrai téléphone.
+**Observations** : le pilote lit-il la question malgré la tache ? la baisse de maniabilité (60 % de rotation pendant 4 s) est-elle perçue ? **[CODE]** `server/rules/gameplay/ink/inkItem.ts`, `client-shared/inkOverlay.ts`, `server/scenarios/catalog/n10Encre.ts`. **[À VÉRIFIER]** sur un vrai téléphone.
 
 ## 4. Parcours de soutenance (P0)
 

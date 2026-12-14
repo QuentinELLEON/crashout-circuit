@@ -4,13 +4,13 @@
  * La forme dépend seulement de la graine (la fin d'effet du serveur) : elle reste stable pendant toute la tache.
  */
 
-/** Durée pendant laquelle la tache s'éclaircit avant la fin de l'effet. */
-export const INK_FADE_MS = 1200;
+/** Durée pendant laquelle la tache s'éclaircit avant la fin de l'effet : la vue revient progressivement, sur la moitié de l'effet. */
+export const INK_FADE_MS = 2000;
 
 /** Rectangle recouvert par la tache, dans le repère du contexte de dessin. */
 export interface InkRect { x: number; y: number; w: number; h: number }
 
-/** Opacité de la tache : pleine tant qu'il reste du temps, puis dégressive sur la dernière seconde. */
+/** Opacité de la tache : pleine tant qu'il reste du temps, puis dégressive sur les dernières secondes (INK_FADE_MS). */
 export function inkOpacity(inkUntil: number, now: number): number {
   return Math.max(0, Math.min(1, (inkUntil - now) / INK_FADE_MS));
 }

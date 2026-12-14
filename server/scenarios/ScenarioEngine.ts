@@ -11,6 +11,7 @@ import { scenarioLogCsv, type ScenarioLogEntry, type ScenarioLogKind } from './s
 import { applySetup, keepViolated, leaveSetup, giveStock, startPresetRace } from './stepSetup.js';
 import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, ScenarioStep } from './scenarioTypes.js';
 import { CopilotGuide } from './copilot/CopilotGuide.js';
+import { readingMs, VALIDATED_HOLD_MS } from './scenarioPacing.js';
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
 const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'stoneImpact', 'boostGate', 'boostHit',
@@ -182,17 +183,29 @@ export class ScenarioEngine {
 
   // --- Avancement ---
 
-  /** Passe à l'étape suivante dès que les équipes demandées ont rempli leurs attentes. */
-  private checkStep(): void {
+  /**
+   * Passe à l'étape suivante dès que les équipes demandées ont rempli leurs attentes.
+   * En démonstration, l'étape validée reste affichée VALIDATED_HOLD_MS ; `immediate` (« Passer ›») n'attend pas.
+   */
+  private checkStep(immediate = false): void {
     const step = this.step, sc = this.sc;
     if (!step || !this.entered) return;
     const finished = step.completion === 'both' ? sc.teams.A.done && sc.teams.B.done : sc.teams.A.done || sc.teams.B.done;
-    if (finished) this.advance();
+    if (!finished) return;
+    if (immediate || !this.pacesSteps) return this.advance();
+    if (sc.validated) return;
+    sc.validated = true;
+    this.after(VALIDATED_HOLD_MS, () => this.advance());
+    this.rules.host.broadcastFull();
   }
+
+  /** Vrai en démonstration, où les rôles simulés enchaînent vite ; les tutoriels du copilote s'arrêtent déjà d'eux-mêmes. */
+  private get pacesSteps(): boolean { return this.mode === 'demo' && !this.guide; }
 
   /** Quitte l'étape terminée, puis entre dans la suivante ou clôt le scénario. */
   private advance(): void {
     const step = this.step!, sc = this.sc;
+    sc.validated = undefined;
     this.record('complete', '', step.title);
     this.resumeGuide();
     leaveSetup(this.rules, this.setupFor(step));
@@ -232,7 +245,7 @@ export class ScenarioEngine {
     if (this.step !== step) return;
     if (step.guideStock) this.run(() => this.guide?.ensureStock(step.guideStock!));
     if (step.pauseBefore && !step.setup?.breakdown?.fromTrackEdge) this.pauseGuide();
-    if (!step.setup?.breakdown?.fromTrackEdge) this.actors.schedule(step.actors);
+    if (!step.setup?.breakdown?.fromTrackEdge) this.actors.schedule(step.actors, this.pacesSteps ? readingMs(step) : 0);
     if (step.question) this.sc.question = { ...step.question };
     this.rules.host.broadcastFull();
     // Quand les deux équipes doivent valider, celle sans attente propre à cette étape est validée d'emblée.
@@ -310,10 +323,15 @@ export class ScenarioEngine {
     this.run(() => this.actors.drive());
   }
 
-  /** Exécute les minuteries échues ; pendant la pause, seules celles prévues pour la pause. */
+  /**
+   * Exécute les minuteries échues ; pendant la pause, seules celles prévues pour la pause.
+   * Une minuterie peut changer d'étape et vider la liste : celles de l'ancienne étape encore échues sont alors abandonnées.
+   */
   private runDue(now: number, paused: boolean): void {
     for (const timer of this.timers.filter(t => t.at <= now && (!paused || t.paused))) {
-      this.timers.splice(this.timers.indexOf(timer), 1);
+      const index = this.timers.indexOf(timer);
+      if (index < 0) continue;
+      this.timers.splice(index, 1);
       timer.run();
     }
   }
@@ -341,14 +359,15 @@ export class ScenarioEngine {
 
   // --- Commandes de l'animateur et des équipes ---
 
-  /** « Passer › » : valide l'étape pour l'équipe et le journalise avec l'étape, l'équipe et l'heure. */
+  /** « Passer › » : valide l'étape pour l'équipe et le journalise avec l'étape, l'équipe et l'heure ; sur une étape déjà validée, passe à la suivante sans rien consigner. */
   skip(team: Team): void {
     const step = this.step, mine = this.sc.teams[team];
     if (!step || !this.entered || this.sc.finished || (this.guide && this.guide.team !== team)) return;
+    if (this.sc.validated) return this.advance();
     this.record('skip', team, step.title);
     step.needs.forEach((need, i) => { if (this.applies(need, team)) mine.progress[i] = need.count ?? 1; });
     mine.done = true;
-    this.checkStep();
+    this.checkStep(true);
     this.rules.host.broadcastFull();
   }
 
