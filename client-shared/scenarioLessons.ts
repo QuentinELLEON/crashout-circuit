@@ -80,7 +80,8 @@ export function scenarioFocus(state: GameState): ScenarioFocus | null {
   if (sc.guide) return sc.guide.ready ? { team: playerTeam(sc.guide.seat), role: 'copilot' } : null;
   const waiting = (['A', 'B'] as const).filter(team => sc.validated || !sc.teams[team].done);
   if (!waiting.length) return null;
-  const lead = step.needs.find(need => need.team && waiting.includes(need.team))?.team
+  const lead = (step.focusTeam && waiting.includes(step.focusTeam) ? step.focusTeam : undefined)
+    ?? step.needs.find(need => need.team && waiting.includes(need.team))?.team
     ?? step.actors?.find(cue => cue.team && waiting.includes(cue.team))?.team;
   const team = lead ?? waiting[0];
   const cue = step.actors?.find(candidate => candidate.who !== 'system' && (!candidate.team || candidate.team === team));

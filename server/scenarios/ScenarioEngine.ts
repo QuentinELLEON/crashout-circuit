@@ -12,6 +12,7 @@ import { applySetup, keepViolated, leaveSetup, giveStock, startPresetRace } from
 import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, ScenarioStep } from './scenarioTypes.js';
 import { CopilotGuide } from './copilot/CopilotGuide.js';
 import { readingMs, VALIDATED_HOLD_MS } from './scenarioPacing.js';
+import { presentingTrack } from '../track/trackPresentation.js';
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
 const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'stoneImpact', 'boostGate', 'boostHit',
@@ -297,6 +298,7 @@ export class ScenarioEngine {
     const { phase, sessionStartAt } = this.rules.state;
     if (step.stage === 'setup') return phase === 'SETUP';
     if (step.stage === 'map') return this.humanDraws ? phase === 'MAP' : phase === 'RACE';
+    if (step.stage === 'ready') return phase === 'READY' && !presentingTrack(this.rules.state, this.rules.now);
     return phase === 'RACE' && this.rules.now >= sessionStartAt;
   }
 

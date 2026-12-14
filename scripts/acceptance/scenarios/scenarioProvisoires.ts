@@ -1,25 +1,25 @@
 /**
- * Six séquences du menu provisoire (S1 à S6) : dessin réel du circuit, manette Wii, étapes reprises, un rôle à la fois, vraie fin de course.
+ * Cinq séquences du menu provisoire (S1 à S5) : dessin réel du circuit et bouton de départ, manette Wii, joueur seul sous l'encre, étapes reprises, vraie fin de course.
  * Les parcours complets en démonstration et en évaluation sont déjà joués pour chaque scénario par scenarioRules.ts.
  * Liens : server/scenarios/catalog/provisoire/, server/rules/session/raceResult.ts, server/rules/session/seatSetup.ts.
  * Importé par scripts/acceptance.ts, lancé depuis les scripts npm de package.json.
  */
 import assert from 'node:assert/strict';
 import type { SeatId, Team } from '../../../server/types.js';
-import { scenarioById } from '../../../server/scenarios/catalog/index.js';
+import { scenarioById, supportsScenarioMode } from '../../../server/scenarios/catalog/index.js';
 import { E1 } from '../../../server/scenarios/catalog/e1Evaluation.js';
 import { N8 } from '../../../server/scenarios/catalog/n8PublicAnimateur.js';
 import { N10 } from '../../../server/scenarios/catalog/n10Encre.js';
 import { VALIDATED_HOLD_MS } from '../../../server/scenarios/scenarioPacing.js';
 import { TRACK_PRESENTATION_MS } from '../../../server/track/trackPresentation.js';
-import { scenarioCard } from '../../../client-shared/scenarioLessons.js';
-import { section, test, msg } from '../harness.js';
+import { scenarioCard, scenarioFocus } from '../../../client-shared/scenarioLessons.js';
+import { section, test, msg, rig } from '../harness.js';
 import { scenarioRig, advanceUntil, stepId, playDemo, replay, eventsFor, logKinds } from './scenarioRig.js';
 
 const def = (id: string) => scenarioById(id)!;
 const SEATS: SeatId[] = ['A-pilot', 'A-copilot', 'B-pilot', 'B-copilot'];
 
-section('Scénarios provisoires S1 à S6');
+section('Scénarios provisoires S1 à S5');
 
 test('S1: the players draw the circuit themselves, and every real gesture validates its step', async () => {
   const r = scenarioRig('S1', 'demo');
@@ -40,10 +40,15 @@ test('S1: the players draw the circuit themselves, and every real gesture valida
   r.rules.onGenerateTrack();
   await new Promise(done => setTimeout(done, 30));
   settle();
-  assert.equal(stepId(r), 's1-depart');
-  r.advance(TRACK_PRESENTATION_MS + 200);
+  assert.equal(stepId(r), 's1-lancer');
   r.rules.beginRace();
-  advanceUntil(r, () => !!r.state.scenario?.finished, 180_000, 'premier portique');
+  assert.equal(r.state.scenario!.finished, false, 'le bouton de départ ne répond pas pendant la présentation du circuit');
+  r.advance(TRACK_PRESENTATION_MS + 200);
+  assert.equal(r.state.phase, 'READY', 'le circuit attend le bouton « Lancer la course »');
+  r.rules.beginRace();
+  settle();
+  assert.equal(r.state.scenario!.finished, true, 'le bouton termine le scénario');
+  assert.equal(r.state.phase, 'READY', 'la course n\'est pas démarrée : S1 s\'arrête au départ');
   assert.deepEqual(logKinds(r).filter(kind => kind === 'actor'), [], 'le circuit n\'a été dessiné par aucun acteur simulé');
 });
 
@@ -66,33 +71,41 @@ test('S2: choosing devices, linking the Wii remote and starting the race each va
   assert.ok(r.state.scenario!.finished);
 });
 
-test('S3 and S5 reuse steps of E1, N10 and N8 without redefining them', () => {
-  const others = [...E1.steps, ...N10.steps, ...N8.steps];
-  for (const id of ['S3', 'S5']) {
-    const own = def(id).steps.filter(step => !others.includes(step));
-    assert.deepEqual(own.map(step => step.id), id === 'S5' ? ['s5-arrivee', 's5-reaction'] : [], `${id} : seules les étapes du spectateur sont propres à S5`);
-  }
-  assert.deepEqual(def('S3').steps.map(step => step.id), ['e1-boost', 'e1-lance', 'n10-ramasse', 'n10-lance']);
-  assert.ok(def('S5').steps.some(step => step.id === 'n10-lance'), 'S5 montre aussi la tache d\'encre');
-});
-
-test('S4: one role plays at a time and the other is told to look at that screen', () => {
-  const r = scenarioRig('S4', 'demo');
-  advanceUntil(r, () => r.state.phase === 'RACE' && r.rules.now >= r.state.sessionStartAt, 10_000, 'course');
+test('S3 Bonus : poulpe: the lone phone pilot is inked by the simulated opponent, then answers on their own', () => {
+  assert.equal(def('S3').title, 'Bonus : poulpe');
+  const r = scenarioRig('S3', 'demo');
+  r.state.seats['A-pilot'].taken = true;
+  r.state.seats['A-pilot'].connected = true; // le seul humain : pilote cyan sur son téléphone
+  advanceUntil(r, () => stepId(r) === 's3-ramasse' && r.state.phase === 'RACE' && r.rules.now >= r.state.sessionStartAt, 10_000, 'course');
   r.advance(200);
-  const pilotStep = scenarioCard(r.state, 'A', 'copilot')!.text;
-  assert.match(pilotStep, /regardez celui de votre pilote/);
-  assert.match(scenarioCard(r.state, 'A', 'pilot')!.text, /Écran du pilote/);
-  const seen = playDemo(r);
-  assert.deepEqual(seen, def('S4').steps.map(step => step.id));
-  const copilotStep = def('S4').steps[3];
-  assert.match(copilotStep.text.pilot, /regardez celui de votre copilote/);
-  assert.match(copilotStep.text.copilot, /Écran du copilote/);
+  assert.deepEqual(scenarioFocus(r.state), { team: 'A', role: 'pilot' }, 'même quand rose agit, la consigne reste sur le téléphone du joueur');
+  assert.match(scenarioCard(r.state, 'A', 'pilot')!.text, /poulpe/);
+  advanceUntil(r, () => stepId(r) === 's3-compris', 120_000, 'question');
+  const log = r.rules.scenario!.log;
+  assert.ok(log.some(entry => entry.kind === 'need' && entry.team === 'B' && entry.detail.startsWith('pickup')), 'rose a ramassé le bonus');
+  assert.ok(log.some(entry => entry.kind === 'need' && entry.team === 'A' && entry.detail.startsWith('inkSplat')), 'la tache a touché le joueur');
+  r.advance(30_000);
+  assert.equal(stepId(r), 's3-compris', 'aucun acteur ne répond à la place du joueur');
+  r.rules.scenario!.answer('A', 0);
+  advanceUntil(r, () => !!r.state.scenario?.finished, 10_000, 'fin du scénario');
 });
 
-test('S6: the race really ends, and the last step is validated by the result', () => {
-  assert.equal(def('S6').endsRace, true);
-  const r = scenarioRig('S6', 'demo');
+test('S3 is demonstration only, because its opponent is simulated', () => {
+  assert.equal(supportsScenarioMode(def('S3'), 'demo'), true);
+  assert.equal(supportsScenarioMode(def('S3'), 'eval'), false);
+  assert.equal(rig().rules.startScenario('S3', 'eval'), false, 'le scénario ne démarre pas en Évaluation');
+});
+
+test('S4 reuses steps of E1, N10 and N8 without redefining them', () => {
+  const others = [...E1.steps, ...N10.steps, ...N8.steps];
+  const own = def('S4').steps.filter(step => !others.includes(step));
+  assert.deepEqual(own.map(step => step.id), ['s4-arrivee', 's4-reaction'], 'seules les étapes du spectateur sont propres à S4');
+  assert.ok(def('S4').steps.some(step => step.id === 'n10-lance'), 'S4 montre aussi la tache d\'encre');
+});
+
+test('S5: the race really ends, and the last step is validated by the result', () => {
+  assert.equal(def('S5').endsRace, true);
+  const r = scenarioRig('S5', 'demo');
   playDemo(r);
   assert.equal(r.state.phase, 'RESULT', 'la course est allée jusqu\'au résultat');
   assert.ok(r.state.winner, 'un vainqueur est désigné');
