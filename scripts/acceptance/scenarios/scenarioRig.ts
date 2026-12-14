@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import type { ScenarioMode } from '../../../server/types.js';
-import type { ScenarioEvent } from '../../../server/scenarios/scenarioTypes.js';
+import type { ScenarioDefinition, ScenarioEvent } from '../../../server/scenarios/scenarioTypes.js';
 import { rig, type Rig } from '../harness.js';
 
 /** Lance le scénario demandé depuis l'accueil et vérifie qu'il démarre. */
@@ -35,6 +35,18 @@ export function playDemo(r: Rig, maxMs = 600_000): string[] {
   }
   assert.ok(r.state.scenario?.finished, `scénario non terminé : étape ${stepId(r)}`);
   return seen;
+}
+
+/** Événements qui valident une étape, produits comme le ferait le jeu (une équipe puis l'autre). */
+export function eventsFor(def: ScenarioDefinition, id: string): ScenarioEvent[] {
+  const step = def.steps.find(candidate => candidate.id === id)!;
+  const events: ScenarioEvent[] = [];
+  for (const need of step.needs) {
+    for (const team of need.team ? [need.team] : (['A', 'B'] as const)) {
+      for (let i = 0; i < (need.count ?? 1); i++) events.push({ kind: need.event, team, ...(need.value !== undefined ? { value: need.value } : {}) });
+    }
+  }
+  return events;
 }
 
 /** Rejoue des événements enregistrés, dans l'ordre, comme le ferait le jeu. */

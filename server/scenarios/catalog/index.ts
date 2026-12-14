@@ -16,14 +16,22 @@ import { N7, N9 } from './n7n9.js';
 import { N8 } from './n8PublicAnimateur.js';
 import { N10 } from './n10Encre.js';
 import { P0 } from './p0Soutenance.js';
+import { PROVISIONAL_SCENARIOS } from './provisoire/menuProvisoire.js';
+
+/**
+ * Menu provisoire : les six séquences de présentation remplacent les cartes habituelles, dans les deux modes.
+ * Passer à false rétablit l'ancien menu ; les anciens scénarios restent lançables depuis /admin dans tous les cas.
+ */
+export const PROVISIONAL_MENU: boolean = true;
 
 /** Catalogue complet, y compris les exercices réservés à l'animateur. */
-export const SCENARIOS: readonly ScenarioDefinition[] = [N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
+export const SCENARIOS: readonly ScenarioDefinition[] = [...PROVISIONAL_SCENARIOS, N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
 const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, N10, P0];
 const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PUBLIC_SCENARIOS];
 
 /** Cartes publiques dans l'ordre où elles sont dessinées et sélectionnées. */
 export function menuScenarios(mode: ScenarioMode): readonly ScenarioDefinition[] {
+  if (PROVISIONAL_MENU) return PROVISIONAL_SCENARIOS;
   return mode === 'demo' ? DEMO_SCENARIOS : PUBLIC_SCENARIOS;
 }
 

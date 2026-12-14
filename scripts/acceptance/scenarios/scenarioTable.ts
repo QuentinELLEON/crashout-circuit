@@ -15,7 +15,7 @@ import { generatePreset } from '../../../server/track/MapGenerator.js';
 import { WIDE_PLAY_AREA } from '../../../server/tableStations.js';
 import { tuning } from '../../../client-table/gesture/gestureTuning.js';
 import { scenarioFocus } from '../../../client-shared/scenarioLessons.js';
-import { menuScenarios } from '../../../server/scenarios/catalog/index.js';
+import { menuScenarios, scenarioById, PROVISIONAL_MENU } from '../../../server/scenarios/catalog/index.js';
 import { section, test } from '../harness.js';
 import { tableClient } from '../scenarioActions.js';
 
@@ -61,32 +61,31 @@ test('the SCÉNARIOS button replaces TUTORIEL: it opens the menu and the hidden 
 
 test('the menu starts the touched scenario in the chosen mode, from either side of the table', () => {
   const c = lobby();
+  const first = (mode: 'demo' | 'eval', index: number) => menuScenarios(mode)[index].id;
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(scenarioCardRect(0)), false));
-  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'T1', mode: 'demo' });
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: first('demo', 0), mode: 'demo' });
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(scenarioCardRect(1)), true));
-  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'T2', mode: 'demo' });
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: first('demo', 1), mode: 'demo' });
   assert.equal(c.view.scenarioMenu.open, false);
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(SCENARIO_MODES[1].box), true));
   assert.equal(c.view.scenarioMenu.mode, 'eval');
   tap(c, onSide(centre(scenarioCardRect(0)), true));
-  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: 'N1', mode: 'eval' });
+  assert.deepEqual(c.sent.pop(), { type: 'StartScenario', id: first('eval', 0), mode: 'eval' });
   tap(c, centre(START_SCENARIO_BUTTON));
   tap(c, onSide(centre(SCENARIO_BACK), true));
   assert.equal(c.view.scenarioMenu.open, false, 'RETOUR ferme le menu');
   assert.equal(c.sent.length, 0);
 });
 
-test('the public menu hides N2, N3 and N4, with both phone tutorials only in demonstration', () => {
+test('the temporary menu shows the six presentation sequences in both modes, the older scenarios staying in the catalogue', () => {
+  assert.equal(PROVISIONAL_MENU, true, 'menu provisoire actif');
   for (const mode of ['demo', 'eval'] as const) {
-    const ids = menuScenarios(mode).map(def => def.id);
-    assert.ok(ids.includes('N10'));
-    for (const removed of ['N2', 'N3', 'N4']) assert.ok(!ids.includes(removed));
-    assert.equal(ids.includes('T1'), mode === 'demo');
-    assert.equal(ids.includes('T2'), mode === 'demo');
+    assert.deepEqual(menuScenarios(mode).map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'S6']);
   }
+  for (const kept of ['N1', 'N10', 'E1', 'P0', 'T1', 'T2']) assert.ok(scenarioById(kept), `${kept} reste lançable depuis /admin`);
 });
 
 test('every scenario card fits in its half of the table and none overlaps another', () => {

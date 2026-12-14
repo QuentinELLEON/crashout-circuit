@@ -26,6 +26,7 @@ import './acceptance/scenarios/scenarioTable.js';
 import './acceptance/scenarios/scenarioLessons.js';
 import './acceptance/scenarios/scenarioInk.js';
 import './acceptance/scenarios/scenarioPacing.js';
+import './acceptance/scenarios/scenarioProvisoires.js';
 
 let passed = 0;
 let failed = 0;

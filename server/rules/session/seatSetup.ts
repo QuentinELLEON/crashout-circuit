@@ -34,6 +34,7 @@ export function setWiimote(rules: GameRules, msg: SetWiimoteMsg): void {
   if (rules.state.wiimotes[msg.team] === number) return;
   rules.state.wiimotes[msg.team] = number;
   rules.host.broadcastFull();
+  if (number !== null) rules.scenario?.emit({ kind: 'wiimoteLinked', team: msg.team });
 }
 
 /** Ouvre l'écran de préparation depuis l'accueil ; un joueur déjà connecté garde son poste hors de la table. */

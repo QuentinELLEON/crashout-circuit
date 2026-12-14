@@ -16,7 +16,7 @@ export type ScenarioEventKind =
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'
   | 'remotePlaced' | 'remoteMoved' | 'remoteRemoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
-  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc';
+  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc' | 'wiimoteLinked' | 'raceFinished';
 
 /** Événement rejouable : un retour de jeu réel ou, à défaut, l'action d'un acteur simulé (champ `by`). */
 export interface ScenarioEvent {
@@ -148,5 +148,7 @@ export interface ScenarioDefinition {
   drawCircuit: 'never' | 'eval' | 'always';
   /** Parcours de démonstration destiné à un poste copilote sur téléphone. */
   copilotTutorial?: 'classic' | 'accessible';
+  /** La course se termine normalement (tours à faire, résultat) au lieu de rester sans fin ; l'événement `raceFinished` le signale. */
+  endsRace?: boolean;
   steps: ScenarioStep[];
 }
