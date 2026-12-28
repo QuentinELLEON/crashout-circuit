@@ -13,6 +13,7 @@ const INK = '#16131c';
 /** Grossit le dessin seul, pour reconnaître le pilote autour de la table ; les collisions ne changent pas. */
 const KART_SCALE = 1.35;
 export const RETRO_ANGLE_STEP = TAU / 16;
+export const RETRO_KART_SIZE = 64;
 
 /** Dessine un polygone plein à contour sombre, comme une facette de modèle peu détaillé. */
 function facet(c: Ctx, points: readonly (readonly [number, number])[], fill: string, outline = true): void {
@@ -86,6 +87,27 @@ export function paintRetroKart(c: Ctx, team: Team, color: string): void {
   teamBadge(c, team);
   plate(c, -5, -3.4, 7.8, 6.8, 1.2, '#1b1820', INK);
   c.restore();
+}
+
+/** Indexe un des seize caps, y compris pendant une rotation en sens inverse. */
+export function retroFrameIndex(angle: number): number {
+  return ((Math.round(angle / RETRO_ANGLE_STEP) % 16) + 16) % 16;
+}
+
+/** Pré-rend les seize caps du kart de l’équipe, une fois pour chaque palette. */
+export function paintRetroKartAtlas(team: Team, color: string): HTMLCanvasElement {
+  const atlas = document.createElement('canvas'), size = RETRO_KART_SIZE;
+  atlas.width = size * 4;
+  atlas.height = size * 4;
+  const ctx = atlas.getContext('2d')!;
+  for (let frame = 0; frame < 16; frame++) {
+    ctx.save();
+    ctx.translate((frame % 4 + .5) * size, (Math.floor(frame / 4) + .5) * size);
+    ctx.rotate(frame * RETRO_ANGLE_STEP);
+    paintRetroKart(ctx, team, color);
+    ctx.restore();
+  }
+  return atlas;
 }
 
 /** Dessine les flammes à trois couleurs et les étincelles du turbo. */

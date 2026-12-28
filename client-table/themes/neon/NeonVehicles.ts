@@ -10,7 +10,7 @@ import { TEAM_COLOR } from '../../view.js';
 import { glow, NEON, plate } from './neon.js';
 import type { ThemeId, CircuitTheme } from '../themes.js';
 import { TrailBuffer, TRAIL_LIFE_MS } from '../VisualMotion.js';
-import { paintRetroKart, drawRetroExhaust, RETRO_ANGLE_STEP } from '../retro/RetroKart.js';
+import { drawRetroExhaust, paintRetroKartAtlas, retroFrameIndex, RETRO_ANGLE_STEP, RETRO_KART_SIZE } from '../retro/RetroKart.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -20,6 +20,7 @@ export class NeonVehicles {
   /** Conserve le thème et la mémoire commune des voitures tombées pour leurs changements de présentation. */
   constructor(private theme: ThemeId = 'neon', private fallen = new Set<Team>()) {}
   private bodies = new Map<Team, HTMLCanvasElement>();
+  private readonly retroAtlases = new Map<Team, HTMLCanvasElement>();
   private trails = { A: new TrailBuffer(), B: new TrailBuffer() };
   /** Compte les échantillons de trajectoire encore conservés pour les deux voitures. */
   get trailPoints(): number { return this.trails.A.points.length + this.trails.B.points.length; }
@@ -72,7 +73,7 @@ export class NeonVehicles {
     const c = canvas.getContext('2d')!; c.scale(3, 3); c.translate(32, 32);
     const color = TEAM_COLOR[team];
     c.lineWidth = 1; c.lineJoin = 'round';
-    if (this.theme === 'retro') { paintRetroKart(c, team, color); this.bodies.set(team, canvas); return canvas; }
+    if (this.theme === 'retro') throw new Error('Un kart Rétro doit être dessiné depuis son atlas.');
     if (this.theme === 'scrap') {
       // Armoured salvage racer, seen from above. Same nose/width envelope as the neon chassis.
       for (const y of [-8, 4]) {
@@ -174,7 +175,8 @@ export class NeonVehicles {
       scale = Math.max(.03, 1 - k * .97); alpha = (1 - k) ** 1.5; drop = k * 32;
     } else if (car.disabled && this.fallen.has(car.team)) return;
     const speed = Math.min(1.7, Math.abs(car.speed) / 260);
-    const angle = this.theme === 'retro' ? Math.round(car.angle / RETRO_ANGLE_STEP) * RETRO_ANGLE_STEP : car.angle;
+    const retroFrame = this.theme === 'retro' ? retroFrameIndex(car.angle) : null;
+    const angle = retroFrame === null ? car.angle : retroFrame * RETRO_ANGLE_STEP;
     ctx.save(); ctx.translate(car.pos.x, car.pos.y + drop); ctx.rotate(angle); ctx.scale(scale, scale); ctx.globalAlpha = alpha;
     ctx.fillStyle = '#00000070'; ctx.beginPath(); ctx.ellipse(1, 4, 15, 9, 0, 0, Math.PI * 2); ctx.fill();
     if (!car.disabled) {
@@ -218,7 +220,8 @@ export class NeonVehicles {
       ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.globalAlpha *= .65;
       ctx.beginPath(); ctx.ellipse(0, 0, 20, 13, 0, 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.drawImage(this.body(car.team), -32, -32, 64, 64);
+    if (retroFrame === null) ctx.drawImage(this.body(car.team), -32, -32, 64, 64);
+    else this.drawRetroBody(ctx, car.team, retroFrame, angle);
     if (car.stunUntil > serverNow) {
       ctx.strokeStyle = NEON.gold; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.moveTo(-5, -12); ctx.lineTo(0, -16); ctx.lineTo(3, -12); ctx.lineTo(8, -16); ctx.stroke();
@@ -228,5 +231,19 @@ export class NeonVehicles {
       ctx.save(); ctx.fillStyle = '#020611'; ctx.fillRect(car.pos.x - 15, car.pos.y + 16, 30, 3);
       ctx.fillStyle = car.hp > 30 ? NEON.mint : NEON.danger; ctx.fillRect(car.pos.x - 15, car.pos.y + 16, 30 * car.hp / 100, 3); ctx.restore();
     }
+  }
+
+  /** Extrait le cap choisi sans faire tourner l'image agrandie. */
+  private drawRetroBody(ctx: Ctx, team: Team, frame: number, angle: number): void {
+    let atlas = this.retroAtlases.get(team);
+    if (!atlas) {
+      atlas = paintRetroKartAtlas(team, TEAM_COLOR[team]);
+      this.retroAtlases.set(team, atlas);
+    }
+    const size = RETRO_KART_SIZE;
+    ctx.save();
+    ctx.rotate(-angle);
+    ctx.drawImage(atlas, frame % 4 * size, Math.floor(frame / 4) * size, size, size, -size / 2, -size / 2, size, size);
+    ctx.restore();
   }
 }

@@ -12,6 +12,7 @@ const viewLabel: Record<PilotView, string> = { map: 'Périphérique', cockpit: '
 const bonusLabel = { boost: 'Boost', slingshot: 'Lance-pierre', ink: 'Poulpe' } as const;
 
 export class PilotViewport {
+  steering = 0;
   readonly root = document.createElement('section');
   private readonly canvas = document.createElement('canvas');
   private readonly context = this.canvas.getContext('2d')!;
@@ -124,7 +125,7 @@ export class PilotViewport {
     this.interference.hidden = this.state.phase !== 'RACE' || (effects?.blurUntil ?? 0) <= now;
     const poses = this.reducedMotion.matches ? this.state.cars : this.frames.poses(now);
     this.canvas.hidden = this.mode !== 'map'
-      && this.scene.draw(this.state, poses, this.mode, this.team, now, this.reducedMotion.matches);
+      && this.scene.draw(this.state, poses, this.mode, this.team, now, this.reducedMotion.matches, this.steering);
     if (!this.canvas.hidden) this.drawMap(now, poses);
     this.updateStatus(now, false);
   };

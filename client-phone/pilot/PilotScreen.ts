@@ -211,6 +211,7 @@ export class PilotScreen {
     this.refreshControls(ready, racing);
     const manual = Number(this.rightHeld) - Number(this.leftHeld);
     const input = driveSample({ steer: this.leftHeld || this.rightHeld ? manual : sensor?.steer ?? 0, throttle: sensor?.throttle ?? 0 }, pedal, this.pedalHeld);
+    this.viewport.steering = driving ? input.steer : 0;
     const angle = ready ? Math.round(Math.sign(input.steer) * Math.abs(input.steer) ** (1 / WHEEL.steerExponent) * 58) : 0;
     if (angle !== this.wheelAngle) {
       this.wheelAngle = angle;

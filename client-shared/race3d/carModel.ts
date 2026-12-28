@@ -1,5 +1,5 @@
 /** Dessine une monoplace et son ombre à partir de pièces simples réutilisables. */
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CircleGeometry } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CircleGeometry, ConeGeometry } from 'three';
 import type { ThemeId } from '../../server/protocol/theme.js';
 import type { Team } from '../../server/types.js';
 import { CAR_COLORS } from '../raceMap/objects2d.js';
@@ -9,6 +9,7 @@ export class CarModel {
   readonly root = new Group();
   readonly body = new Group();
   private readonly paint;
+  private readonly boostTrail;
   private readonly tires: Group[] = [];
   private readonly designs: Record<ThemeId, Group> = {
     classic: new Group(), scrap: new Group(), neon: new Group(), toy: new Group(), mayhem: new Group(), retro: new Group(),
@@ -26,7 +27,11 @@ export class CarModel {
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = .36;
     shadow.scale.set(24, 14, 1);
-    this.root.add(shadow, this.body);
+    this.boostTrail = new Mesh(new ConeGeometry(7, 48, 5),
+      new MeshBasicMaterial({ color: this.color, transparent: true, opacity: .43, depthWrite: false }));
+    this.boostTrail.rotation.z = Math.PI / 2;
+    this.boostTrail.visible = false;
+    this.root.add(shadow, this.boostTrail, this.body);
     const classic = this.designs.classic;
     this.body.add(...Object.values(this.designs));
     const part = (x: number, y: number, z: number, sx: number, sy: number, sz: number, material = this.paint) => {
@@ -101,8 +106,14 @@ export class CarModel {
     }
   }
 
-  animate(speed: number, disabled: boolean, delta: number): void {
+  animate(speed: number, disabled: boolean, delta: number, boosted: boolean, now: number): void {
     this.paint.color.set(disabled ? 0xa4a8a4 : this.color);
     for (const axle of this.tires) axle.rotation.z -= speed * delta / 5;
+    this.boostTrail.visible = boosted && !disabled;
+    if (this.boostTrail.visible) {
+      const length = .85 + .15 * Math.sin(now / 42);
+      this.boostTrail.scale.y = length;
+      this.boostTrail.position.set(-15 - 24 * length, 4, 0);
+    }
   }
 }

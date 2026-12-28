@@ -1,5 +1,7 @@
 /** Calcule le cadrage des caméras de course à partir des poses serveur. */
-import type { Vec2 } from '../../server/types.js';
+import type { TrackGeometry, Vec2 } from '../../server/types.js';
+import { nearestOnTrack, trackTangent } from '../../server/geometry.js';
+import { shorterAngle } from '../raceMap/raceFrames.js';
 
 export type CameraMode = 'cockpit' | 'chase' | 'overview';
 export const COCKPIT_FOG = { near: 155, far: 395, clip: 415 } as const;
@@ -22,6 +24,17 @@ export function shotFor(mode: CameraMode, pos: Vec2, angle: number, bounds: { ce
 
 /** Suit le cap sans sauter lorsque la voiture franchit la coupure de ±π. */
 export function followHeading(current: number, target: number, smoothing: number): number {
-  const delta = target - current;
-  return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * smoothing;
+  return current + shorterAngle(current, target) * smoothing;
+}
+
+/** Anticipe la branche devant la voiture en limitant le décalage entre le kart et la caméra. */
+export function chaseHeading(track: TrackGeometry, pos: Vec2, heading: number): number {
+  const ahead = { x: pos.x + Math.cos(heading) * 55, y: pos.y + Math.sin(heading) * 55 };
+  const near = nearestOnTrack(ahead, track);
+  if (near.distance > 90) return heading;
+  const axis = trackTangent(track, near.index);
+  let turn = shorterAngle(heading, Math.atan2(axis.y, axis.x));
+  if (Math.cos(turn) < 0) turn -= Math.sign(turn) * Math.PI;
+  const limit = Math.PI / 18;
+  return heading + Math.max(-limit, Math.min(limit, turn * .35));
 }

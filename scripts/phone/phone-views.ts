@@ -1,6 +1,6 @@
 /** Vérifie le cadrage de la carte, l'interpolation et l'invalidation du cache de piste. */
 import assert from 'node:assert/strict';
-import { COCKPIT_FOG, followHeading, shotFor } from '../../client-shared/race3d/cameras.js';
+import { chaseHeading, COCKPIT_FOG, followHeading, shotFor } from '../../client-shared/race3d/cameras.js';
 import { toScreen, toWorld } from '../../client-shared/raceMap/camera2d.js';
 import { TrackLayer } from '../../client-shared/raceMap/TrackLayer.js';
 import { interpolateCar } from '../../client-shared/raceMap/raceFrames.js';
@@ -52,6 +52,10 @@ const chase = shotFor('chase', car.pos, 0, bounds);
 assert.deepEqual(chase.eye, [car.pos.x - 90, 60, car.pos.y]);
 assert.ok(followHeading(Math.PI - .1, -Math.PI + .1, .12) > Math.PI - .1);
 assert.equal(followHeading(0, 1, .12), .12);
+const current = state.track.centerline[10];
+for (const angle of [0, Math.PI / 2, -Math.PI / 2, Math.PI]) {
+  assert.ok(Math.abs(chaseHeading(state.track, current, angle) - angle) <= Math.PI / 18 + 1e-10);
+}
 assert.deepEqual(shotFor('overview', car.pos, 0, bounds).target, [960, 0, 540]);
 console.log('✓ Caméras 3D : cockpit, visibilité limitée, poursuite et vue globale');
 
