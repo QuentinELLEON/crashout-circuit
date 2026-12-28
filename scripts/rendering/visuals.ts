@@ -453,10 +453,12 @@ test('switching themes preserves race data, reuses each deck and clears incompat
   assert.equal(renderer.stats.trackBuilds, 2, 'the previous theme is retained, including its cached road');
   assert.equal(JSON.stringify(state), before);
 });
-/** Vérifie les deux seules entrées publiques et l’activation explicite des outils de développement. */
-test('the public lobby has only the tutorial and race; test tools require the host opt-in',()=>{
+/** Vérifie le menu public et l'activation explicite des outils et de l'ancien tutoriel. */
+test('the public lobby offers scenarios and race modes; the old tutorial is opt-in',()=>{
  const {view,state,renderer}=scene();state.phase='LOBBY';state.developerTools=false;recordedText=[];renderer.render(view);
- assert.ok(recordedText.includes('TUTORIEL'));assert.ok(recordedText.includes('COURSE'));assert.ok(!recordedText.some(/* Détecte un intitulé de développement qui ne doit pas apparaître dans le menu public. */ t=>/ESSAI|CLAVIER|TEST TANGIBLES/.test(t)));
+ assert.ok(recordedText.includes('SCÉNARIOS'));assert.ok(recordedText.includes('COURSE'));assert.ok(recordedText.includes('VS CPU'));
+ assert.ok(!recordedText.includes('TUTORIEL'));assert.ok(!recordedText.some(t=>/ESSAI|CLAVIER|TEST TANGIBLES/.test(t)));
+ state.tutorialButton=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('TUTORIEL'));
  state.developerTools=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('CLAVIER'));assert.ok(!recordedText.includes('ESSAI OBJETS'));assert.ok(!recordedText.includes('MANETTE WII'));recordedText=null;
 });
 /** Vérifie que l’écran de préparation ne montre un QR individuel que pour les postes joués hors de la table. */
