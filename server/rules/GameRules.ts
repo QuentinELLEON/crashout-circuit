@@ -197,7 +197,7 @@ export class GameRules {
   /** Construit la pose inactive de l’objet à sa place dans la réserve neutre. */
   parkedTangible(id:number): Tangible { return tangiblesRules.parkedTangible(this, id); }
   /** Retire l’ancien effet de l’objet et crée une autorisation unique pour ses prochains contacts. */
-  prepareTangiblePlacement(id: number): void { tangiblesRules.prepareTangiblePlacement(this, id); }
+  prepareTangiblePlacement(id: number, seat?: SeatId): void { tangiblesRules.prepareTangiblePlacement(this, id, seat); }
   /** Supprime l’annonce de pose sans modifier les objets déjà présents. */
   cancelTangiblePlacement(): void { tangiblesRules.cancelTangiblePlacement(this); }
   /** Annule une annonce périmée ou devenue incompatible avec la phase de jeu. */

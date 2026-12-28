@@ -143,7 +143,7 @@ export class GameServer {
       return;
     }
     if ([...this.clients].some(c => c.role === client.role)) return;
-    this.rules.cancelTangiblePlacement();
+    if (client.role === 'table' || !this.state.tangiblePlacement?.seat) this.rules.cancelTangiblePlacement();
     if (client.role !== 'table') return;
     releaseTableSteering(this.rules);
     this.state.wiimotes = { A: null, B: null };

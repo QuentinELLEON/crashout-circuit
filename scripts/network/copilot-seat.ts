@@ -35,21 +35,19 @@ async function collect(player: Player, team: Team, kind: ItemKind): Promise<void
   assert.equal(player.messages.slice(since).filter(msg => msg.type === 'Feedback' && msg.kind === 'pickup').length, 1);
 }
 
-/** Vérifie l'annonce depuis Oz et la confirmation par le rôle table. */
-async function checkPlacement(table: Player, oz: Player, pilot: Player, copilot: Player): Promise<void> {
+/** Vérifie l'annonce depuis le téléphone et la confirmation par le rôle table. */
+async function checkPlacement(table: Player, pilot: Player, copilot: Player, other: Player): Promise<void> {
   pilot.send({ type: 'TangiblePrepare', id: 1 });
   await pilot.flush();
   assert.equal(state.tangiblePlacement, null);
   copilot.send({ type: 'TangiblePrepare', id: 1 });
   await copilot.flush();
-  assert.equal(state.tangiblePlacement, null, 'le copilote ne peut pas annoncer une pose depuis le téléphone');
-  oz.send({ type: 'TangiblePrepare', id: 1 });
-  await oz.flush();
-  const pending = game.getState().tangiblePlacement!;
-  assert.equal(pending.id, 1);
+  const pending = state.tangiblePlacement!;
+  assert.deepEqual([pending.id, pending.seat], [1, 'A-copilot']);
   const contacts = { type: 'TangibleTouchPlaced', id: 1, a: { x: 900, y: 530 }, b: { x: 900, y: 610 }, token: pending.token };
-  copilot.send({ type: 'TangiblePrepare', id: 2 });
-  copilot.send({ type: 'TangiblePlacementCancel' });
+  other.send({ type: 'TangiblePrepare', id: 2 });
+  other.send({ type: 'TangiblePlacementCancel' });
+  await other.flush();
   copilot.send({ type: 'TangibleRemoved', id: 1 });
   copilot.send({ type: 'TangibleRemoved', id: '1' });
   copilot.send(contacts);
@@ -107,7 +105,7 @@ try {
   }
   game.rules.startRace(undefined, false);
   game.rules.setTangiblePlacementMode('touch');
-  await checkPlacement(table, oz, pilot, copilot);
+  await checkPlacement(table, pilot, copilot, other);
   await checkStockAndRepair(pilot, copilot, other);
 
   copilot.send({ type: 'TangibleControl', id: 1, action: 'deactivate' });
@@ -119,10 +117,15 @@ try {
   copilot.send({ type: 'TangibleRemoved', id: 1 });
   await copilot.flush();
   assert.equal(state.tangibles[1].status, 'parked');
-  oz.send({ type: 'TangiblePrepare', id: 2 });
-  await oz.flush();
+  copilot.send({ type: 'TangiblePrepare', id: 2 });
+  await copilot.flush();
   assert.equal(game.getState().tangiblePlacement?.id, 2);
   game.rules.tickTangiblePlacement(game.getState().tangiblePlacement!.expiresAt);
+  assert.equal(state.tangiblePlacement, null);
+
+  copilot.send({ type: 'TangiblePrepare', id: 2 });
+  copilot.send({ type: 'TangiblePlacementCancel' });
+  await copilot.flush();
   assert.equal(state.tangiblePlacement, null);
 
   oz.send({ type: 'TangiblePrepare', id: 3 });
@@ -133,11 +136,13 @@ try {
   assert.equal(state.tangiblePlacement, null);
 
   copilot.send({ type: 'PadHold', on: true });
+  copilot.send({ type: 'TangiblePrepare', id: 2 });
   await copilot.flush();
   assert.equal(state.repairPads['A-copilot'].held, true);
   copilot.ws.terminate();
   await until(() => state.seats['A-copilot'].connected ? undefined : true, 'Déconnexion du copilote manquante');
   assert.equal(state.repairPads['A-copilot'].held, false);
+  assert.equal(state.tangiblePlacement, null);
   console.log('✓ Copilote : ramassage, armement, réparation par place, pose sur la table et console Oz');
 } finally {
   await fixture.close();

@@ -86,7 +86,7 @@ export class CopilotScreen {
     this.progress.className = 'copilot-repair-progress';
     this.progress.max = 1;
     this.progress.setAttribute('aria-label', 'Progression de la réparation');
-    this.tangibles = new TangibleCards(session, this.action);
+    this.tangibles = new TangibleCards(session, seat, this.action);
     const buttons = document.createElement('div');
     buttons.className = 'copilot-controls';
     buttons.append(labeledControl(this.power, 'Bonus'), labeledControl(this.repair.button, 'Réparer'));
@@ -138,6 +138,7 @@ export class CopilotScreen {
     const item = car.heldItem ? ITEM_LABEL[car.heldItem] : 'Réserve vide';
     const stock = car.itemArmed ? `${item} armé` : car.heldItem ? `${item} en stock` : item;
     const detail = state.phase === 'PAUSED' ? 'Partie en pause.'
+      : state.tangiblePlacement?.seat === this.seat ? 'Posez l’objet sur la table avec deux doigts.'
       : state.tangiblePlacement ? 'Pose en cours.'
       : inkReady ? 'POWER éclabousse d’encre le pilote adverse.'
       : car.itemArmed ? this.armedHint(state, car)
