@@ -15,7 +15,7 @@ Cette section résume tout ce qui a été décidé, construit et dit en conversa
 
 ### A. Équipe, dépôt et façon de travailler
 
-- Dépôt GitHub : `P13R04/crashout-circuit`. Branche de référence : `main` (la PR #50 `feat/preparation-tests-utilisateurs` y est fusionnée ; la mention contraire du README sur « main ne contient pas encore… » est périmée).
+- Dépôt de travail et branche de référence : `QuentinELLEON/crashout-circuit`, `main`. Le dépôt `P13R04/crashout-circuit` reste le dépôt d’origine.
 - Contributeurs (identités git) : **P13R04** (Pierre Constantin : thèmes, rendu, intégration, audio, tutoriel final, préparation des tests), **QuentinEllPerso** / QuentinELLEON (l'utilisateur de ces conversations : issues #2, #3, #4, #32, #37, #38, #39, #40, tutoriel serveur, CI, docs de test, évaluation), **ba-giacchero** (Baptiste : postes, boost, animations des tangibles, création de circuit, chute), **Marc** / WhiteTiger2309 (contrôles, mode pédale, console Oz).
 - Convention de travail de Quentin : **une branche par issue, nommée comme l'issue** (ex. `32-tutoriel-guide-...`), `add` + `commit` + `push` sous son identité, **sans mention de Claude** dans les commits ni les PR ; lancer `tsc`, les tests d'acceptation et de gestes (idéalement `npm run check`) avant chaque push ; pas de PR avant d'avoir testé sur la table. Commits en français.
 - `AGENTS.md` : ne jamais modifier `prototypes/piste-vivante` (historique de recherche) ; toute nouvelle application se crée à côté. Taille des fichiers : cible 300 lignes, plafond 500, contrôlé par `npm run check:sizes` (section L).
@@ -43,18 +43,18 @@ Cette section résume tout ce qui a été décidé, construit et dit en conversa
 
 | Sujet | Historique (plus bas) | **Actuel** |
 |---|---|---|
-| Pilote | Smartphone / QR code, bouton UseItem | **Sur la table** : bande gauche/droite, vie, réparation ; AUTO (défaut) ou PÉDALE réglé par équipe dans Paramètres. Aucun contrôle mobile implémenté (T-02 sans objet) |
+| Pilote | Smartphone / QR code, bouton UseItem | Par poste : Table, Téléphone ou Manette Wii. Téléphone : direction tactile ou gyroscope, trois caméras, vie et réparation. |
 | Objets ramassés | Armés par le pilote, 5 s | **POWER du copilote propriétaire**, aucune expiration (`armWindowS` = 0), un seul stock armé sur la table, geste neutre et volable |
 | Fantôme / Destruction (C-03, C-04) | Boutons copilote | **Retirés de l'interface** ; règles conservées dans le moteur à titre de référence |
 | Tangibles (§8.2, C-05) | 4 poteaux, 2 par équipe, IDs 1–4 | **3 objets neutres LEGO** : 1 mur 10×4, 2 piliers 4×4 ; sans recharge ; dépôt neutre à droite entre les copilotes ; arc jusqu'à 350 px ; échelle via `tableDiagonalInches` (55) |
-| Console Oz | Secours (obstacle, boost, panne), journal | **Placement/rotation/activation/retrait des tangibles uniquement**, pose tactile à deux doigts, accès direct `/oz` **sans code**, mobile/portrait, journal `/api/oz-log`. Le magicien ne lance pas la partie, n'arme aucun bonus |
+| Console Oz | Secours (obstacle, boost, panne), journal | En évaluation avec `CRASHOUT_OZ=1`, les opérateurs disposent du lien privé `/oz`. En course normale, le copilote annonce les objets depuis son téléphone et les pose sur la table. |
 | Pierre | −100 puis −50 | **−50 PV + étourdissement 1,5 s** (équilibrage #39 : 2 pierres = voiture hors d'usage) ; touche toute voiture dans la zone, tireur compris |
 | Fin de course | 3 tours ou 300 s | 3 tours par défaut (réglable 1–99), chrono **désactivé** (`sessionMaxSeconds` = 0) |
 | Réparation | 2 s à deux pads | + **3 feux rouges (3 s)** au point de reprise avant le vert ; pause/physique/dégâts respectent ce délai |
 | Création de circuit | Ancres P1 puis P2, cyan puis rose | + dessin dans les deux sens, **révélation 1,8 s puis roulette du damier** (décélération 3,4 s, fixation 0,45 s), départ tiré parmi les portions peu courbées ; **4 ramassables à positions aléatoires** à chaque circuit humain |
-| Thèmes | Néon seul | 5 thèmes (Néon, Ferraille, Toy Circuit, F1 Classic, Mayhem) ; **la séance impose Grand Prix** (Ferraille jusqu'au 18 nov. 2026) et cache le choix |
+| Thèmes | Néon seul | Six thèmes, dont Rétro 64. La table choisit l’ambiance globale et les vues 3D reprennent ce choix. |
 | Paramètres | — | Engrenage à gauche entre les pilotes : plein écran, Facile/Moyen/Difficile (50/75/100 %), tours, chrono, audio, Accueil. Les outils PC exigent `CRASHOUT_DEV_TOOLS=1` côté serveur |
-| Modes | TABLE/PC | TABLE, PC (dev), **TUTORIEL** (à quatre, circuit prédéfini, sans dégâts), **TEST TANGIBLES** (pilotes automatiques, dev) ; tous passent par `startRace()` |
+| Modes | TABLE/PC | Course, scénarios guidés et VS CPU. Le bouton de l’ancien tutoriel est facultatif. Les outils de développement donnent accès au mode PC. |
 | Table | iiyama 65" 4K | Les LEGO sont calibrés pour une **dalle 55"** (`tableDiagonalInches`) ; `docs/seuils-tactiles.md` raisonne en 65" (0,75 mm/px). **À aligner avec la dalle réellement utilisée** |
 
 Phases serveur : `LOBBY → SETUP → MAP → READY → RACE ⇄ PAUSED → RESULT` (`SETUP` : choix de l’appareil par poste, table / téléphone / manette Wii, QR individuels ; le mode clavier de développement, le tutoriel et l’essai solo l’ignorent). Pilote téléphone : direction tactile par défaut, gyroscope optionnel ; pilote manette Wii : manette ouverte par la table (WebHID), numéro par ordre de connexion, `state.wiimotes`. Boucle physique 60 Hz, diffusion 30 Hz, repère logique 1920×1080.
