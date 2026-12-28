@@ -7,7 +7,7 @@ import { isThemeId, type ThemeId } from '../../server/protocol/theme.js';
 import type { Team, TrackGeometry, Vec2 } from '../../server/types.js';
 import type { CarPose } from '../raceMap/objects2d.js';
 import { CarModel } from './carModel.js';
-import { COCKPIT_FOG, followHeading, shotFor, type CameraMode, type CameraShot } from './cameras.js';
+import { chaseHeading, COCKPIT_FOG, followHeading, shotFor, type CameraMode, type CameraShot } from './cameras.js';
 import { roadPaint, skyPaint, stipple } from './paint.js';
 import { LOOKS } from './looks.js';
 import { ThemeStage } from './ambience/ThemeStage.js';
@@ -16,6 +16,9 @@ import { Venue } from './venue/Venue.js';
 import { RaceObjects } from './RaceObjects.js';
 import { RoadMesh } from './RoadMesh.js';
 import { RETRO_PHONE_SIZE } from '../raceMap/retroPalette.js';
+import { shorterAngle } from '../raceMap/raceFrames.js';
+
+const CHASE_LAYER = 1;
 
 export class RaceScene {
   private readonly renderer: WebGLRenderer;
@@ -47,6 +50,7 @@ export class RaceScene {
   private elapsed = 0;
   private previousMode: CameraMode | null = null;
   private previousTeam: Team | null = null;
+  private foreground: Team | null = null;
   private heading = 0;
   private lastStateTrack: TrackGeometry | null = null;
   private lastTrack: TrackGeometry['baseCenterline'] | null = null;
@@ -55,7 +59,10 @@ export class RaceScene {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly pixelRetro = false) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'low-power' });
     this.scene.background = this.clearSky;
-    this.scene.add(new AmbientLight(0xdce9ff, 1.65));
+    const ambient = new AmbientLight(0xdce9ff, 1.65);
+    ambient.layers.enable(CHASE_LAYER);
+    this.sun.layers.enable(CHASE_LAYER);
+    this.scene.add(ambient);
     this.sun.position.set(-300, 440, 260);
     this.scene.add(this.sun, this.camera, this.road.group, this.venue.root, this.stage.root, this.objects.root, this.car.A.root, this.car.B.root);
     const texture = stipple(LOOKS.classic.ground, true);
@@ -68,7 +75,8 @@ export class RaceScene {
     this.camera.add(this.nose);
   }
 
-  draw(state: RaceViewState, poses: Record<Team, CarPose>, mode: CameraMode | CameraShot, team: Team, now: number, reduced: boolean): boolean {
+  draw(state: RaceViewState, poses: Record<Team, CarPose>, mode: CameraMode | CameraShot, team: Team,
+    now: number, reduced: boolean, steering?: number): boolean {
     const theme = isThemeId(state.theme) ? state.theme : 'scrap';
     if (!state.track || !this.resize(this.pixelRetro && theme === 'retro')) return false;
     const delta = this.profile();
@@ -78,7 +86,7 @@ export class RaceScene {
     this.scene.fog = cockpit ? this.cockpitFog : null;
     this.scene.background = cockpit ? this.sky : this.clearSky;
     this.clearSky.set(look.sky);
-    const shot = this.cameraShot(mode, poses[team], team, reduced);
+    const shot = this.cameraShot(mode, poses[team], team, reduced, state.track);
     this.camera.position.set(...shot.eye);
     this.camera.up.set(0, shot.top ? 0 : 1, shot.top ? -1 : 0);
     this.camera.lookAt(...shot.target);
@@ -91,13 +99,18 @@ export class RaceScene {
     }
     this.nose.visible = cockpit;
     this.nosePaint.color.set(team === 'A' ? 0x457f89 : 0x9b4f68);
-    this.updateCars(state, poses, cockpit ? team : null, reduced || state.phase !== 'RACE' ? 0 : delta);
+    this.setForeground(mode === 'chase' ? team : null);
+    this.updateCars(state, poses, cockpit ? team : null, now, reduced || this.slow, delta, steering);
     this.objects.update(state, now, reduced || this.slow);
+    this.stage.setQuality(this.slow, poses[team].pos);
     this.venue.animate(now, reduced || this.slow);
     this.stage.animate(now, reduced || this.slow);
     const pulse = this.roadMaterials.energy.map;
     if (pulse) pulse.offset.x = reduced || this.slow ? 0 : (now / 1450) % 1;
+    const roadPattern = this.theme === 'retro' ? this.roadMaterials.road.map : null;
+    if (roadPattern) roadPattern.offset.x = reduced || this.slow ? 0 : (Math.floor(now / 90) % 3 - 1) / 128;
     this.renderer.render(this.scene, this.camera);
+    if (this.foreground) this.renderChaseCar();
     return true;
   }
 
@@ -115,7 +128,7 @@ export class RaceScene {
   }
 
   /** Les caméras embarquées lissent le cap, la caméra libre fournit sa propre pose. */
-  private cameraShot(mode: CameraMode | CameraShot, pose: CarPose, team: Team, reduced: boolean): CameraShot {
+  private cameraShot(mode: CameraMode | CameraShot, pose: CarPose, team: Team, reduced: boolean, track: TrackGeometry): CameraShot {
     if (typeof mode !== 'string') {
       this.previousMode = null;
       return mode;
@@ -124,7 +137,32 @@ export class RaceScene {
     this.heading = followHeading(this.heading, pose.angle, mode === 'cockpit' ? .5 : .12);
     this.previousMode = mode;
     this.previousTeam = team;
-    return shotFor(mode, pose.pos, this.heading, this.bounds);
+    const aim = mode === 'chase' && !reduced ? chaseHeading(track, pose.pos, this.heading) : this.heading;
+    return shotFor(mode, pose.pos, aim, this.bounds);
+  }
+
+  /** Place la carrosserie suivie seule dans une couche de premier plan. */
+  private setForeground(team: Team | null): void {
+    if (team === this.foreground) return;
+    if (this.foreground) this.car[this.foreground].body.traverse(part => part.layers.set(0));
+    if (team) this.car[team].body.traverse(part => part.layers.set(CHASE_LAYER));
+    this.foreground = team;
+  }
+
+  /** Dessine la voiture suivie sur l'image du circuit tout en conservant la profondeur de sa carrosserie. */
+  private renderChaseCar(): void {
+    const background = this.scene.background;
+    this.camera.layers.set(CHASE_LAYER);
+    this.scene.background = null;
+    this.renderer.autoClear = false;
+    try {
+      this.renderer.clearDepth();
+      this.renderer.render(this.scene, this.camera);
+    } finally {
+      this.renderer.autoClear = true;
+      this.scene.background = background;
+      this.camera.layers.set(0);
+    }
   }
 
   dispose(): void {
@@ -159,16 +197,19 @@ export class RaceScene {
     part(5.4, .17, .65, 0, -3.97, -8.65, trim);
   }
 
-  private updateCars(state: RaceViewState, poses: Record<Team, CarPose>, hidden: Team | null, delta: number): void {
+  private updateCars(state: RaceViewState, poses: Record<Team, CarPose>, hidden: Team | null,
+    now: number, reduced: boolean, delta: number, steering?: number): void {
     for (const team of ['A', 'B'] as const) {
       const model = this.car[team], pose = poses[team], car = state.cars[team];
       model.root.visible = team !== hidden && (team === 'A' || !state.soloTest);
       model.root.position.set(pose.pos.x, 0, pose.pos.y);
       model.root.rotation.y = -pose.angle;
-      const lag = pose.angle - this.heading;
-      model.body.rotation.x = delta && this.previousMode === 'chase' && this.previousTeam === team && !car.disabled
-        ? Math.max(-Math.PI / 22.5, Math.min(Math.PI / 22.5, Math.atan2(Math.sin(lag), Math.cos(lag)))) : 0;
-      if (model.root.visible) model.animate(car.speed, car.disabled, delta);
+      const rolling = !reduced && this.foreground === team && !car.disabled;
+      const curve = steering ?? Math.max(-1, Math.min(1, shorterAngle(this.heading, pose.angle) / .16));
+      const lean = this.theme === 'retro' ? Math.round(curve * 2) / 2 : curve;
+      model.body.rotation.x = rolling ? lean * Math.PI / 22.5 : 0;
+      const animated = !reduced && state.phase === 'RACE';
+      if (model.root.visible) model.animate(car.speed, car.disabled, animated ? delta : 0, animated && car.boostUntil > now, now);
     }
   }
 

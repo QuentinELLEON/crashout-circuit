@@ -20,12 +20,13 @@ export class SceneSlot {
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
   }
 
-  draw(state: RaceViewState, poses: Record<Team, CarPose>, mode: CameraMode | CameraShot, team: Team, now: number, reduced: boolean): boolean {
+  draw(state: RaceViewState, poses: Record<Team, CarPose>, mode: CameraMode | CameraShot,
+    team: Team, now: number, reduced: boolean, steering?: number): boolean {
     if (this.failed) return false;
     if (this.scene) {
       this.canvas.hidden = false;
       try {
-        return this.scene.draw(state, poses, mode, team, now, reduced);
+        return this.scene.draw(state, poses, mode, team, now, reduced, steering);
       } catch (error) {
         this.fail('render', error);
         return false;

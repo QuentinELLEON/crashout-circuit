@@ -26,7 +26,7 @@
     "test:scenarios": "tsx scripts/network/scenarios.ts",
     "test:gestures": "tsx scripts/gestures/gestures.ts",
     "test:network": "tsx scripts/network/network-acceptance.ts",
-    "test:visuals": "tsx scripts/rendering/visuals.ts",
+    "test:visuals": "tsx scripts/rendering/visuals.ts && tsx scripts/rendering/retro.ts",
     "test:tangibles": "tsx scripts/rendering/test-tangible-anims.ts",
     "test:autopilot": "tsx scripts/game/autopilot.ts",
     "test:reservations": "tsx scripts/gestures/gesture-reservations.ts",
