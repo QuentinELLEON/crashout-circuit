@@ -46,7 +46,7 @@ export function startRenderLoop(app: TableApp): void {
     ctx.scale(dpr, dpr);
     const renderStart = performance.now();
     renderer.render(view);
-    drawEmotes(ctx, view, now);
+    drawEmotes(ctx, view);
     tableAudio.update(view,now);
     renderSamples.push(performance.now() - renderStart);
     if (renderSamples.length > 120) renderSamples.shift();

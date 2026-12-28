@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { setTimeout as wait } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 import type { RaceViewState } from '../../server/protocol/raceView.js';
+import { DEFAULT_EMOTE_LIMITS } from '../../server/net/spectator/spectatorEmotes.js';
 
 const server = spawn(process.execPath, ['dist/server/index.js'], { env: {
   ...process.env, PORT: '0', CRASHOUT_SPECTATOR_PORT: '0', CRASHOUT_SOLO_TEST: '1', CRASHOUT_SPECTATORS: undefined, CRASHOUT_LOCAL_NETWORK: undefined,
@@ -159,6 +160,9 @@ try {
   assert.deepEqual(tableEmote, pilotEmote);
   while (!observed) assert.equal((await a.next()).done, false);
   assert.deepEqual(observed, pilotEmote);
+  const burst = await Promise.all(Array.from({ length: DEFAULT_EMOTE_LIMITS.perSpectatorBurst },
+    () => post({ viewer, emote: 'clap', target: 'A' })));
+  assert.equal(burst.filter(response => response.status === 429).length, 1);
   send(pilot, { type: 'StartSolo' });
   const [race, grandPrixRace] = await Promise.all([frame(a, 'RACE'), frame(b, 'RACE')]);
   assert.equal(grandPrixRace.theme, race.theme);
