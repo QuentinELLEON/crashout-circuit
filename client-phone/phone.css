@@ -112,7 +112,10 @@ body:has(.pilot-screen) #notice {
 .pilot-screen .pilot-hud progress { height: 4px; width: 100%; }
 .pilot-camera { position: absolute; top: var(--hud-top); right: calc(var(--hud-right) + 6.3rem); display: grid; gap: .3rem; justify-items: end; }
 .pilot-camera .view-controls { justify-content: flex-end; }
+.pilot-camera button { min-height: 48px; }
 .pilot-race-status { position: absolute; bottom: calc(var(--hud-bottom) + 51px); width: 100%; text-align: center; }
+.pilot-viewport.pilot-inked { background: #171228; }
+.pilot-inked .pilot-race-status { z-index: 41; }
 .pilot-actions { position: absolute; z-index: 5; top: var(--hud-top); right: var(--hud-right); display: flex; gap: 6px; }
 .menu-link { color: var(--accent); padding: .65rem; min-height: 44px; }
 .pilot-instructions h1 { margin: 0 0 .35rem; letter-spacing: -.035em; }
