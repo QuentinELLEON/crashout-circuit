@@ -6,6 +6,7 @@
 import type { TrackGeometry } from '../../../server/types.js';
 import { racingGrid } from '../RaceGrid.js';
 import { pixelWash } from './RetroPixels.js';
+import { RETRO } from '../../../client-shared/raceMap/retroPalette.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -30,7 +31,7 @@ function lane(surface: Ctx, track: TrackGeometry, ratio: number): void {
 
 /** Peint le bitume sur sa couche de masque pour que les détails ne dépassent jamais de la chaussée. */
 function asphalt(surface: Ctx, track: TrackGeometry, band: Band): void {
-  band(surface, '#7d7f8c', 0);
+  band(surface, RETRO.asphalt, 0);
   surface.globalCompositeOperation = 'source-atop';
   pixelWash(surface, 'asphalt', 4, ASPHALT);
   surface.lineJoin = 'round';
@@ -57,8 +58,8 @@ function curbs(ctx: Ctx, edges: Path2D[]): void {
   for (const edge of edges) {
     ctx.setLineDash([]);
     ctx.strokeStyle = '#3b2a2c'; ctx.lineWidth = 17; ctx.stroke(edge);
-    ctx.strokeStyle = '#fff8ea'; ctx.lineWidth = 13; ctx.stroke(edge);
-    ctx.strokeStyle = '#e8262b'; ctx.setLineDash([22, 22]); ctx.stroke(edge); ctx.setLineDash([]);
+    ctx.strokeStyle = RETRO.white; ctx.lineWidth = 13; ctx.stroke(edge);
+    ctx.strokeStyle = RETRO.curb; ctx.setLineDash([22, 22]); ctx.stroke(edge); ctx.setLineDash([]);
     ctx.strokeStyle = '#ffffff4d'; ctx.lineWidth = 2.5; ctx.stroke(edge);
   }
 }
@@ -67,7 +68,7 @@ function curbs(ctx: Ctx, edges: Path2D[]): void {
 export function paintRetroRoad(ctx: Ctx, surface: Ctx, track: TrackGeometry, edges: Path2D[], band: Band): void {
   ctx.save(); ctx.translate(3, 8); band(ctx, '#11331c66', 30); ctx.restore();
   band(ctx, '#8a5a2e', 26);
-  band(ctx, '#d9a858', 20);
+  band(ctx, RETRO.verge, 20);
   asphalt(surface, track, band);
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(surface.canvas, 0, 0); ctx.restore();
   curbs(ctx, edges);

@@ -43,8 +43,9 @@ function drawBadge(ctx: Ctx, x: number, y: number, rot: number, symbol: string, 
 }
 
 /** Met à jour et dessine toutes les émotes encore actives sur la table. */
-export function drawEmotes(ctx: Ctx, view: View, nowMs = performance.now()): void {
+export function drawEmotes(ctx: Ctx, view: View): void {
   if (!view.emotes.length) return;
+  const nowMs = view.visualTime;
   view.emotes = view.emotes.filter(item => nowMs - item.start < item.dur);
   const state = view.state;
   const onTrack = !!state && ['READY', 'RACE', 'PAUSED'].includes(state.phase);

@@ -1,10 +1,22 @@
-/** Répartit le décor 3D Rétro 64 : arbres, montgolfières, collines, personnages et arbitre du départ. */
-import { ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
-import type { BufferGeometry } from 'three';
+/** Répartit le décor 3D Rétro 64 : arbres, panneaux, gradins, montgolfières et collines. */
+import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
+import type { BufferGeometry, ColorRepresentation } from 'three';
 import type { Plot } from '../venue/layout.js';
 import type { Prop } from '../ambience/props.js';
-import type { TrackGeometry } from '../../../server/types.js';
-import { castle, flat, grumpBlock, pipes, put, referee, sign } from './retroCharacters.js';
+import { RETRO } from '../../raceMap/retroPalette.js';
+
+/** Crée un matériau opaque à facettes. */
+function flat(color: ColorRepresentation): MeshLambertMaterial {
+  return new MeshLambertMaterial({ color, flatShading: true });
+}
+
+/** Ajoute une forme au décor à la position voulue. */
+function put(root: Group, shape: BufferGeometry, material: MeshLambertMaterial, x: number, y: number, z: number): Mesh {
+  const mesh = new Mesh(shape, material);
+  mesh.position.set(x, y, z);
+  root.add(mesh);
+  return mesh;
+}
 
 /** Plante un bosquet de trois arbres boules de tailles différentes. */
 function grove(index: number): Prop {
@@ -36,22 +48,35 @@ function balloon(): Prop {
   return { root, animate: time => { floating.position.y = Math.sin(time / 1400) * 7; floating.rotation.y = time / 9000; } };
 }
 
-/** Alterne panneaux, créatures et paysages autour de la piste ; le grand espace reçoit le château. */
+/** Alterne panneaux et paysages autour de la piste. Le grand espace reçoit des gradins. */
 export function retroProp(kind: Plot['kind'], index: number): Prop {
-  if (kind === 'landmark') return castle();
-  const spot = index % 6;
-  if (spot === 1 || spot === 4) return sign(Math.floor(index / 3));
-  if (spot === 2) return pipes();
-  if (spot === 5) return grumpBlock();
-  return index % 12 === 3 ? balloon() : grove(index);
+  if (kind === 'landmark') return bleachers();
+  if (index % 4 === 1) return sign();
+  return index % 4 === 3 ? balloon() : grove(index);
 }
 
-/** Place l’arbitre à côté de la ligne de départ ; sa fausse emprise négative l’empêche d’être masqué. */
-export function retroReferee(track: TrackGeometry): { plot: Plot; prop: Prop } {
-  const { pos, normal } = track.startLine;
-  const reach = Math.max(...track.widths) / 2 + 55;
-  const x = pos.x + normal.x * reach, y = pos.y + normal.y * reach;
-  return { plot: { x, y, angle: 0, radius: -9999, kind: 'small' }, prop: referee(x, y) };
+/** Dresse un panneau à damier sur deux pieds. */
+function sign(): Prop {
+  const root = new Group(), wood = flat(RETRO.timber);
+  for (const x of [-18, 18]) put(root, new BoxGeometry(5, 28, 4), wood, x, 14, 0);
+  const paints = [flat(RETRO.white), flat(RETRO.ink)];
+  const cell = new BoxGeometry(9, 9, 3);
+  for (let x = 0; x < 6; x++) for (let y = 0; y < 3; y++) {
+    put(root, cell, paints[(x + y) % 2], (x - 2.5) * 9, 31 + y * 9, 0);
+  }
+  return { root, animate: () => {} };
+}
+
+/** Monte une tribune à quatre rangées sur une réservation de décor large. */
+function bleachers(): Prop {
+  const root = new Group(), wood = flat(RETRO.timber), roof = flat(RETRO.blue);
+  for (let row = 0; row < 4; row++) {
+    const height = 8 * (row + 1);
+    put(root, new BoxGeometry(90, height, 12), wood, 0, height / 2, (row - 1.5) * 12);
+  }
+  for (const x of [-40, 40]) put(root, new BoxGeometry(4, 48, 4), wood, x, 24, 16);
+  put(root, new BoxGeometry(94, 4, 25), roof, 0, 49, 13);
+  return { root, animate: () => {} };
 }
 
 /** Entoure le terrain de collines pointues et arrondies visibles à l’horizon. */

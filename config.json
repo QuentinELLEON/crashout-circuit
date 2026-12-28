@@ -49,6 +49,8 @@
   "physicsHz": 60,
   "broadcastHz": 30,
   "spectatorHz": 20,
+  "spectatorEmoteBurst": 3,
+  "spectatorEmoteRefillMs": 1000,
   "logicalWidth": 1920,
   "logicalHeight": 1080,
   "tableDiagonalInches": 55

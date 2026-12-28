@@ -1,11 +1,10 @@
 /**
- * Dessine le kart du thème Rétro 64 vu de dessus, son pilote et son échappement de dessin animé.
- * Liens : server/types.ts, client-table/themes/neon/neon.ts, client-table/themes/retro/RetroDrivers.ts.
+ * Dessine le kart du thème Rétro 64 vu de dessus et son échappement.
+ * Liens : server/types.ts, client-table/themes/neon/neon.ts.
  * Référencé par client-table/themes/neon/NeonVehicles.ts.
  */
 import type { Team } from '../../../server/types.js';
 import { plate } from '../neon/neon.js';
-import { paintDriver } from './RetroDrivers.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -13,6 +12,7 @@ const TAU = Math.PI * 2;
 const INK = '#16131c';
 /** Grossit le dessin seul, pour reconnaître le pilote autour de la table ; les collisions ne changent pas. */
 const KART_SCALE = 1.35;
+export const RETRO_ANGLE_STEP = TAU / 16;
 
 /** Dessine un polygone plein à contour sombre, comme une facette de modèle peu détaillé. */
 function facet(c: Ctx, points: readonly (readonly [number, number])[], fill: string, outline = true): void {
@@ -84,7 +84,7 @@ export function paintRetroKart(c: Ctx, team: Team, color: string): void {
   engine(c, color);
   spoiler(c, color);
   teamBadge(c, team);
-  paintDriver(c, team, color);
+  plate(c, -5, -3.4, 7.8, 6.8, 1.2, '#1b1820', INK);
   c.restore();
 }
 

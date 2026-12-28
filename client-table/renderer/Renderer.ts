@@ -19,6 +19,7 @@ import { ScrapTrack } from '../themes/scrap/ScrapTrack.js';
 import { themeLook, type ThemeId, type CircuitTheme } from '../themes/themes.js';
 import { CircuitTrack } from '../themes/circuit/CircuitTrack.js';
 import { ThemeWorld } from '../themes/ThemeWorld.js';
+import { RetroFrame } from '../themes/retro/RetroFrame.js';
 import { VoidBackdrop } from '../themes/neon/VoidBackdrop.js';
 import { NeonTrack } from '../themes/neon/NeonTrack.js';
 import { NeonVehicles } from '../themes/neon/NeonVehicles.js';
@@ -67,6 +68,7 @@ export class Renderer {
   scrapObjects = new NeonObjects('scrap');
 
   worlds = new Map<CircuitTheme, { track:CircuitTrack; backdrop:ThemeWorld; vehicles:NeonVehicles; objects:NeonObjects }>();
+  private retroFrame?: RetroFrame;
 
   /** Prépare puis conserve les couches du thème Miniature, Grand Prix ou Castagne demandé. */
   world(id:CircuitTheme) {
@@ -111,8 +113,12 @@ export class Renderer {
     if (state) this.transitions.update(state, view.visualTime);
     this.reducedMotion = view.reducedMotion;
     this.time = view.visualTime;
-    if(world)world.backdrop.draw(ctx,this.time,view.reducedMotion,state?.phase==='MAP',state?.track??null,state?.phase==='LOBBY'||state?.phase==='SETUP'?'lobby':state?.phase==='MAP'?'map':'race',buildFrame?.reveal??1);
+    const retro = this.theme === 'retro' ? this.retroFrame ??= new RetroFrame() : undefined;
+    const surface = retro?.begin() ?? ctx;
+    if(world)world.backdrop.draw(surface,this.time,view.reducedMotion,state?.phase==='MAP',state?.track??null,state?.phase==='LOBBY'||state?.phase==='SETUP'?'lobby':state?.phase==='MAP'?'map':'race',buildFrame?.reveal??1);
     else (industrial?this.scrapBackdrop:this.backdrop).draw(ctx,this.time,view.reducedMotion,state?.phase==='MAP');
+    const race = state && ['READY', 'RACE', 'PAUSED', 'RESULT'].includes(state.phase);
+    if (!race || building) retro?.draw(ctx);
     if (!state) return;
 
     if (state.phase === 'LOBBY') { vehicles.clear(); objects.clearPickups(); this.drawLobby(ctx, state.developerTools, state.soloTest, view.scenarioMenu, state.tutorialButton); return; }
@@ -129,23 +135,8 @@ export class Renderer {
       if(buildFrame?.stage==='lock')for(const team of ['A','B'] as const)vehicles.draw(ctx,state.cars[team],this.time,now,this.reducedMotion,[]);
       return;
     }
-    // Course : piste, objets, voitures, retours visuels, puis postes et tutoriel.
-    if (state.track) track.draw(ctx, state.track, state.trackVersion, this.time, this.reducedMotion);
-    raceOverlays.drawAudienceSector(ctx, state);
-    vehicles.drawTrails(ctx, state, this.time, now, this.reducedMotion);
-    objects.drawPickups(ctx, state, this.time, this.reducedMotion);
-    objects.drawGates(ctx, state, now, this.time, this.reducedMotion);
-    this.transitions.draw(ctx, this.time, this.reducedMotion, look.electric);
-    objects.drawWalls(ctx, state, now, this.time, this.reducedMotion);
-    objects.drawArcs(ctx, state, now, this.time, this.reducedMotion);
-    objects.drawPylons(ctx, state, this.time, this.reducedMotion);
-    this.transitions.drawActivation(ctx, this.time, this.reducedMotion, look.electric);
-    this.drawStones(ctx, state, now);
-    for (const t of ['A', 'B'] as Team[]) {
-      if (!state.soloTest || t === 'A') vehicles.draw(ctx, state.cars[t], this.time, now, this.reducedMotion, view.effects);
-    }
-    this.drawRespawnLights(ctx,state,now);
-    this.effects.draw(ctx, view);
+    this.drawRaceWorld(surface, view, state, now, track, vehicles, objects, look.electric);
+    retro?.draw(ctx);
     this.drawSling(ctx, state, view.sling);
     drawTangibleTouchPreview(ctx, view);
     this.drawExpectedBonus(ctx,state);
@@ -160,6 +151,28 @@ export class Renderer {
     drawTutorial(ctx, state, this.reducedMotion ? 0 : this.time, DRIVE_MODE_BUTTONS);
     drawScenario(ctx, state, this.reducedMotion ? 0 : state.scenario?.guide ? view.now() : this.time);
 
+  }
+
+  /** Dessine la piste, les objets, les voitures et les effets dans le repère du monde. */
+  private drawRaceWorld(ctx: Ctx, view: View, state: GameState, now: number,
+    track: NeonTrack | ScrapTrack | CircuitTrack, vehicles: NeonVehicles, objects: NeonObjects, electric: string): void {
+    const { time, reducedMotion } = this;
+    if (state.track) track.draw(ctx, state.track, state.trackVersion, time, reducedMotion);
+    raceOverlays.drawAudienceSector(ctx, state);
+    vehicles.drawTrails(ctx, state, time, now, reducedMotion);
+    objects.drawPickups(ctx, state, time, reducedMotion);
+    objects.drawGates(ctx, state, now, time, reducedMotion);
+    this.transitions.draw(ctx, time, reducedMotion, electric);
+    objects.drawWalls(ctx, state, now, time, reducedMotion);
+    objects.drawArcs(ctx, state, now, time, reducedMotion);
+    objects.drawPylons(ctx, state, time, reducedMotion);
+    this.transitions.drawActivation(ctx, time, reducedMotion, electric);
+    this.drawStones(ctx, state, now);
+    for (const team of ['A', 'B'] as const) {
+      if (!state.soloTest || team === 'A') vehicles.draw(ctx, state.cars[team], time, now, reducedMotion, view.effects);
+    }
+    this.drawRespawnLights(ctx, state, now);
+    this.effects.draw(ctx, view);
   }
 
   /** Affiche les feux rouges puis verts au-dessus des voitures réparées avant leur reprise. */

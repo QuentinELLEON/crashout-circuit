@@ -75,7 +75,7 @@ export class PilotScreen {
     const gyroscope = source === 'gyro' || solo && source !== 'touch';
     this.control = gyroscope && !keyboard && isSecureContext ? 'gyro' : 'touch';
     this.keyboard = keyboard ? new KeyboardDrive(this.release) : null;
-    this.viewport = new PilotViewport(team, () => session.sync.now());
+    this.viewport = new PilotViewport(team, () => session.sync.now(), solo);
     this.steer = createControls(msg => this.session.send(msg)).steer;
     this.sensor = actionButton('Activer le volant', this.activate, 'primary');
     this.fullscreen = actionButton('Plein écran', () => { void this.lockLandscape(true); });
@@ -156,7 +156,7 @@ export class PilotScreen {
     const identifying = tutorial?.steps[tutorial.teams[this.team].step] === 'identify';
     const lesson = mobileLesson(state, this.team, 'pilot');
     const phase = state.phase === 'PAUSED' ? 'Course en pause sur la table.'
-      : state.phase === 'RESULT' ? 'Course terminée'
+      : state.phase === 'RESULT' ? this.resultLabel(state.winner)
       : state.phase !== 'RACE' ? this.solo ? 'Prêt pour le départ' : 'En attente du départ sur la table'
       : lesson ? lesson
       : identifying ? 'Maintiens Réparer pour confirmer ton poste.'
@@ -166,6 +166,12 @@ export class PilotScreen {
     const status = this.scenario.update(state) ? '' : phase;
     if (this.phase.textContent !== status) this.phase.textContent = status;
     this.tick();
+  }
+
+  /** Affiche une issue lisible indépendamment de la couleur du pilote. */
+  private resultLabel(winner: GameState['winner']): string {
+    if (winner === 'draw') return 'Course terminée · Égalité';
+    return winner ? `Victoire · Équipe ${TEAM_LABEL[winner]}` : 'Course terminée';
   }
 
   /** Libère le volant et les ressources du navigateur en quittant ce poste. */

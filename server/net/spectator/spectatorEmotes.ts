@@ -5,6 +5,7 @@
  */
 import { isEmoteId, isEmoteTarget } from '../../protocol/emotes.js';
 import type { EmoteMsg } from '../../protocol/emotes.js';
+import { config } from '../../config.js';
 
 /** Réglages des deux réservoirs : rafale permise et délai de recharge d'une émote. */
 export interface EmoteLimits {
@@ -16,8 +17,8 @@ export interface EmoteLimits {
 
 /** Une rafale de 3 émotes par spectateur, puis une par seconde ; 12 par seconde au plus pour toute la salle. */
 export const DEFAULT_EMOTE_LIMITS: EmoteLimits = {
-  perSpectatorBurst: 3,
-  perSpectatorRefillMs: 1000,
+  perSpectatorBurst: Math.max(1, Math.floor(config.spectatorEmoteBurst || 3)),
+  perSpectatorRefillMs: Math.max(1, config.spectatorEmoteRefillMs || 1000),
   globalBurst: 12,
   globalRefillMs: 1000 / 12,
 };

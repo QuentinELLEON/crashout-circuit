@@ -37,23 +37,15 @@ Les soudures produisent des gerbes localisées, la poussière dérive dans le pl
 
 ## Rétro 64
 
-Un hommage parodique aux jeux de karts en 3D de la fin des années 1990, au plus près de leur esprit. Tout est dessiné par le code : aucun nom, logo, image ou fichier d’un jeu existant n’est repris. Les personnages restent des **parodies volontairement reconnaissables** de ceux de Nintendo : cela convient à un prototype de cours, mais ils seraient à revoir avant une diffusion publique ou commerciale.
+Le style s’inspire des consoles de la fin des années 1990. Le code dessine les karts et les décors à partir de formes originales, sans ressource ni élément d’une licence existante.
 
-| Personnage | Rôle |
-| --- | --- |
-| Marius, plombier à moustache démesurée et casquette à clé à molette | pilote de l’équipe cyan |
-| Princesse Brioche, couronne surmontée d’une brioche | pilote de l’équipe rose |
-| Champignol, Glouton le dinosaure, le roi Bougon, Gros Bernard le gorille | panneaux, accueil et supporters |
-| Bloc grognon, plante vorace dans son tuyau, râleurs | habitants animés du décor |
-| Père Nimbus, tortue à lunettes sur son nuage | feu de départ près de la ligne (décoratif) |
-
-- **Véhicules** : kart à pneus ballons, moteur et double échappement chromés, large aileron à la couleur de l’équipe, pastille de capot avec un losange pour A et deux barres pour B. Le pilote est attaché à l’équipe. Bouffées, flammes, étincelles et traces de pneus accompagnent la conduite. Le dessin est **1,35 fois plus grand** pour reconnaître le pilote ; la collision (`CAR_RADIUS`) ne change pas, le kart peut donc paraître toucher un obstacle un peu avant l’effet.
-- **Bonus** : boîtes mystère arc-en-ciel. Sur la table, l’icône du bonus reste affichée au centre ; en 3D, le cœur est jaune pour le turbo et violet pour les autres.
+- **Véhicules** : karts à pneus ballons, double échappement chromé, aileron à la couleur de l’équipe et pastille de capot. Un losange repère A et deux barres repèrent B. La table affiche seize orientations. Le dessin agrandi conserve la même enveloppe de collision (`CAR_RADIUS`).
+- **Bonus** : boîtes dont le pictogramme indique le bonus. En 3D, les chevrons jaunes repèrent le turbo et le losange violet les autres bonus.
 - **Circuit** : bitume gris à gros pixels avec ligne médiane discontinue, bas-côtés de terre, grands vibreurs rouges et blancs, grille de départ, damier à trois rangées et deux poteaux à fanion.
-- **Décor** : pelouse en damier fleurie, gradins de supporters sous auvents bariolés, haies d’arbres boules, barrières de pneus, podium des deux pilotes, château à vitrail, tuyaux, étang et montgolfière. Les panneaux de la moitié haute sont retournés vers les joueurs de ce côté. Sur l’accueil, les six personnages entourent un panneau bleu nuit qui garde le titre lisible.
-- **Vue 3D** : karts et pilotes en volume, château, panneaux, bloc tombant, tuyaux, bosquets, montgolfières et collines à l’horizon. Les créatures plates restent tournées vers la caméra.
+- **Décor** : pelouse en damier, gradins à auvents, haies, arbres boules, barrières de pneus, panneaux à damier, étang et montgolfières. Les panneaux de la moitié haute sont orientés vers les joueurs de ce côté.
+- **Rendu** : la table compose le monde de la course en 480 × 270 et dessine le HUD à pleine résolution. Le cockpit et la poursuite du téléphone passent en 320 × 180 avec des pixels nets. La carte 2D reprend les couleurs et épaissit les bordures. La 3D ajoute un ciel en bandes et des collines à l’horizon.
 
-Les dessins partagés par la table et la 3D sont dans `client-shared/retroCast/` ; le reste est dans `client-table/themes/retro/` et `client-shared/race3d/retro/`. Les règles des bonus, les tangibles, la physique et les collisions ne changent pas ; les murs et piliers gardent le dessin commun, avec la palette du thème.
+Les couleurs structurantes sont dans `client-shared/raceMap/retroPalette.ts`. Les rendus se trouvent dans `client-table/themes/retro/` et `client-shared/race3d/retro/`.
 
 Les six thèmes gardent **cyan pour A et rose pour B**, avec les mêmes icônes et emplacements. Les accents d’ambiance ne changent ni les règles des bonus, ni la géométrie, ni les dimensions LEGO des tangibles.
 

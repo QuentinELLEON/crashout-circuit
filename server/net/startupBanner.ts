@@ -14,6 +14,7 @@ export interface BannerOptions {
   adminUrl?: string;
   spectatorUrl?: string;
   localHttps?: boolean;
+  ozEnabled?: boolean;
   developerTools: boolean;
   soloTest: boolean;
   lapsToWin: number;
@@ -49,7 +50,7 @@ function connectionLines(options: BannerOptions): string[] {
   if (secure) lines.push(row('Pilote gyroscope', secure + play + '&input=gyro' + (soloTools ? '&seat=A-pilot' : '')));
   if (options.localHttps) lines.push(row('Certificat local', shared + '/certificat-local.cer'));
   if (options.spectatorUrl) lines.push(...spectatorLines(options.spectatorUrl));
-  lines.push(row('Oz', options.hostUrl(shared, '/oz')));
+  if (options.ozEnabled) lines.push(row('Oz', options.hostUrl(shared, '/oz')));
   if (options.adminUrl) lines.push(row('Administration', options.adminUrl));
   if (!baseUrls.length) lines.push(row('Réseau', 'aucune adresse trouvée : connectez la table à un réseau local'));
   return lines;

@@ -9,6 +9,7 @@ import { InkOverlay } from '../../../client-shared/inkOverlay.js';
 type PilotView = 'map' | 'cockpit' | 'chase';
 const nextView: Record<PilotView, PilotView> = { map: 'cockpit', cockpit: 'chase', chase: 'map' };
 const viewLabel: Record<PilotView, string> = { map: 'Périphérique', cockpit: 'Cockpit', chase: 'Poursuite' };
+const bonusLabel = { boost: 'Boost', slingshot: 'Lance-pierre', ink: 'Poulpe' } as const;
 
 export class PilotViewport {
   readonly root = document.createElement('section');
@@ -18,13 +19,14 @@ export class PilotViewport {
     this.switchView('map');
     this.view.disabled = true;
     this.view.textContent = reason === 'module' ? 'Vue 2D · Moteur 3D introuvable' : 'Vue 2D · Rendu 3D indisponible';
-  });
+  }, true);
   private readonly view = actionButton('Vue · Périphérique', () => this.switchView(nextView[this.mode]));
   private mode: PilotView = 'map';
   private readonly mapOptions = document.createElement('div');
   private readonly info = document.createElement('div');
   private readonly cameraGroup = document.createElement('div');
   private readonly hp = document.createElement('progress');
+  private readonly bonus = document.createElement('div');
   private readonly status = document.createElement('p');
   private readonly interference = document.createElement('div');
   private readonly ink = new InkOverlay();
@@ -34,7 +36,7 @@ export class PilotViewport {
   private state: GameState | null = null;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
-  constructor(private readonly team: Team, private readonly now: () => number) {
+  constructor(private readonly team: Team, private readonly now: () => number, solo = false) {
     this.root.className = 'pilot-viewport';
     this.canvas.setAttribute('aria-label', 'Circuit vu de dessus');
     const framing = actionButton('Circuit entier', () => {
@@ -55,8 +57,9 @@ export class PilotViewport {
     this.status.setAttribute('role', 'status');
     const hud = document.createElement('div');
     hud.className = 'pilot-hud';
-    hud.append(this.info, this.hp);
+    hud.append(this.info, this.hp, this.bonus);
     this.cameraGroup.className = 'pilot-camera';
+    this.view.setAttribute('aria-live', 'polite');
     this.cameraGroup.append(this.view, this.mapOptions);
     this.status.classList.add('pilot-race-status');
     this.interference.className = 'pilot-interference';
@@ -65,7 +68,7 @@ export class PilotViewport {
     this.root.append(this.canvas, this.scene.canvas, this.interference, hud, this.cameraGroup, this.status);
     let saved: string | null = null;
     try { saved = sessionStorage.getItem('crashout-pilot-view'); } catch { /* Préférence facultative. */ }
-    this.switchView(saved === 'map' || saved === 'chase' || saved === 'cockpit' ? saved : 'cockpit');
+    this.switchView(saved === 'map' || saved === 'chase' || saved === 'cockpit' ? saved : solo ? 'cockpit' : 'map');
     this.raf = requestAnimationFrame(this.draw);
   }
 
@@ -76,8 +79,11 @@ export class PilotViewport {
     const car = state.cars[this.team];
     this.hp.max = state.params.hpMax;
     this.hp.value = car.hp;
-    const info = `Tour ${Math.min(car.lap + 1, state.params.lapsToWin)}/${state.params.lapsToWin}`;
+    const info = `Tour ${Math.min(car.lap + 1, state.params.lapsToWin)}/${state.params.lapsToWin} · Vie ${Math.ceil(car.hp)}/${state.params.hpMax}`;
     if (this.info.textContent !== info) this.info.textContent = info;
+    const bonus = car.heldItem ? `${bonusLabel[car.heldItem]} · ${car.itemArmed ? 'armé' : 'en stock'}` : '';
+    this.bonus.hidden = !bonus;
+    if (this.bonus.textContent !== bonus) this.bonus.textContent = bonus;
   }
 
   /** Interrompt la boucle de dessin à la fermeture de l'écran. */
@@ -102,14 +108,25 @@ export class PilotViewport {
     this.raf = requestAnimationFrame(this.draw);
     if (!this.state?.track || this.root.hidden || document.hidden) { this.ink.update(0, 0, false); return; }
     const now = this.state.phase === 'PAUSED' ? this.state.pausedAt : this.state.scenario?.guide?.pausedAt ?? this.now();
-    this.ink.update(this.state.cars[this.team].inkUntil, now, this.state.phase === 'RACE' || this.state.phase === 'PAUSED');
+    const inkUntil = this.state.cars[this.team].inkUntil;
+    const racing = this.state.phase === 'RACE' || this.state.phase === 'PAUSED';
+    const obscured = racing && inkUntil > now;
+    this.ink.update(inkUntil, now, obscured);
+    this.root.classList.toggle('pilot-inked', obscured);
+    if (obscured) {
+      this.canvas.hidden = true;
+      this.scene.hide();
+      this.interference.hidden = true;
+      this.updateStatus(now, true);
+      return;
+    }
     const effects = this.state.cars[this.team].audience;
     this.interference.hidden = this.state.phase !== 'RACE' || (effects?.blurUntil ?? 0) <= now;
     const poses = this.reducedMotion.matches ? this.state.cars : this.frames.poses(now);
     this.canvas.hidden = this.mode !== 'map'
       && this.scene.draw(this.state, poses, this.mode, this.team, now, this.reducedMotion.matches);
     if (!this.canvas.hidden) this.drawMap(now, poses);
-    this.updateStatus(now);
+    this.updateStatus(now, false);
   };
 
   private drawMap(now: number, poses: ReturnType<RaceFrames['poses']>): void {
@@ -122,7 +139,7 @@ export class PilotViewport {
     this.peripheral.draw(this.context, w, h, this.state, poses, this.team, now);
   }
 
-  private updateStatus(now: number): void {
+  private updateStatus(now: number, obscured: boolean): void {
     if (!this.state) return;
     const car = this.state.cars[this.team];
     const status = this.state.phase !== 'RACE' ? ''
@@ -134,7 +151,7 @@ export class PilotViewport {
       : effect?.challenge === 'hit' ? 'Défi du public · manqué'
       : effect?.blurPending ? 'Brouillage au prochain repère'
       : effect?.challenges ? 'Défi du public au prochain secteur' : '';
-    const message = status || audience;
+    const message = obscured ? 'Poulpe · Suis ta voiture sur la table' : status || audience;
     if (this.status.textContent !== message) this.status.textContent = message;
   }
 }

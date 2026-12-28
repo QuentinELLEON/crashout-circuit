@@ -72,11 +72,14 @@ try {
   await oz.until(/* Reconnaît la réception des réglages de vitesse, de tours et de chronomètre. */ s=>s.params.difficulty==='medium'&&s.params.lapsToWin===5&&s.params.sessionMaxSeconds===120);
   table.send({type:'RaceSettings',difficulty:'easy',lapsToWin:3,sessionMaxSeconds:0});await table.flush();
 
-  // Touch placement splits authority: Oz announces; only table contacts supply the pose.
+  // La table et Oz peuvent annoncer. Seule la table fournit les deux contacts.
   table.send({type:'TangiblePlacementMode',mode:'touch'});await table.flush();
   assert.equal(game.getState().tangiblePlacementMode,'manual','table cannot change the Oz input mode');
   oz.send({type:'TangiblePlacementMode',mode:'touch'});await table.until(/* Reconnaît l’activation du mode de pose par les doigts sur la table. */ s=>s.tangiblePlacementMode==='touch');
-  table.send({type:'TangiblePrepare',id:1});await table.flush();assert.equal(game.getState().tangiblePlacement,null);
+  table.send({type:'TangiblePrepare',id:1});await table.flush();
+  assert.equal(game.getState().tangiblePlacement?.source,'table');
+  table.send({type:'TangiblePlacementCancel'});await table.flush();
+  assert.equal(game.getState().tangiblePlacement,null);
   oz.send({type:'TangiblePrepare',id:1});const waiting=await table.until(/* Reconnaît l’annonce du mur dans le prochain état reçu. */ s=>s.tangiblePlacement?.id===1);
   const grant=waiting.tangiblePlacement!;
   const observer=await client('table');await observer.until(/* Reconnaît le même jeton de pose dans l’état reçu par un autre client. */ s=>s.tangiblePlacement?.token===grant.token);assert.equal(observer.snapshots[0].tangiblePlacement?.token,grant.token,'new table gets the same single-use grant');observer.ws.terminate();
@@ -86,9 +89,11 @@ try {
   table.send(placement);await oz.until(/* Reconnaît la confirmation du mur posé dans la console. */ s=>s.tangibles[1]?.status==='placed');
   assert.equal(game.getState().tangibles[1].angle,0,'vertical grip produces a horizontal wall');
   assert.equal(game.getState().tangiblePlacement,null);
-  table.send({type:'TangibleRemoved',id:1});table.send({type:'TangibleControl',id:1,action:'deactivate'});await table.flush();
-  assert.equal(game.getState().tangibles[1].active,true,'only Oz controls removal and activation');
-  oz.send({type:'TangibleRemoved',id:1});oz.send({type:'TangiblePlacementMode',mode:'manual'});
+  table.send({type:'TangibleControl',id:1,action:'deactivate'});await table.flush();
+  assert.equal(game.getState().tangibles[1].active,true,'la table ne désactive pas un objet sur place');
+  table.send({type:'TangibleRemoved',id:1});await table.flush();
+  assert.equal(game.getState().tangibles[1].status,'parked','la table remet l’objet dans le dépôt');
+  oz.send({type:'TangiblePlacementMode',mode:'manual'});
   await table.until(/* Reconnaît le retour au placement manuel avec l’objet rangé. */ s=>s.tangiblePlacementMode==='manual'&&s.tangibles[1]?.status==='parked');
 
   // Only Oz can place/reposition objects; no recharge or cooldown stands between poses.

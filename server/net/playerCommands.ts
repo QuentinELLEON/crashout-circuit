@@ -51,6 +51,14 @@ export function handlePlayerCommand(rules: GameRules, seat: SeatId, msg: ClientM
     case 'ScenarioAnswer':
       rules.scenario?.answer(team, msg.choice);
       break;
+    case 'TangiblePrepare':
+      if (!pilot && !rules.state.scenario?.guide && !rules.state.tangiblePlacement) {
+        rules.prepareTangiblePlacement(msg.id, seat);
+      }
+      break;
+    case 'TangiblePlacementCancel':
+      if (!pilot && rules.state.tangiblePlacement?.seat === seat) rules.cancelTangiblePlacement();
+      break;
     case 'TangibleControl':
       if (!pilot && !rules.state.scenario?.guide) applyCopilotTangible(rules, msg);
       break;
@@ -71,6 +79,7 @@ export function releasePlayerControls(rules: GameRules, seat: SeatId): void {
   if (isPilotSeat(seat)) rules.inputs[pad.team] = { throttle: 0, steer: 0 };
   pad.held = false;
   pad.startedAt = 0;
+  if (rules.state.tangiblePlacement?.seat === seat) rules.cancelTangiblePlacement();
 }
 
 /** Distingue un armement du téléphone d'un boost immédiat ou d'un bouton de table. */

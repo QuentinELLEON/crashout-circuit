@@ -4,6 +4,7 @@
  * Référencé par client-table/themes/ThemeWorld.ts.
  */
 import { noise } from '../neon/neon.js';
+import { RETRO } from '../../../client-shared/raceMap/retroPalette.js';
 
 const CHECK = 120;
 const BLOCK = 8;
@@ -11,7 +12,7 @@ const BLOCK = 8;
 /** Compose une fois les carreaux de gazon, leur grain en blocs et les petites fleurs. */
 export function paintRetroFloor(c: CanvasRenderingContext2D): void {
   for (let y = 0; y < 1080; y += CHECK) for (let x = 0; x < 1920; x += CHECK) {
-    c.fillStyle = (x + y) / CHECK % 2 ? '#3c9a38' : '#44a93d';
+    c.fillStyle = (x + y) / CHECK % 2 ? RETRO.grassShade : RETRO.grass;
     c.fillRect(x, y, CHECK, CHECK);
   }
   for (let y = 0; y < 1080; y += BLOCK) for (let x = 0; x < 1920; x += BLOCK) {

@@ -6,6 +6,7 @@
 import { tablePanels } from '../../server/tableStations.js';
 import { presentingTrack } from '../../server/track/trackPresentation.js';
 import { LOGICAL_W, padLocal, panelWidth, PANEL_H, PEDAL_LOCAL, POWER_BTN_LOCAL, worldToLocal, steerArea as steerAreaForState, inTangibleDepot, inNeutralUi } from '../../server/layout.js';
+import { depotCommandAt } from './actions/depotTouch.js';
 import { trackTangent, nearestTrackEdge } from '../../server/geometry.js';
 import { RESULT_BUTTON, START_TABLE_BUTTON, START_VSCPU_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, PAUSE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from '../renderer/Renderer.js';
 import { inTutorialCard, tutorialButtonAt, tutorialIdentifying } from '../ui/TutorialOverlay.js';
@@ -190,6 +191,14 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
   const width = Math.max(e.width || 0, e.height || 0) * scale;
   recognizer.log('contact', { id: c.id, w: (e.width || 0) * scale, h: (e.height || 0) * scale, type: e.pointerType, palm: width > tuning.palmMaxPx });
   if (width > tuning.palmMaxPx) { c.zone = 'rejected'; return; }
+  if (inTangibleDepot(p)) {
+    const command = depotCommandAt(state, p);
+    if (command || !recognizer.pendingPlacement) {
+      c.zone = 'rejected';
+      if (command) recognizer.send(command);
+      return;
+    }
+  }
   const pendingPlacement=recognizer.pendingPlacement;
   if(pendingPlacement){
     c.zone='tangible';
@@ -213,7 +222,7 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
     return;
   }
 
-  if(inTangibleDepot(p)||inNeutralUi(p)){c.zone='rejected';return;}
+  if(inNeutralUi(p)){c.zone='rejected';return;}
 
   // 3b — PC testing: simulated multi-finger gesture (toolbar buttons)
   // PC mode needs no toolbar button for the slingshot: with a slingshot armed, a plain

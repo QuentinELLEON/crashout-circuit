@@ -178,17 +178,30 @@ function checkAudienceBoost(): void {
   assert.equal(power.disabled, true);
 }
 
-/** Vérifie que le téléphone contrôle les objets déjà posés et ne propose aucune annonce. */
+/** Vérifie l'annonce, le retour de la table et le contrôle d'un objet posé. */
 function checkTangibleControls(): void {
   const cards = elementWith('tangible-cards');
   const wall = cards.children.find(element => element.children[0]?.textContent === 'Mur')!;
   const actions = wall.children[2].children;
-  assert.deepEqual(actions.map(element => element.textContent), ['Activer', 'Retirer']);
-  assert.equal(actions[0].hidden, true);
+  const [prepare, activate, remove] = actions;
+  assert.equal(prepare.hidden, false);
+  assert.equal(activate.hidden, true);
+  assert.equal(remove.hidden, true);
+  prepare.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'TangiblePrepare');
+  state.tangiblePlacement = { id: 1, seat: 'A-copilot', token: 1, expiresAt: Date.now() + 20_000 };
+  snapshot();
+  assert.equal(prepare.disabled, true);
+  const prompt = cards.children[0];
+  assert.equal(prompt.hidden, false);
+  prompt.children.at(-1)!.dispatchEvent(new Event('click'));
+  assert.equal(socket.sent.at(-1)?.type, 'TangiblePlacementCancel');
+  state.tangiblePlacement = null;
   state.tangibles[1] = { x: .5, y: .5, angle: 0, status: 'placed', kind: 'wall', active: false, team: null, dockTeam: null };
   snapshot();
-  assert.equal(actions[0].hidden, false);
-  actions[0].dispatchEvent(new Event('click'));
+  assert.equal(prepare.hidden, true);
+  assert.equal(activate.hidden, false);
+  activate.dispatchEvent(new Event('click'));
   assert.equal(socket.sent.at(-1)?.type, 'TangibleControl');
   assert.equal(socket.sent.at(-1)?.id, 1);
   state.tangibles[1].active = true;

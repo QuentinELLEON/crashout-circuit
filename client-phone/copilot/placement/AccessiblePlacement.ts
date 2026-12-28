@@ -5,7 +5,7 @@
 import type { GameState, RemotePlacementTarget, SeatId } from '../../../server/types.js';
 import { armedPickup } from '../../../server/rules/armedPickup.js';
 import { playerTeam } from '../../../client-shared/seatLabels.js';
-import { remoteBoostWidth } from '../../../server/track/boostGeometry.js';
+import { BOOST_MIN_WIDTH, remoteBoostWidth } from '../../../server/track/boostGeometry.js';
 import { prepareRemotePlacement } from '../../../server/rules/gameplay/remotePlacementGeometry.js';
 import { actionButton } from '../../ui/press.js';
 import { GyroUpgrade } from '../../ui/GyroUpgrade.js';
@@ -49,6 +49,8 @@ export class AccessiblePlacement {
       if (this.draft) this.edit({ ...this.draft, angle: wrapDegrees(this.draft.angle + delta) });
     },
     power: power => { if (this.draft?.kind === 'slingshot') this.edit({ ...this.draft, power }); },
+    width: step => this.adjustBoostWidth(step),
+    zoom: step => this.map.zoomBy(step, this.draft?.pos),
     tilt: () => void this.tilt.enable(),
     openSettings: () => this.settings.open(),
   });
@@ -208,8 +210,13 @@ export class AccessiblePlacement {
       return;
     }
     if (!this.enabled || this.pending || !this.state) return;
-    if (event.phase === 'end' && event.tapStart && this.removeAtTap(event, this.state)) return;
+    const precision = !!this.draft && this.controls.precision.open;
+    if (event.phase === 'end' && event.tapStart && !precision && this.removeAtTap(event, this.state)) return;
     if (!this.draft) return;
+    if (event.phase === 'end' && event.tapStart && precision) {
+      this.pickOnMap(event.point);
+      return;
+    }
     if (event.phase === 'start') {
       this.gesture.begin(event.point, this.draft, this.state.params, this.state, event.worldPerPixel);
       this.response.textContent = '';
@@ -221,12 +228,30 @@ export class AccessiblePlacement {
       this.along = trackPercent(this.state.track!, this.draft.pos);
       this.lateral = 0;
       this.controls.setPosition(this.along);
-      if (release.action === 'confirm') this.submit();
+      if (release.action === 'confirm' && !precision) this.submit();
       else if (release.action === 'short-press') this.response.textContent = 'Glissez pour viser ou maintenez le doigt pour incliner.';
       else if (release.action === 'short-trace') this.response.textContent = 'Tracez un segment, puis relâchez pour poser.';
       else if (release.action === 'manual-aim') this.response.textContent = 'Visée manuelle disponible dans Viser avec les commandes.';
     }
     this.refresh();
+  }
+
+  /** Place un aperçu au point touché quand les commandes de précision sont ouvertes. */
+  private pickOnMap(pos: RemotePlacementTarget['pos']): void {
+    const target = this.gesture.cancel() ?? this.draft, track = this.state?.track;
+    if (!target || !track) return;
+    this.along = trackPercent(track, pos);
+    this.lateral = 0;
+    this.controls.setPosition(this.along);
+    this.edit({ ...target, pos });
+  }
+
+  /** Règle la largeur dans les limites communes au geste tactile et à la pose serveur. */
+  private adjustBoostWidth(step: number): void {
+    if (this.draft?.kind !== 'boost' || !this.state) return;
+    const max = remoteBoostWidth(this.state.params);
+    const width = Math.min(max, Math.max(Math.min(BOOST_MIN_WIDTH, max), this.draft.width + step * 10));
+    this.edit({ ...this.draft, width });
   }
 
   /** Un tap sur le même objet retire celui-ci sans engager une pose à cet endroit. */

@@ -1,5 +1,5 @@
-/** Transforme les dessins 2D de la distribution Rétro 64 en images plantées dans la scène 3D. */
-import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, Sprite, SpriteMaterial } from 'three';
+/** Transforme les dessins 2D Rétro 64 en textures de la scène 3D. */
+import { CanvasTexture, NearestFilter, SRGBColorSpace } from 'three';
 import type { Ctx } from '../../retroCast/brush.js';
 
 /** Peint une fois le dessin dans une texture carrée couvrant `span` unités autour du centre demandé. */
@@ -13,17 +13,6 @@ export function drawingTexture(span: number, centerY: number, paint: (ctx: Ctx) 
   paint(ctx);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
+  map.magFilter = NearestFilter;
   return map;
-}
-
-/** Image toujours tournée vers la caméra, comme les personnages plats des consoles de l’époque. */
-export function cutout(map: CanvasTexture, size: number): Sprite {
-  const sprite = new Sprite(new SpriteMaterial({ map, alphaTest: .4 }));
-  sprite.scale.set(size, size, 1);
-  return sprite;
-}
-
-/** Face plane fixe d’un panneau, à orienter par l’appelant. */
-export function panel(map: CanvasTexture, size: number): Mesh {
-  return new Mesh(new PlaneGeometry(size, size), new MeshBasicMaterial({ map, alphaTest: .4 }));
 }

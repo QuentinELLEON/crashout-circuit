@@ -36,7 +36,7 @@ html:has(.placement-dialog[open]) { overflow: hidden; }
   outline: 1px solid var(--line); outline-offset: -1px; border-radius: var(--radius); background: #16212c;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
-.placement-dialog :is(button,summary) { min-height: 44px; padding: .3rem .55rem; font-size: .82rem; }
+.placement-dialog :is(button,summary) { min-height: 48px; padding: .3rem .55rem; font-size: .82rem; }
 .placement-dialog summary {
   cursor: pointer; display: list-item; align-content: center; color: var(--ink); font-weight: 650;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
@@ -74,6 +74,8 @@ html:has(.placement-dialog[open]) { overflow: hidden; }
 .placement-sensor { justify-content: start; }
 .placement-footer { display: flex; flex-wrap: wrap; align-items: end; gap: .35rem; }
 .placement-decisions { margin-inline-start: auto; justify-content: end; }
+.placement-dialog .placement-confirm { min-height: 56px; }
+.placement-dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .placement-precision { width: max-content; z-index: 1; }
 .placement-precision[open] {
   position: absolute;
@@ -93,7 +95,7 @@ html:has(.placement-dialog[open]) { overflow: hidden; }
 }
 .placement-dialog .copilot-controls { display: grid; gap: .4rem; }
 .placement-dialog .copilot-control { grid-template-rows: auto auto; gap: .13rem; font-size: .77rem; }
-.placement-dialog :is(.bonus-control,.repair-control) .station-button { width: clamp(2.85rem, 13dvh, 4.85rem); padding: 0; min-height: 44px; }
+.placement-dialog :is(.bonus-control,.repair-control) .station-button { width: clamp(3rem, 13dvh, 4.85rem); padding: 0; min-height: 48px; }
 .placement-dialog #copilot-stock, .placement-dialog .copilot-action { margin: 0; font-size: .7rem; line-height: 1.22; }
 .placement-dialog #copilot-stock { overflow-wrap: anywhere; }
 .placement-dialog .pickup-alert { position: absolute; inset: auto 0 100%; font-size: .75rem; }

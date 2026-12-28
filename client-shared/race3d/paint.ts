@@ -1,5 +1,5 @@
 /** Prépare les matériaux de chaussée et d'ambiance utilisés par la scène WebGL. */
-import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, NotEqualStencilFunc, RepeatWrapping, ReplaceStencilOp, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, DoubleSide, MeshBasicMaterial, NearestFilter, NotEqualStencilFunc, RepeatWrapping, ReplaceStencilOp, SRGBColorSpace } from 'three';
 
 import type { ThemeId } from '../../server/protocol/theme.js';
 import { edgePulse, roadSurface } from './ambience/surfaces.js';
@@ -43,19 +43,26 @@ export function roadPaint(look: RaceLook, theme: ThemeId = 'classic') {
 }
 
 /** Dégrade le ciel vers la teinte du brouillard à l’horizon. */
-export function skyPaint(look: RaceLook): CanvasTexture {
+export function skyPaint(look: RaceLook, theme?: ThemeId): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 2;
   canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
-  const fill = ctx.createLinearGradient(0, 0, 0, 128);
-  fill.addColorStop(0, '#' + new Color(look.sky).multiplyScalar(.69).getHexString());
-  fill.addColorStop(.51, '#' + new Color(look.fog).getHexString());
-  fill.addColorStop(1, '#' + new Color(look.fog).getHexString());
-  ctx.fillStyle = fill;
-  ctx.fillRect(0, 0, 2, 128);
+  if (theme === 'retro') {
+    ctx.fillStyle = '#' + new Color(look.sky).getHexString(); ctx.fillRect(0, 0, 2, 52);
+    ctx.fillStyle = '#98d6ff'; ctx.fillRect(0, 52, 2, 24);
+    ctx.fillStyle = '#' + new Color(look.fog).getHexString(); ctx.fillRect(0, 76, 2, 52);
+  } else {
+    const fill = ctx.createLinearGradient(0, 0, 0, 128);
+    fill.addColorStop(0, '#' + new Color(look.sky).multiplyScalar(.69).getHexString());
+    fill.addColorStop(.51, '#' + new Color(look.fog).getHexString());
+    fill.addColorStop(1, '#' + new Color(look.fog).getHexString());
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, 2, 128);
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.generateMipmaps = false;
+  if (theme === 'retro') texture.minFilter = texture.magFilter = NearestFilter;
   return texture;
 }

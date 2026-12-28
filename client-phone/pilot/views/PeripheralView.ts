@@ -4,6 +4,9 @@ import { LOGICAL_H, LOGICAL_W } from '../../../server/layout.js';
 import { RaceMap } from '../../../client-shared/raceMap/RaceMap.js';
 import type { MapCamera } from '../../../client-shared/raceMap/camera2d.js';
 import type { CarPose } from '../../../client-shared/raceMap/objects2d.js';
+import { RETRO } from '../../../client-shared/raceMap/retroPalette.js';
+
+const retroMapColors = { ground: RETRO.grass, road: RETRO.asphalt, edge: RETRO.white, edgeWidth: 9 };
 
 export class PeripheralView {
   whole = false;
@@ -21,6 +24,6 @@ export class PeripheralView {
       center: own.pos, width: w, height: h,
       scale: Math.max(w, h) / 1200, rotation: this.headingUp ? -own.angle - Math.PI / 2 : 0,
     };
-    this.map.draw(ctx, camera, state, poses, now, team);
+    this.map.draw(ctx, camera, state, poses, now, team, state.theme === 'retro' ? retroMapColors : undefined);
   }
 }

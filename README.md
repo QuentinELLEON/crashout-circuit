@@ -1,6 +1,6 @@
 # Crashout Circuit
 
-Prototype de course asymétrique pour une grande table multitouch et un ordinateur « magicien d’Oz » sur le même Wi-Fi. Deux équipes ont chacune un pilote et un copilote. Le serveur partage et valide l’état de jeu ; Oz remplace pour l’instant les capteurs des objets tangibles.
+Prototype de course asymétrique pour une grande table multitouch, avec des téléphones et manettes en option. Deux équipes ont chacune un pilote et un copilote. Le serveur partage et valide l’état de jeu.
 
 ## Lancer et connecter les interfaces
 
@@ -13,7 +13,7 @@ npm run start:local
 ```
 
 - **Table** sur `http://localhost:3001/`, depuis l’ordinateur relié à la table, en plein écran.
-- **Magicien d’Oz** sur `http://localhost:3001/oz` depuis l’ordinateur de la table. Depuis un appareil du même Wi-Fi, utilisez le lien Oz affiché dans le terminal au démarrage.
+- **Évaluation avec opérateur**. Activer `CRASHOUT_OZ=1` au démarrage pour obtenir le lien privé de la console, prévu pour les scénarios d’évaluation qui l’utilisent.
 - **Choix des appareils** : **COURSE** ouvre d’abord l’écran de préparation (phase `SETUP`). Chaque poste a sa fiche dans son coin : **Table**, **Téléphone** ou **Manette Wii** (pilotes seulement). Un poste sur **téléphone** affiche son propre QR code (`/play?room=…&seat=…`) et son état de connexion : le téléphone prend le poste dès le scan et affiche aussitôt une bande de direction tactile (le menu **Réglages → Direction** permet de passer du joystick au gyroscope ; en HTTP local, **Activer le gyroscope en HTTPS** reprend le même poste dans la connexion sécurisée, avec validation du certificat au premier accès). Un pilote sur **manette Wii** n’a pas de QR : la table, ouverte dans Chrome ou Edge, reprend la manette déjà autorisée (sinon bouton **Connecter la manette**), affiche son numéro (ordre de connexion, aussi allumé sur les LED de la manette) et sa batterie. Un pilote qui conduit hors de la table n’a plus ni direction ni pédale sur son poste de la table ; **CRÉER LE CIRCUIT** attend que tous les joueurs annoncés soient connectés. Sous ce bouton, **THÈME ALÉATOIRE** tire une ambiance différente de l’actuelle et affiche son nom, même sans les outils de développement. Les choix sont conservés au retour à l’accueil.
 - **Spectateurs**. Le terminal affiche le lien `/watch` sur la même adresse que la partie. Le même lien fonctionne derrière un tunnel HTTPS. L’ancienne adresse sur le port spectateur dédié reste disponible. Son port est celui du jeu plus 2 par défaut et se règle avec `CRASHOUT_SPECTATOR_PORT`. Le QR et le nombre de spectateurs connectés sont disponibles dans **Paramètres → Spectateurs**. Pour démarrer avec les spectateurs fermés, définir `CRASHOUT_SPECTATORS=0`. Ouvrir les spectateurs protège aussi la table et Oz par le lien privé de l’hôte, repris dans le terminal ; seule la machine du serveur peut les ouvrir ou les fermer.
 - **Téléphones sans QR** : ouvrir `/play` sur l’adresse de la séance, saisir le code affiché, puis choisir l’équipe et le rôle.
@@ -29,9 +29,11 @@ Après `npm run build`, lancer `npm run start:local` pour la session normale (ta
 
 Sur téléphone, le copilote retrouve la carte plein écran dans **Réglages → Mode accessibilité**. En mode classique, les commandes de bonus et de réparation et la zone du lance-pierre occupent l’écran. Les objets de la table sont accessibles dans **Réglages → Objets de la table**.
 
+Le copilote peut annoncer un mur ou un pilier depuis ce menu, puis le poser avec deux doigts sur la table. Le [guide des téléphones](docs/telephones.md) décrit le lancement à quatre, les commandes par rôle et la recette manuelle.
+
 Le QR local s’ouvre en HTTP pour éviter de bloquer la connexion sur le certificat. Le joystick fonctionne immédiatement. Le menu du pilote permet de passer en HTTPS pour le gyroscope en conservant son poste. Une fois calibré en paysage, le gyroscope commande la direction et l’accélération est automatique. Le cockpit 3D, ses caméras et ses thèmes restent disponibles dans les deux modes de direction. Les commandes de réparation et de bonus sont propres à chaque rôle. Les postes pris sur téléphone disparaissent de la table ; avec les quatre postes connectés, la création réserve une surface de piste agrandie pour toute la manche. Une partie mixte garde les postes nécessaires sur la table.
 
-Les outils PC permettent aussi une **Course rapide** sans dessin préalable. `/admin` sur la machine hôte donne les réglages, l’exclusion d’un poste et le retour ou la remise à zéro du lobby. **COURSE** suit le parcours de préparation des appareils ; la console Oz reste disponible. Un rechargement ou un retour à l’accueil conserve les liens du salon sans redémarrer le serveur.
+Les outils PC permettent aussi une **Course rapide** sans dessin préalable. `/admin` sur la machine hôte donne les réglages, l’exclusion d’un poste et le retour ou la remise à zéro du lobby. **COURSE** suit le parcours de préparation des appareils. Un rechargement ou un retour à l’accueil conserve les liens du salon sans redémarrer le serveur.
 
 ### Poste copilote sur téléphone
 
@@ -93,7 +95,7 @@ Les partenaires d’une équipe sont en diagonale : pilote cyan en bas à gauche
 2. Cyan place P1, Rose place P2 ; Cyan relie les deux points, puis Rose les relie dans sa moitié ; chacun peut commencer par P1 ou P2. La création est guidée et séquentielle. Le circuit suit les tracés, y compris les boucles et croisements ; les refus sont expliqués à l’écran.
 3. Toucher le bouton à icône de circuit : le revêtement se dessine progressivement, puis la ligne à damier fait plusieurs tours et ralentit jusqu’à sa position aléatoire. Quand elle est fixée, **▶** permet de lancer la course sur la table. Le lancement, la pause et la remise à zéro appartiennent aux joueurs.
 4. Le pilote conduit avec la bande gauche / droite. **Avec les outils de développement**, **Paramètres → Conduite**, séparément pour chaque équipe, bascule entre l’avance automatique et une pédale maintenue pour accélérer, à vitesse maximale réduite. Le pilote n’a plus de bouton pour utiliser les objets.
-5. Le copilote utilise **POWER** pour son objet ramassé, réalise les gestes et répare avec le pilote. Oz gère seul l’activation des tangibles.
+5. Le copilote utilise **POWER** pour son objet ramassé, réalise les gestes et répare avec le pilote. Pour un tangible, toucher son emplacement dans la réserve, puis poser deux doigts sur la table.
 6. Une sortie de piste immobilise la voiture. Maintenir les deux pads de réparation pour la remettre en jeu. La pause fige la course et les durées des effets.
 
 ## Tester les tangibles avec deux personnes
@@ -214,9 +216,9 @@ Après `npm run build` puis `npm start`, ouvrir `http://localhost:3000/`.
 
 Vérifier les deux orientations de lecture sur la table réelle. Les pictogrammes des commandes sont partagés ; seuls les intitulés courts, le temps et les résultats utiles à chaque côté sont orientés pour leur lecteur. Le réglage système « réduire les animations » stabilise les halos, les chevrons et les clignotements décoratifs.
 
-## Console Oz : tangibles neutres et dépôt
+## Console d’évaluation Oz et dépôt des tangibles
 
-La console `/oz` gère **un mur** et **deux piliers** neutres. Ils sont disponibles immédiatement, sans recharge, cooldown ou limite de déplacement. Leurs effets concernent les deux voitures. Oz ne lance pas la partie et ne gère pas les bonus.
+Le dépôt contient **un mur** et **deux piliers** neutres. En course, toucher l’emplacement de l’objet pour l’annoncer, puis poser deux doigts sur la table. Retoucher le même emplacement annule l’annonce. Quand l’objet est posé, **Ranger** le remet dans le dépôt. La console d’évaluation `/oz`, accessible avec `CRASHOUT_OZ=1`, offre le pilotage des objets à un opérateur.
 
 Dans **Pose avec les doigts** (mode initial), cliquer **Mur / 1 (&)**, **Pilier 1 / 2 (é)** ou **Pilier 2 / 3 (")**, puis déposer l’objet avec deux contacts neufs. Les chiffres du pavé numérique fonctionnent aussi ; les raccourcis sont ignorés dans les champs et sélecteurs. Le milieu fixe le centre ; le grand axe du mur est perpendiculaire à l’axe des doigts. Les dimensions LEGO restent fixes. Deux contacts valides sont confirmés après 90 ms ; ils peuvent être décalés de 1,6 s, même si le premier doigt est levé. Lever les doigts ne retire pas l’objet.
 
@@ -261,7 +263,7 @@ La branche `baptiste` est maintenant intégrée : dessin possible dans les deux 
 
 Le jeu reçoit des **actions de jeu**, indépendantes des périphériques. `client-shared/controls.ts` est l’interface commune aux adaptateurs clavier et tactile : direction, POWER et gestes. Les types de messages sont dans `server/types.ts` ; les objets fixes et la validation partagée sont dans `server/tangibles/tangibles.ts` ; les règles et la consommation des stocks restent validées dans `server/rules/GameRules.ts` (logique dans `server/rules/`).
 
-Un futur adaptateur mobile pourra convertir un gyroscope en direction normalisée `[-1, 1]` et utiliser la même interface, sans modifier la physique. Aucun contrôle mobile, appairage ni accès aux capteurs n’est implémenté à ce stade. Un futur lecteur de tangibles pourra envoyer les mêmes actions de présence, déplacement et retrait qu’Oz, après ajout de son rôle de connexion.
+Le pilote téléphone convertit le gyroscope en direction normalisée `[-1, 1]`. Le serveur rattache chaque commande mobile à sa place et applique les mêmes règles de conduite.
 
 | Équipe | Direction clavier | Accélération en mode pédale | POWER du copilote | Réparation des deux postes |
 |---|---|---|---|---|

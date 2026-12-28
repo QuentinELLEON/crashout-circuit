@@ -96,7 +96,13 @@ La racine ne garde que `main.ts`, `view.ts` et `index.html` ; tout le reste est 
 - **`app/`** : les modules d'initialisation appelés par `main.ts`.
 - `index.html` : la page de la table.
 
-### `client-oz/` (console opérateur)
+### `client-phone/` (postes sur téléphone)
+
+- `main.ts` choisit l’écran du poste confirmé par `client-shared/playerSession.ts`.
+- `pilot/` relie la direction tactile et le gyroscope à la place du pilote. `pilot/views/` réutilise la carte et les caméras du rendu partagé.
+- `copilot/` porte le stock, POWER et la réparation. `copilot/placement/` affiche la carte et construit les intentions de pose accessible, validées par le serveur.
+
+### `client-oz/` (console opérateur en option)
 
 - `main.ts` : point d'entrée et câblage de la barre d'outils.
 - `OzController.ts` : commandes de l'opérateur, avec état optimiste et annulation, indépendantes du DOM.
@@ -113,7 +119,7 @@ La racine ne garde que `main.ts`, `view.ts` et `index.html` ; tout le reste est 
 ### `scripts/` (tests, lancés avec `tsx`)
 
 - `acceptance.ts` : lance la grande suite de tests des règles serveur avec une horloge simulée, sans réseau. Les scénarios sont rangés par domaine dans `acceptance/` (`harness.ts` pour le banc commun, `scenarioActions.ts` pour les gestes de test partagés, puis `track/`, `race/`, `tutorial/` et `tangibles/`).
-- `network/` : `network-acceptance.ts`, tests WebSocket réels.
+- `network/` : `network-acceptance.ts` et `mobile/phones-e2e.ts`, tests WebSocket réels.
 - `gestures/` : `gestures.ts`, `gesture-reservations.ts`, `boost.ts`, `tangible-touch.ts` (gestes et pose tactile).
 - `game/` : `race-settings.ts`, `pickups.ts`, `track-creation.ts`, `public-session.ts`, `autopilot.ts` (règles par sujet) et `sling-balance.ts` (simulation d'équilibrage du lance-pierre, `npm run sim:sling`).
 - `rendering/` : `visuals.ts` (rendu et disposition), `test-tangible-anims.ts` (animations des tangibles) et `audio.ts`.

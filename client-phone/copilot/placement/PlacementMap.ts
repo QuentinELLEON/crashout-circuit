@@ -51,6 +51,14 @@ export class PlacementMap {
     this.cancelPlacement();
   }
 
+  /** Agrandit ou réduit la carte sans demander un geste à deux doigts. */
+  zoomBy(step: number, anchor?: Vec2): void {
+    this.cancel();
+    this.zoom = Math.max(1, Math.min(3, this.zoom + step * .5));
+    this.focus = this.zoom > 1 ? anchor ?? this.focus : null;
+    this.redraw();
+  }
+
   /** Redessine la géométrie courante et l'aperçu issu des validations partagées. */
   draw(state: GameState, target: RemotePlacementTarget | null, preview: PreparedPlacement | null, now: number,
     trace?: [Vec2, Vec2] | null, showPrecision = false): void {

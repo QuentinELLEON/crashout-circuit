@@ -29,7 +29,12 @@ export class SpectatorConnection {
   }
 
   async open(): Promise<void> {
-    const info = await readSession();
+    const info = await readSession().catch(() => undefined);
+    if (!info) {
+      this.events.status(false, 'Serveur injoignable · Reconnexion…');
+      this.retry = window.setTimeout(this.rediscover, 2000);
+      return;
+    }
     if (info.playerUrl) {
       const join = new URL(info.playerUrl, location.href);
       join.searchParams.set('room', info.room);
@@ -86,7 +91,7 @@ export class SpectatorConnection {
   };
 
   private rediscover = (): void => {
-    void this.open().catch(() => { this.retry = window.setTimeout(this.rediscover, 2000); });
+    void this.open();
   };
 
   private close = (): void => {

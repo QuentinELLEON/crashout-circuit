@@ -16,7 +16,7 @@ import { createLocalNetwork } from '../../../server/net/local/localNetwork.js';
 const dir = mkdtempSync(join(tmpdir(), 'crashout-local-test-'));
 const child = spawn(process.execPath, ['scripts/start-local.mjs'], {
   env: { ...process.env, PORT: '0', CRASHOUT_LOCAL_HTTPS_PORT: '0',
-    CRASHOUT_LOCAL_CA_DIR: dir, CRASHOUT_SOLO_TEST: '0', CRASHOUT_DEV_TOOLS: '0',
+    CRASHOUT_LOCAL_CA_DIR: dir, CRASHOUT_SOLO_TEST: '0', CRASHOUT_DEV_TOOLS: '0', CRASHOUT_OZ: '0',
     CRASHOUT_PUBLIC_URL: 'https://ancienne-adresse.test' },
 });
 const exit = once(child, 'exit');
@@ -35,7 +35,8 @@ try {
   assert.equal((await fetch(url + '/test')).status, 404);
   const admin = await fetch(url + '/api/admin');
   assert.equal(admin.status, 200);
-  assert.equal((await fetch(url + '/oz')).status, 200);
+  assert.equal((await fetch(url + '/oz')).status, 404);
+  assert.equal((await fetch(url + '/api/oz-log')).status, 404);
   assert.equal((await fetch(url + '/play')).status, 200);
   assert.equal((await fetch(url + '/un-ancien-chemin')).status, 404);
   // Un Host public relayé sur la machine locale ne doit pas bénéficier de l’accès direct.
@@ -51,6 +52,7 @@ try {
   assert.match(failure.message, /401/);
   const info = await (await fetch(url + '/api/session')).json();
   assert.ok(info.localNetwork);
+  assert.deepEqual(info.ozUrls, []);
   assert.ok(info.baseUrls.every((base: string) => base.startsWith('http://')));
   assert.ok(info.secureBaseUrls.every((base: string) => base.startsWith('https://')));
   assert.ok(!JSON.stringify(info).includes('ancienne-adresse.test'));
@@ -63,7 +65,7 @@ try {
     body: JSON.stringify({ action: 'reset', room: info.room }) });
   assert.equal(reset.status, 200);
   assert.equal((await (await fetch(url + '/api/session')).json()).room, info.room);
-  console.log('✓ Lancement local : table sans cookie, Oz, URL joueur HTTP, certificat et salon stable après reset');
+  console.log('✓ Lancement local : table sans cookie, Oz retiré par défaut, URL joueur HTTP, certificat et salon stable après reset');
 
   process.env.CRASHOUT_LOCAL_CA_DIR = dir;
   let addresses = ['192.0.2.11'];

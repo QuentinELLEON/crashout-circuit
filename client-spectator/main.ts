@@ -74,7 +74,9 @@ const connection = new SpectatorConnection({
     director.record(view.state, t);
     scoreboard.sync(view.state);
     dock?.recordRace(view.state, t);
-    if (state.soloTest && view.followTeam === 'B') select(view.mode, 'A');
+    if (state.soloTest && view.followTeam === 'B') {
+      select(view.mode === 'pov' || view.mode === 'tps' ? 'plan' : view.mode, 'A');
+    }
     controls?.setThemeName(theme ?? state.theme);
     dock?.setSolo(state.soloTest);
     controls?.sync(view);
