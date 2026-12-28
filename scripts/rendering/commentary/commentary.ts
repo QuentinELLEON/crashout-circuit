@@ -1,0 +1,95 @@
+/** Vérifie le rythme, les faits et les priorités sur une manche rejouable. */
+import assert from 'node:assert/strict';
+import { createDemoRace } from '../../../client-spectator/commentary/demoRace.js';
+import { RaceMoments } from '../../../client-spectator/commentary/RaceMoments.js';
+import { CommentaryDirector, type SpokenMoment } from '../../../client-spectator/commentary/CommentaryDirector.js';
+import { frenchVoices } from '../../../client-spectator/commentary/BrowserNarrator.js';
+import { raceProgress } from '../../../client-spectator/commentary/raceOrder.js';
+import { writeLine } from '../../../client-spectator/commentary/commentaryLines.js';
+import type { TrackGeometry } from '../../../server/types.js';
+
+const start = 1_000_000;
+
+/** Rejoue l'enchaînement réel du banc d'essai, avec les mêmes règles que dans le navigateur. */
+function demoLines(): SpokenMoment[] {
+  const demo = createDemoRace(start), director = new CommentaryDirector(), moments = new RaceMoments(), lines: SpokenMoment[] = [];
+  for (let delta = 0; delta <= 43_000; delta += 100) {
+    const time = start + delta;
+    for (const cue of moments.observe(demo.frame(time), time)) director.offer(cue);
+    const incident = demo.incident(time), cue = incident && moments.incident(incident);
+    if (cue) director.offer(cue, 100);
+    const line = director.next(time, false);
+    if (line) lines.push(line);
+  }
+  return lines;
+}
+
+const demo = demoLines();
+assert.deepEqual(demo.map(line => line.kind), ['ready', 'start', 'boost', 'overtake', 'lastLap', 'stone', 'fall', 'repair', 'result']);
+assert.match(demo.find(line => line.kind === 'overtake')!.text, /Rose/);
+assert.match(demo.at(-1)!.text, /Cyan/);
+assert.ok(demo.find(line => line.kind === 'lastLap')?.role === 'analyse');
+assert.ok(demo.every((line, i) => i === 0 || line.at - demo[i - 1].at >= 1700));
+
+/** Simule les arrivées concurrentes et vérifie que la file ne crée pas de commentaires tardifs. */
+function checkQueue(): void {
+  const director = new CommentaryDirector();
+  director.offer({ kind: 'boost', at: start, team: 'A' });
+  assert.equal(director.next(start, true), undefined, 'une réaction courante attend la fin de la voix');
+  const first = director.next(start, false)!;
+  assert.equal(first.kind, 'boost');
+  director.offer({ kind: 'boost', at: start + 3100, team: 'A' });
+  const analysis = director.next(start + 3100, false);
+  assert.equal(analysis?.kind, 'boostAnalysis');
+  assert.equal(analysis.role, 'analyse');
+  assert.equal(director.next(start + 8000, false), undefined, 'le turbo en double est écarté');
+  director.offer({ kind: 'wall', at: start + 8000, team: 'A' });
+  assert.equal(director.next(start + 10_400, false), undefined, 'un impact périmé est écarté');
+  director.offer({ kind: 'boost', at: start + 11_000, team: 'B' });
+  director.offer({ kind: 'result', at: start + 11_020, winner: 'draw' });
+  const result = director.next(start + 11_020, true)!;
+  assert.equal(result.interrupt, true);
+  assert.equal(result.kind, 'result');
+  assert.match(result.text, /égalité/);
+  assert.equal(director.next(start + 13_000, false), undefined, 'le résultat écarte les actions de la manche');
+  assert.notEqual(writeLine({ kind: 'boost', at: start, team: 'A' }, 0).text,
+    writeLine({ kind: 'boost', at: start, team: 'A' }, 1).text);
+}
+
+/** Valide l'absence de rattrapage des paroles à l'arrivée, à la pause et en scénario guidé. */
+function checkRestarts(): void {
+  const game = createDemoRace(start), moments = new RaceMoments(), image = game.frame(start + 10_200);
+  assert.deepEqual(moments.observe(image, start + 10_200), [], 'un turbo déjà actif ne se rejoue pas');
+  assert.deepEqual(moments.observe(game.frame(start + 10_000), start + 10_000), []);
+  assert.deepEqual(moments.observe({ ...image, phase: 'PAUSED' }, start + 10_300), []);
+  assert.equal(moments.incident({ kind: 'fall', team: 'A', x: 0, y: 0, t: start + 10_350 }), undefined);
+  const resumed = { ...image, sessionStartAt: image.sessionStartAt + 500 };
+  assert.deepEqual(moments.observe(resumed, start + 10_800).map(cue => cue.kind), ['resume']);
+  const guided = { ...image, scenarioBanner: { id: 'demo', title: 'Apprendre le boost',
+    mode: 'demo' as const, step: 1, total: 3, stepTitle: 'Relance', finished: false } };
+  assert.deepEqual(moments.observe(guided, start + 11_000), []);
+  assert.equal(moments.incident({ kind: 'fall', team: 'A', x: 0, y: 0, t: start + 11_010 }), undefined);
+  moments.reset();
+  assert.deepEqual(moments.observe(game.frame(start + 42_000), start + 42_000), [], 'pas de résultat ancien à la reconnexion');
+}
+
+/** Les deux passages au même croisement restent associés à des secteurs différents. */
+function checkCrossing(): void {
+  const frame = createDemoRace(start).frame(start);
+  const centerline = [{ x: -40, y: -40 }, { x: 40, y: 40 }, { x: 40, y: -40 }, { x: -40, y: 40 }];
+  const track: TrackGeometry = { ...frame.track!, centerline, featureIndices: {
+    start: 0, starts: [0, 0], pickups: [], checkpoints: [0, 1, 2, 3],
+  } };
+  const car = { ...frame.cars.A, pos: { x: 0, y: 0 } };
+  assert.equal(raceProgress({ ...car, checkpointIndex: 1 }, track), .5);
+  assert.equal(raceProgress({ ...car, checkpointIndex: 3 }, track), 2.5);
+  assert.equal(raceProgress({ ...car, checkpointIndex: undefined }, track), undefined);
+}
+
+checkQueue();
+checkRestarts();
+checkCrossing();
+const voice = (name: string, lang: string, localService: boolean): SpeechSynthesisVoice => ({ name, lang, localService, default: false, voiceURI: name });
+const catalog = [voice('EN', 'en-US', true), voice('Claire', 'fr-FR', false), voice('Alex', 'fr-CA', true), voice('Lou', 'fr-FR', true)];
+assert.deepEqual(frenchVoices(catalog).map(v => v.name), ['Lou', 'Alex']);
+console.log('✓ Commentaire : démonstration complète, deux rôles, file et cadence, pause, reprise, croisement et voix locales');

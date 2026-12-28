@@ -6,8 +6,8 @@ import { scenarioById } from '../scenarios/catalog/index.js';
 
 /** La tache d'encre n'est publique que pour un pilote sur téléphone : sur la table elle couvre ses commandes, sur la Wii elle ne se voit pas. */
 function carView(car: Car, phonePilot: boolean): RaceCar {
-  const { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil } = car;
-  return { pos, angle, speed, lap, hp, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil, inkUntil: phonePilot ? car.inkUntil : 0 };
+  const { pos, angle, speed, lap, hp, checkpointIndex, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil } = car;
+  return { pos, angle, speed, lap, hp, checkpointIndex, disabled, respawnUntil, boostUntil, ghostUntil, invulnUntil, stunUntil, inkUntil: phonePilot ? car.inkUntil : 0 };
 }
 
 /** Allège les tracés publics tout en conservant leurs extrémités. */

@@ -1,0 +1,38 @@
+# Commentaire de course
+
+## Essayer la mise en voix
+
+Après `npm run build` et `npm run start:local`, ouvrir **http://localhost:3001/commentateur**. **Lancer la démo** rejoue 41 secondes de course avec les mêmes événements à chaque essai. **Direct** utilise le salon courant si les spectateurs sont ouverts. **Écouter le duo** permet de comparer deux timbres avant la course. **Activer les voix** passe des sous-titres seuls à la lecture audio avec les voix françaises locales de l’appareil.
+
+La voix du **direct** annonce l’action au moment utile. La voix d’**analyse** intervient dans les trous et donne du contexte, par exemple sur un dernier tour ou sur l’élan donné par un turbo. Un incident chasse les commentaires de remplissage. Le départ et le résultat peuvent couper une phrase. Le journal garde huit interventions.
+
+Le commentaire suit la course réelle à partir de la télémétrie publique. Le changement de tête attend 750 ms de confirmation sur la bonne branche de piste. Pendant une panne ou la remise en piste, le classement repart d’un nouvel état observé. La pause, le guidage, la coupure et le passage en arrière-plan mettent les voix en silence. Les réactions trop anciennes sont écartées à la reprise.
+
+## Voix à essayer
+
+| Option | Duo et expressivité | Coût et usage |
+| --- | --- | --- |
+| **Web Speech, essai actuel** | Sur la machine de recette, Hortense ou Julie pour le direct et Paul pour l’analyse. Le rythme et la hauteur varient selon le rôle et la situation. Le catalogue dépend de l’appareil. | Voix françaises déclarées locales par le navigateur, sans clé ni service ajouté au projet. Sous-titres si aucune voix n’est disponible. [Catalogue côté navigateur](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices) · [Origine locale d’une voix](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) |
+| **Piper, hors ligne** | **SIWIS** pour le direct, **UPMC Pierre** pour l’analyse. **UPMC Jessica** est une variante du direct à comparer. Deux timbres nets. L’intensité se travaille avec le rythme, les pauses et la prise de son. | Synthèse locale. Un essai réel a produit un extrait de 20 s à partir de cinq phrases. Les fiches indiquent CC BY 4.0 pour les données SIWIS et CC BY-SA 4.0 pour UPMC. Consulter les fiches du moteur et de chaque voix en cas de redistribution. [Moteur Piper](https://github.com/OHF-Voice/piper1-gpl) · [SIWIS](https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD) · [UPMC](https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD) |
+| **Azure Speech F0, voix expressives** | **Denise** en `excited` pour une arrivée ou un retournement, **Henri** en style normal pour l’analyse. Les deux voix françaises proposent aussi `cheerful`. | Le niveau F0 annonce 500 000 caractères de voix neuronales par mois. Le service nécessite un compte. Pour une séance locale, préparer les phrases à l’avance évite de dépendre d’une requête réseau au moment de l’action. [Tarifs F0](https://azure.microsoft.com/en-us/pricing/details/speech/) · [Styles des voix françaises](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support) |
+| **Chatterbox Multilingual, essai de préproduction** | Le modèle de langue française permet de régler l’exagération émotionnelle. Pour deux timbres cohérents, employer ses propres références vocales avec l’accord des personnes. | Modèle publié sous licence MIT. À évaluer en génération préalable, avec mesure du temps de calcul sur la machine de séance. [Fiche du modèle](https://huggingface.co/ResembleAI/chatterbox) |
+| **Deux prises humaines** | Une voix vive et une voix posée. Enregistrer trois intensités sur la même phrase permet de choisir après écoute. | Deux volontaires et un micro suffisent pour un premier lot. Tester dans la salle où fonctionne la table pour régler le rapport entre jeu et commentaire. |
+
+Le palier gratuit d’ElevenLabs peut servir à comparer des voix pour une maquette personnelle. Le fournisseur en exclut l’usage commercial et demande une attribution en cas de publication. [Conditions de publication](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform)
+
+## Vers une option spectateur
+
+1. Sur une même manche, comparer sous-titres seuls, voix locales et extraits préparés. Noter les mots mal prononcés, les faits que la voix aide à comprendre, les interventions encore actives au fait suivant et les phrases qu’on préfère entendre plus rarement.
+2. Si le duo aide à suivre la course, ajouter **Commentaire** aux commandes spectateur, coupé au départ. Réutiliser la connexion SSE déjà ouverte. Le commentaire du direct cède la place au replay tant qu’il est affiché, puis reprend au prochain événement courant.
+3. Si la qualité dépend trop des voix de l’appareil, pré-enregistrer le petit vocabulaire récurrent. Garder les mêmes déclencheurs, la priorité et les sous-titres. Deux jeux de voix peuvent partager les mêmes répliques et être comparés sur la même démo.
+
+## Mise au point du projet
+
+| Priorité | Sujet | État et prochaine vérification |
+| --- | --- | --- |
+| 1 | Partie à quatre, sur le matériel | Les parcours téléphone et table existent. Faire une partie complète avec joystick, gyroscope, lecteur d’écran et une déconnexion volontaire. Sur la dalle, vérifier la portée et les annulations du drift de la PR #88, puis relever les temps d’image d’une longue manche. [Fiche téléphones](telephones.md) · [PR drift et fluidité](https://github.com/QuentinELLEON/crashout-circuit/pull/88) |
+| 1 | Vérité du direct | Le classement au chrono traite désormais le point 0 comme l’arrivée à venir. L’annonce prend le résultat du serveur. Faire une manche avec arrêt au chrono, dépassement tardif et replay à l’écran pour évaluer la cohérence du commentaire. |
+| 2 | Boucle d’aide du copilote | Les interactions classiques, hybrides et accessibles sont en place. Vérifier si une personne découvre sans explication l’armement, la fourche et le transfert du geste entre appareils. Mesurer aussi la part de trajectoire perdue pendant un regard sur le téléphone. [Scénarios et tâches coopératives](ihm-reparties/scenario-evaluation-cooperative.md) |
+| 2 | Fluidité et son en séance | Les mesures serveur de la PR #88 sont locales. Relever sur la dalle et un téléphone modeste les images lentes, la mémoire après retour à l’accueil et la lisibilité des paroles quand le jeu est audible. Le mode commentateur dessine un plan 2D et n’envoie aucune synthèse au serveur. |
+| 2 | Installation et suivi de recette | Le lancement local et le QR fonctionnent en automatisation. La confiance HTTPS, le gyroscope et VoiceOver/TalkBack exigent une répétition sur iPhone et Android. Consigner les appareils, les versions et le résultat dans la fiche de séance pour statuer ensuite sur les issues restantes. [Fiche de séance](sessions-de-test.md) |
+| 3 | Documentation et intégration | Le README décrit les commandes actuelles et le protocole public est catalogué. La fiche `context.md` porte une consolidation plus ancienne. Réactualiser le résumé après l’arbitrage sur les deux prototypes et faire relire le catalogue. Consigner le résultat CI en plus des vérifications locales au moment de fusionner. [Catalogue public](protocole-spectateur.md) |

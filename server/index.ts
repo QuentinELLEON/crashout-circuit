@@ -79,7 +79,8 @@ const handleRequest: RequestListener = (req, res) => {
   const url = new URL(req.url, 'http://localhost');
 
   if (url.pathname === '/api/session') { sendSessionInfo(req, res); return; }
-  if (['/watch', '/watch/', '/grand-prix', '/grand-prix/', '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
+  if (['/watch', '/watch/', '/grand-prix', '/grand-prix/', '/commentateur', '/commentateur/',
+    '/api/spectator', '/api/spectator/emotes', '/api/spectator/vote'].includes(url.pathname)) {
     serveSpectator(req, res, url);
     return;
   }
@@ -183,6 +184,7 @@ function serveSpectator(req: IncomingMessage, res: ServerResponse, url: URL): vo
     return;
   }
   const path = url.pathname.replace(/\/$/, '');
+  if (path === '/commentateur' && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator/commentateur.html'))) return;
   if (path === '' || path === '/watch' || path === '/grand-prix') {
     if (spectators.enabled && serveStatic(res, resolve(CLIENTS_ROOT, 'client-spectator', path === '/grand-prix' ? 'grand-prix.html' : 'index.html'))) return;
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });

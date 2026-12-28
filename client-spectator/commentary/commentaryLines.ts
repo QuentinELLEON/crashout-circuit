@@ -1,0 +1,67 @@
+/** Répliques courtes pour le direct et interventions plus posées pour l'analyse. */
+import type { RaceIncident } from '../../server/protocol/raceView.js';
+import type { Team } from '../../server/types.js';
+
+export type Moment = 'ready' | 'start' | 'resume' | 'overtake' | 'boost' | 'repair' | 'lastLap' | 'result' | 'duel'
+  | RaceIncident['kind'] | 'boostAnalysis';
+export type VoiceRole = 'direct' | 'analyse';
+export type Delivery = 'calm' | 'live' | 'strong';
+export type Cue = { kind: Moment; at: number; team?: Team; winner?: Team | 'draw' | null; solo?: boolean };
+export type Line = { text: string; role: VoiceRole; delivery: Delivery };
+type Editorial = { role: VoiceRole; delivery: Delivery; priority: number; ttl: number; cooldown: number; lines: readonly string[] };
+
+export const editorial: Record<Moment, Editorial> = {
+  ready: { role: 'analyse', delivery: 'calm', priority: 1, ttl: 2600, cooldown: 8000, lines: [
+    'Tout est en place. Le premier virage va vite arriver.', 'Les voitures sont sur la grille. On attend les feux.',
+  ] },
+  start: { role: 'direct', delivery: 'strong', priority: 5, ttl: 1600, cooldown: 0, lines: [
+    'C’est parti !', 'Feux verts ! La course est lancée.', 'Et le départ est donné !',
+  ] },
+  resume: { role: 'direct', delivery: 'live', priority: 2, ttl: 2200, cooldown: 4500, lines: [
+    'On reprend la course.', 'La piste est à nouveau ouverte.',
+  ] },
+  overtake: { role: 'direct', delivery: 'strong', priority: 4, ttl: 2600, cooldown: 7000, lines: [
+    'Et {équipe} passe devant !', 'Le duel bascule. {équipe} prend la tête !', '{équipe} vire en tête, cette fois !',
+  ] },
+  boost: { role: 'direct', delivery: 'live', priority: 2, ttl: 2300, cooldown: 7000, lines: [
+    'Oh, la relance de {équipe} !', '{équipe} accélère d’un coup.', 'Ça repart fort pour {équipe} !',
+  ] },
+  repair: { role: 'direct', delivery: 'live', priority: 3, ttl: 2800, cooldown: 8000, lines: [
+    '{équipe} revient en piste !', 'La voiture {équipe} est réparée. Elle repart.', 'C’est reparti pour {équipe}.',
+  ] },
+  lastLap: { role: 'analyse', delivery: 'live', priority: 3, ttl: 4000, cooldown: 9500, lines: [
+    '{équipe} entame son dernier tour. Encore quelques virages avant le drapeau.', 'Voilà le dernier tour pour {équipe}. Chaque virage compte maintenant.',
+  ] },
+  result: { role: 'direct', delivery: 'strong', priority: 6, ttl: 9500, cooldown: 0, lines: [
+    'Et c’est {équipe} qui remporte la course !', 'Course terminée. Victoire de {équipe} !',
+  ] },
+  duel: { role: 'analyse', delivery: 'calm', priority: 1, ttl: 2800, cooldown: 14500, lines: [
+    'Les deux voitures se tiennent. Une bonne sortie de virage peut faire la différence.',
+    'Elles sont encore au contact. C’est le moment de soigner la trajectoire.',
+  ] },
+  fall: { role: 'direct', delivery: 'strong', priority: 4, ttl: 2700, cooldown: 6500, lines: [
+    'Oh, {équipe} sort de la piste !', 'Attention, la voiture {équipe} est sortie !', 'Ça se complique pour {équipe}, hors de la piste !',
+  ] },
+  wall: { role: 'direct', delivery: 'live', priority: 2, ttl: 2200, cooldown: 8500, lines: [
+    '{équipe} heurte le mur.', 'Le mur coupe l’élan de {équipe}.',
+  ] },
+  electric: { role: 'direct', delivery: 'live', priority: 2, ttl: 2200, cooldown: 8500, lines: [
+    '{équipe} traverse l’arc électrique !', 'L’arc rattrape la voiture {équipe}.',
+  ] },
+  stone: { role: 'direct', delivery: 'strong', priority: 3, ttl: 2500, cooldown: 8000, lines: [
+    'La pierre touche {équipe} !', 'Touché ! Le tir atteint la voiture {équipe}.',
+  ] },
+  boostAnalysis: { role: 'analyse', delivery: 'calm', priority: 1, ttl: 2200, cooldown: 14500, lines: [
+    'Avec cet élan, le prochain freinage compte encore plus.', 'Le turbo donne de l’élan. Reste à trouver la sortie du virage.',
+  ] },
+};
+
+/** Forme une réplique à partir d'un fait de course et de la prochaine variation disponible. */
+export function writeLine(cue: Cue, variation: number): Line {
+  const { role, delivery, lines } = editorial[cue.kind];
+  if (cue.kind === 'result' && cue.winner === 'draw') return { role, delivery: 'live', text: 'Le chrono s’arrête. Les deux équipes terminent à égalité !' };
+  if (cue.kind === 'result' && cue.solo) return { role, delivery: 'live', text: 'Et voilà, l’essai est terminé !' };
+  if (cue.kind === 'result' && !cue.winner) return { role, delivery: 'calm', text: 'La course est terminée.' };
+  const team = cue.winner ?? cue.team;
+  return { role, delivery, text: lines[variation % lines.length].replace('{équipe}', team === 'A' ? 'Cyan' : 'Rose') };
+}

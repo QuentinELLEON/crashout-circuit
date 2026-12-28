@@ -1,0 +1,71 @@
+:root {
+  color-scheme: dark;
+  font: 16px / 1.45 system-ui, sans-serif;
+  --page: #11181e;
+  --panel: #1b242c;
+  --map: #141d25;
+  --ink: #f0f5f7;
+  --muted: #b6c4ce;
+  --line: #40515e;
+  --cyan: #92ecf8;
+  --rose: #ffa9be;
+  --amber: #ffda92;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--page); color: var(--ink); margin: 0; }
+main { max-width: 90rem; margin: auto; padding: clamp(1rem, 3vw, 2.8rem); }
+.masthead { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.2rem; flex-wrap: wrap; margin-bottom: 1.4rem; }
+.brand { color: var(--amber); font-weight: 720; letter-spacing: .03em; margin: 0; }
+h1 { margin: .25rem 0 0; font-size: clamp(1.75rem, 4vw, 3rem); line-height: 1.1; letter-spacing: -.04em; }
+h2 { font-size: 1.1rem; margin: 0 0 .8rem; }
+.sources { display: flex; flex-wrap: wrap; gap: .5rem; }
+button, select {
+  min-height: 44px; padding: .5rem .85rem; border: 1px solid var(--line); border-radius: .6rem;
+  background: #202d38; color: var(--ink); font: inherit;
+}
+button { cursor: pointer; font-weight: 660; }
+button:hover:enabled { border-color: var(--cyan); }
+button[aria-pressed="true"] { background: var(--cyan); color: #11242c; border-color: var(--cyan); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+:disabled { cursor: default; opacity: .58; }
+
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 23rem); gap: 1rem; }
+.columns > aside { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.track-card, .voice-card, .history-card { border: 1px solid var(--line); background: var(--panel); border-radius: .9rem; }
+.track-card { overflow: hidden; align-self: start; }
+.track-head { display: flex; justify-content: space-between; gap: .6rem; padding: .8rem 1rem; font-size: .88rem; }
+.track-head p { margin: 0; font-weight: 680; color: var(--cyan); }
+#comment-phase { color: var(--muted); text-align: right; }
+.track-map { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 8.6; min-height: 10rem; max-height: 49vh; background: var(--map); }
+.track-map canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.track-map p { position: relative; color: var(--muted); text-align: center; max-width: 25ch; margin: 1rem; }
+.scores { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border-top: 1px solid var(--line); }
+.score { display: flex; flex-wrap: wrap; gap: .25rem .7rem; align-items: baseline; padding: .65rem 1rem; }
+.score + .score { border-left: 1px solid var(--line); }
+.score span { color: var(--muted); font-size: .86rem; }
+.cyan strong, .caption[data-role="direct"] strong, .history [data-role="direct"] strong { color: var(--cyan); }
+.rose strong { color: var(--rose); }
+.caption[data-role="analyse"] strong, .history [data-role="analyse"] strong { color: var(--amber); }
+.caption { min-height: 7.3rem; border-block: 1px solid var(--line); padding: .65rem 1rem .85rem; background: #17212b; }
+.caption header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.caption button { font-size: .85rem; }
+.caption strong { font-size: .86rem; color: var(--muted); }
+.caption p { font-size: clamp(1.1rem, 2.3vw, 1.65rem); line-height: 1.24; margin: .35rem 0 0; }
+.voice-card, .history-card { padding: 1rem; }
+.voice-card label { display: block; font-size: .88rem; color: var(--muted); margin: .65rem 0 .2rem; }
+.voice-card select { width: 100%; }
+#comment-voices-status { font-size: .85rem; color: var(--muted); margin: .65rem 0 0; }
+.history { list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow: auto; }
+.history li { padding: .62rem 0; border-top: 1px solid var(--line); }
+.history strong, .history time { font-size: .82rem; }
+.history time { color: var(--muted); margin-left: .55rem; }
+.history p { margin: .18rem 0 0; font-size: .94rem; }
+
+@media (max-width: 49rem) { .columns { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 28rem) {
+  main { padding-inline: .75rem; }
+  .sources { width: 100%; }
+  .sources button { flex: 1; white-space: nowrap; padding-inline: .5rem; }
+}

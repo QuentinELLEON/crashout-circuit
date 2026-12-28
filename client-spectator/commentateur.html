@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#11181e" />
+    <title>Commentaire de course · Crashout Circuit</title>
+    <link rel="stylesheet" href="./commentary/commentary.css" />
+  </head>
+  <body>
+    <main>
+      <header class="masthead">
+        <div>
+          <p class="brand">Crashout Circuit</p>
+          <h1>Commentaire de course</h1>
+        </div>
+        <div class="sources" role="group" aria-label="Source de course">
+          <button type="button" id="comment-live" aria-pressed="true">Direct</button>
+          <button type="button" id="comment-demo" aria-pressed="false">Lancer la démo</button>
+        </div>
+      </header>
+
+      <div class="columns">
+        <section class="track-card" aria-label="Course suivie">
+          <header class="track-head">
+            <p id="comment-connection" role="status">Recherche du salon…</p>
+            <span id="comment-phase">En attente</span>
+          </header>
+          <section class="caption" aria-label="Sous-titre">
+            <header><strong id="comment-role">Commentaire</strong>
+              <button type="button" id="comment-audio" aria-pressed="false">Activer les voix</button>
+            </header>
+            <p id="comment-caption" aria-live="polite" aria-atomic="true">En attente du prochain fait de course.</p>
+          </section>
+          <div class="track-map">
+            <canvas id="comment-map" aria-label="Plan du circuit et position des voitures" role="img"></canvas>
+            <p id="comment-waiting">Le circuit s’affichera lorsqu’il sera prêt.</p>
+          </div>
+          <div class="scores" aria-label="État des voitures">
+            <div class="score cyan" id="comment-team-a"><strong>Cyan</strong><span>—</span></div>
+            <div class="score rose" id="comment-team-b"><strong>Rose</strong><span>—</span></div>
+          </div>
+        </section>
+
+        <aside>
+          <section class="voice-card" aria-labelledby="voice-heading">
+            <h2 id="voice-heading">Les voix</h2>
+            <button type="button" id="comment-audition">Écouter le duo</button>
+            <label for="voice-direct">Direct</label>
+            <select id="voice-direct"></select>
+            <label for="voice-analyse">Analyse</label>
+            <select id="voice-analyse"></select>
+            <p id="comment-voices-status" role="status"></p>
+          </section>
+          <section class="history-card" aria-labelledby="history-heading">
+            <h2 id="history-heading">Dernières interventions</h2>
+            <ol id="comment-history" class="history" aria-label="Historique du commentaire"></ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./commentary/main.ts"></script>
+  </body>
+</html>

@@ -12,7 +12,7 @@ const devRoutes: Plugin = {
   configureServer(server) {
     const pages: Record<string, string> = {
       '/play': '/client-phone/', '/test': '/client-phone/test.html', '/test/mobile': '/client-phone/mobile-test.html',
-      '/table': '/client-table/', '/watch': '/client-spectator/',
+      '/table': '/client-table/', '/watch': '/client-spectator/', '/commentateur': '/client-spectator/commentateur.html',
       '/oz': '/client-oz/', '/admin': '/client-admin/', '/wiimote': '/client-wiimote/',
     };
     server.middlewares.use((req, res, next) => {
@@ -39,6 +39,7 @@ export default defineConfig({
         mobileTest: resolve(__dirname, 'client-phone/mobile-test.html'),
         spectator: resolve(__dirname, 'client-spectator/index.html'),
         grandPrix: resolve(__dirname, 'client-spectator/grand-prix.html'),
+        commentary: resolve(__dirname, 'client-spectator/commentateur.html'),
         phone: resolve(__dirname, 'client-phone/index.html'),
         wiimote: resolve(__dirname, 'client-wiimote/index.html'),
       },
