@@ -4,7 +4,7 @@
  * Fonctions appelées par les méthodes de Renderer (server/Renderer.ts), qui garde l'état et délègue ici.
  */
 import type { GameState, Team, Vec2 } from '../../server/types.js';
-import { LOGICAL_W, LOGICAL_H, rotationTowardsTeam, TANGIBLE_DEPOT, NEUTRAL_CONTROLS, inTangibleDepot } from '../../server/layout.js';
+import { LOGICAL_W, LOGICAL_H, rotationTowardsTeam, TANGIBLE_DEPOT, NEUTRAL_CONTROLS, inTangibleDepot, depotPose } from '../../server/layout.js';
 import { drawItemIcon } from '../ui/HUD.js';
 import { TEAM_COLOR, type SlingPreview } from '../view.js';
 import { icon, contacts } from '../ui/icons.js';
@@ -88,7 +88,30 @@ export function drawNeutralZones(renderer: Renderer, ctx: Ctx,state: GameState):
     else{ctx.beginPath();for(let x=-l/2+12;x<l/2;x+=16){ctx.moveTo(x,-w/2+5);ctx.lineTo(x-8,w/2-5);}ctx.stroke();}
     ctx.restore();
   }
+  if (state.phase === 'RACE' && state.tangiblePlacementMode === 'touch' && !state.soloTest && !state.tutorial && !state.scenario?.guide) {
+    drawDepotCommands(ctx, state);
+  }
   ctx.restore();
+}
+
+/** Propose un choix sur le dépôt, avec l'état de la pose ou l'action de retour en réserve. */
+function drawDepotCommands(ctx: Ctx, state: GameState): void {
+  ctx.font = '700 15px system-ui';
+  ctx.textAlign = 'center';
+  const pending = state.tangiblePlacement;
+  for (const id of [1, 2, 3] as const) {
+    const at = depotPose(id);
+    const label = id === 1 ? 'Mur' : `Pilier ${id - 1}`;
+    const placed = state.tangibles[id]?.status === 'placed';
+    const choice = pending?.id === id && pending.source === 'table';
+    if (choice || placed) {
+      ctx.fillStyle = choice ? '#ffce66' : '#f2f6f7';
+      ctx.fillText(choice ? 'Annuler' : 'Ranger', at.x * LOGICAL_W, at.y * LOGICAL_H);
+    }
+    ctx.fillStyle = '#d5e0e5';
+    ctx.fillText(label, at.x * LOGICAL_W, at.y * LOGICAL_H + 37);
+  }
+  ctx.fillText(pending ? 'Pose à 2 doigts' : 'Toucher pour choisir', 1844, 717);
 }
 
 /** Dessine les pierres en vol et les avertissements d’impact destinés aux deux équipes. */

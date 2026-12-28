@@ -21,7 +21,7 @@ assert.equal(fromServerMachine(request('192.168.75.23'), own), false, 'un télé
 
 // 2 — Sur un vrai serveur lancé avec CRASHOUT_SPECTATORS=0.
 const server = spawn(process.execPath, ['dist/server/index.js'], { env: {
-  ...process.env, PORT: '0', CRASHOUT_SPECTATOR_PORT: '0', CRASHOUT_SPECTATORS: '0', CRASHOUT_LOCAL_NETWORK: undefined,
+  ...process.env, PORT: '0', CRASHOUT_SPECTATOR_PORT: '0', CRASHOUT_SPECTATORS: '0', CRASHOUT_OZ: '1', CRASHOUT_LOCAL_NETWORK: undefined,
   CRASHOUT_TLS_KEY: undefined, CRASHOUT_TLS_CERT: undefined, CRASHOUT_PUBLIC_URL: undefined,
 } });
 const exit = once(server, 'exit');

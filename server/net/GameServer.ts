@@ -87,7 +87,6 @@ export class GameServer {
     this.physics = new PhysicsLoop(this.state, this.rules, /* Diffuse le snapshot demandé par la boucle de physique. */ () => this.broadcastTick());
     this.wss.on('connection', this.onConnection.bind(this));
     this.physics.start();
-    console.log('[GameServer] Initialized');
   }
 
   /** Enregistre le rôle du client, lui envoie l’état complet et installe ses gestionnaires réseau. */
@@ -98,7 +97,6 @@ export class GameServer {
 
     const client: ConnectedClient = { ws, role, id: Symbol(role) };
     this.clients.add(client);
-    console.log(`[GameServer] Client connected: ${role} (total: ${this.clients.size})`);
 
     // Send current state immediately
     this.sendTo(ws, {
@@ -129,7 +127,6 @@ export class GameServer {
   private onDisconnect(client: ConnectedClient): void {
     this.clients.delete(client);
     this.hybridSlingshot.disconnect(client.id);
-    console.log(`[GameServer] Client disconnected: ${client.role} (total: ${this.clients.size})`);
     if (client.role === 'player') {
       const seat = this.state.soloTest
         ? this.playerSeats.release(client.id)
@@ -143,7 +140,9 @@ export class GameServer {
       return;
     }
     if ([...this.clients].some(c => c.role === client.role)) return;
-    if (client.role === 'table' || !this.state.tangiblePlacement?.seat) this.rules.cancelTangiblePlacement();
+    if (client.role === 'table' || (!this.state.tangiblePlacement?.seat && !this.state.tangiblePlacement?.source)) {
+      this.rules.cancelTangiblePlacement();
+    }
     if (client.role !== 'table') return;
     releaseTableSteering(this.rules);
     this.state.wiimotes = { A: null, B: null };

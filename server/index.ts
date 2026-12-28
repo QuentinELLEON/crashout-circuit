@@ -41,6 +41,7 @@ const MIME: Record<string, string> = {
 const localMode = process.env.CRASHOUT_LOCAL_NETWORK === '1';
 const soloTest = process.env.CRASHOUT_SOLO_TEST === '1';
 const developerTools = process.env.CRASHOUT_DEV_TOOLS === '1';
+const ozEnabled = process.env.CRASHOUT_OZ === '1';
 const soloTools = soloTest && developerTools;
 const spectatorsOpenAtStartup = process.env.CRASHOUT_SPECTATORS !== '0';
 const hostAccess = new HostAccess(spectatorsOpenAtStartup || localMode, localMode ? isLoopback : undefined);
@@ -101,6 +102,7 @@ const handleRequest: RequestListener = (req, res) => {
 
   // Full server-side journal of pylon events (task 15)
   if (url.pathname === '/api/oz-log') {
+    if (!ozEnabled) { res.writeHead(404).end(); return; }
     if (!hostAccess.authorize(req, res, url, encrypted(req))) return;
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify(gameServer.rules.tangibleLog));
@@ -201,7 +203,8 @@ function sendSessionInfo(req: IncomingMessage, res: ServerResponse, spectatorOnl
   const playerBase = isLocal ? `${protocol}://localhost:${port}` : playerHost ?? origins[0];
   const playerUrl = spectatorOnly ? playerBase && new URL('/play', playerBase).href : '/play';
   res.end(JSON.stringify({
-    ...connection, baseUrls: origins, room: gameServer.room, spectators: spectators.enabled, viewers: spectators.count,
+    ...connection, ozUrls: ozEnabled ? connection.ozUrls : [], baseUrls: origins,
+    room: gameServer.room, spectators: spectators.enabled, viewers: spectators.count,
     spectatorUrls: spectatorAddresses(), playerUrl,
   }));
 }
@@ -214,7 +217,7 @@ const interfacePages = new Map([
 function servePage(req: IncomingMessage, res: ServerResponse, url: URL): void {
   const pathname = url.pathname.replace(/\/$/, '') || '/';
   const page = interfacePages.get(pathname);
-  if (!page) {
+  if (!page || pathname === '/oz' && !ozEnabled) {
     res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<!doctype html><meta charset="utf-8"><h1>Page introuvable</h1><a href="/play">Rejoindre la partie</a>');
     return;
@@ -240,7 +243,7 @@ const { server: httpServer, protocol, publicUrl } = transport;
 const { server: spectatorServer, protocol: spectatorProtocol } = spectatorTransport;
 const wss = new WebSocketServer({ noServer: true, verifyClient: ({ req }: { req: IncomingMessage }) => {
   const role = socketRole(req.url?.split('?')[0] ?? '');
-  return role === 'player' || (role !== null && hostAccess.allow(req));
+  return role === 'player' || (role !== null && (role !== 'oz' || ozEnabled) && hostAccess.allow(req));
 } });
 httpServer.on('upgrade', upgrade);
 if (localMode) {
@@ -298,12 +301,12 @@ function announceSpectators(enabled: boolean): void {
     console.log('   Spectateurs fermés : les accès joueurs restent disponibles.');
     return;
   }
-  console.log('   Spectateurs ouverts : liens privés pour la table et Oz sur le réseau.');
+  console.log('   Spectateurs ouverts : utilisez le lien privé de la table.');
   const base = announcedAddresses(port).baseUrls[0] ?? `${protocol}://localhost:${port}`;
   const [spectatorUrl] = spectatorAddresses();
   if (spectatorUrl) console.log(spectatorLines(spectatorUrl).join('\n'));
   console.log(`   Table: ${hostAccess.url(base, soloTools ? '/table' : '/')}`);
-  console.log(`   Oz:    ${hostAccess.url(base, '/oz')}`);
+  if (ozEnabled) console.log(`   Oz:    ${hostAccess.url(base, '/oz')}`);
 }
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3000;
@@ -321,7 +324,7 @@ function announceGameServer(): void {
   const links = (): BannerOptions => {
     const { baseUrls, secure, secureBaseUrls } = announcedAddresses(port);
     return {
-      port, protocol, baseUrls, secure, secureBaseUrls, room: gameServer.room, developerTools, soloTest,
+      port, protocol, baseUrls, secure, secureBaseUrls, room: gameServer.room, developerTools, soloTest, ozEnabled,
       adminUrl: hostAccess.url(baseUrls[0] ?? local, '/admin', !localMode || baseUrls.length > 0),
       spectatorUrl: spectators.enabled ? (baseUrls[0] ?? local) + '/watch' : undefined,
       localHttps: !!localNetwork,

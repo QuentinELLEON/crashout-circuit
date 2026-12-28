@@ -143,6 +143,20 @@ export function handleTableGameplay(rules: GameRules, msg: ClientMessage): void 
     case 'TangibleTouchPlaced':
       if (!guide) rules.onTangibleTouchPlaced(msg);
       break;
+    case 'TangiblePrepare':
+      if (!guide && !rules.state.tutorial && !rules.state.tangiblePlacement && rules.state.tangibles[msg.id]?.status === 'parked') {
+        rules.prepareTangiblePlacement(msg.id, 'table');
+      }
+      break;
+    case 'TangiblePlacementCancel':
+      if (rules.state.tangiblePlacement?.source === 'table') rules.cancelTangiblePlacement();
+      break;
+    case 'TangibleRemoved':
+      if (!guide && !rules.state.tutorial && !rules.state.tangiblePlacement && rules.state.tangiblePlacementMode === 'touch'
+        && rules.state.tangibles[msg.id]?.status === 'placed') {
+        rules.onTangibleRemoved(msg);
+      }
+      break;
   }
 }
 

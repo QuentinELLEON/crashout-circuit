@@ -37,10 +37,12 @@ assert.deepEqual(sessionAddresses(3000, 'https', new URL('https://table.example.
 
 const base = {
   port: 3000, protocol: 'http' as const, baseUrls: ['http://192.168.75.9:3000'], secure: false, room: 'HL5B2',
-  developerTools: false, soloTest: false, lapsToWin: 3, physicsHz: 60, hostUrl: (origin: string, path = '/') => origin + path,
+  developerTools: false, soloTest: false, ozEnabled: true, lapsToWin: 3, physicsHz: 60,
+  hostUrl: (origin: string, path = '/') => origin + path,
 };
 const banner = startupLines(base).join('\n');
 assert.equal(banner.match(/http:\/\/\d+\.\d+\.\d+\.\d+:3000\/oz/g)?.length, 1, 'une seule adresse Oz');
+assert.ok(!startupLines({ ...base, ozEnabled: false }).join('\n').includes('/oz'));
 assert.equal(banner.match(/play\?room=HL5B2/g)?.length, 1, 'une seule adresse joueurs');
 assert.ok(!banner.includes('Spectateur:') && !banner.includes('Autres'));
 assert.ok(banner.includes('HTTP : capteurs iOS indisponibles'));

@@ -14,7 +14,6 @@ const form = document.querySelector<HTMLFormElement>('#settings')!;
 const room = document.querySelector('#room')!;
 const status = document.querySelector('#status')!;
 const join = document.querySelector<HTMLAnchorElement>('#join')!;
-const oz = document.querySelector<HTMLAnchorElement>('#oz')!;
 const seats = document.querySelector('#seats')!;
 const commands = [...document.querySelectorAll<HTMLButtonElement>('[data-command]')];
 const select = form.elements.namedItem('theme') as HTMLSelectElement;
@@ -25,7 +24,6 @@ let current: Snapshot | null = null, busy = false, editing = false, seatKey = ''
 function apply(value: Snapshot): void {
   current = value;
   room.textContent = `Salon ${value.room} · ${phaseLabel[value.phase]}${value.wideTable ? ' · circuit agrandi' : ''}`;
-  oz.hidden = value.soloTest;
   renderScenario(value);
   if (!editing) {
     for (const key of ['theme', 'difficulty', 'lapsToWin', 'sessionMaxSeconds'] as const) {

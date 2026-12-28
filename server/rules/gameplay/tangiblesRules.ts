@@ -29,13 +29,13 @@ export function parkedTangible(rules: GameRules, id:number): Tangible {
 }
 
 /** Retire l’ancien effet de l’objet et crée une autorisation unique pour ses prochains contacts. */
-export function prepareTangiblePlacement(rules: GameRules, id: number, seat?: SeatId): void {
+export function prepareTangiblePlacement(rules: GameRules, id: number, owner?: SeatId | 'table'): void {
   if (rules.state.tangiblePlacementMode !== 'touch' || !tangibleDefinition(id)
     || !['READY','RACE'].includes(rules.state.phase)) return;
   rules.state.tangibles[id]=parkedTangible(rules, id);
   rebuildTangibles(rules);
   rules.state.tangiblePlacement = {id:id as 1|2|3, token:++rules.placementToken,
-    expiresAt:rules.now+TANGIBLE_WAIT_MS, ...(seat && { seat })};
+    expiresAt:rules.now+TANGIBLE_WAIT_MS, ...(owner === 'table' ? { source: owner } : owner && { seat: owner })};
   rules.host.broadcastFull();
 }
 
