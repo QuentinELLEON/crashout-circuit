@@ -27,7 +27,7 @@ export function composePlacementDialog(dialog: HTMLDialogElement, settings: HTML
   bottom.className = 'placement-bottom';
   controls.precision.classList.add('placement-precision');
   controls.precision.append(controls.sensor);
-  footer.append(controls.precision, actions);
+  footer.append(controls.precision, controls.zoom.root, actions);
   bottom.append(status, footer);
   dialog.append(header, rotate, guide, canvas, controls.tools, bottom);
   return guide;

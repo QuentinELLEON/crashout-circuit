@@ -16,6 +16,8 @@ type Actions = {
   offset(delta: number): void;
   rotate(delta: number): void;
   power(power: number): void;
+  width(step: number): void;
+  zoom(step: number): void;
   tilt(): void;
   openSettings(): void;
 };
@@ -28,6 +30,7 @@ export class PlacementControls {
   readonly precision = document.createElement('details');
   readonly sensor = document.createElement('div');
   readonly sensorStatus = document.createElement('p');
+  readonly zoom;
   readonly enableTilt;
   private readonly gyroSettings;
   private readonly choices;
@@ -35,6 +38,7 @@ export class PlacementControls {
   private readonly force = document.createElement('input');
   private readonly rotate;
   private readonly offset;
+  private readonly width;
   private readonly forceField;
 
   constructor(actions: Actions) {
@@ -67,9 +71,12 @@ export class PlacementControls {
     summary.textContent = 'Viser avec les commandes';
     this.offset = pair('Décaler à gauche', 'Décaler à droite', delta => actions.offset(delta * 15));
     this.rotate = pair('Angle −15°', 'Angle +15°', delta => actions.rotate(delta * 15));
+    this.width = pair('Boost plus étroit', 'Boost plus large', actions.width);
+    this.zoom = pair('Zoom −', 'Zoom +', actions.zoom);
+    this.zoom.root.classList.add('placement-zoom');
     this.forceField = labelledInput('Puissance du tir', this.force);
     this.precision.append(summary, labelledInput('Position le long du circuit', this.position), this.offset.root,
-      this.rotate.root, this.forceField);
+      this.rotate.root, this.width.root, this.forceField);
 
     this.enableTilt = actionButton('Activer l’inclinaison', actions.tilt);
     this.gyroSettings = actionButton('Ouvrir les réglages du gyroscope', actions.openSettings);
@@ -95,8 +102,9 @@ export class PlacementControls {
     if (hint !== this.instruction.textContent) this.instruction.textContent = hint;
     this.sensor.hidden = this.sensorStatus.hidden = this.forceField.hidden = tool !== 'slingshot';
     this.rotate.root.hidden = tool !== 1 && tool !== 'slingshot' && tool !== 'boost';
+    this.width.root.hidden = tool !== 'boost';
     this.position.disabled = this.force.disabled = !enabled;
-    for (const button of [...this.offset.buttons, ...this.rotate.buttons]) button.disabled = !enabled;
+    for (const button of [...this.offset.buttons, ...this.rotate.buttons, ...this.width.buttons]) button.disabled = !enabled;
     if (target?.kind === 'slingshot') updateRange(this.force, Math.round(target.power * 100));
   }
 
