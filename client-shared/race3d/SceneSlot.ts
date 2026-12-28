@@ -14,7 +14,7 @@ export class SceneSlot {
   private closed = false;
   failed = false;
 
-  constructor(private readonly fallback: (reason: SceneFailure) => void) {
+  constructor(private readonly fallback: (reason: SceneFailure) => void, private readonly pixelRetro = false) {
     this.canvas.hidden = true;
     this.canvas.setAttribute('aria-label', 'Circuit en 3D');
     this.canvas.addEventListener('webglcontextlost', this.contextLost);
@@ -36,7 +36,7 @@ export class SceneSlot {
       void import('./RaceScene.js').then(({ RaceScene: Renderer }) => {
         if (this.closed || this.failed) return;
         try {
-          this.scene = new Renderer(this.canvas);
+          this.scene = new Renderer(this.canvas, this.pixelRetro);
         } catch (error) {
           this.fail('webgl', error);
         }

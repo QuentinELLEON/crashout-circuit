@@ -10,7 +10,7 @@ import { TEAM_COLOR } from '../../view.js';
 import { glow, NEON, plate } from './neon.js';
 import type { ThemeId, CircuitTheme } from '../themes.js';
 import { TrailBuffer, TRAIL_LIFE_MS } from '../VisualMotion.js';
-import { paintRetroKart, drawRetroExhaust } from '../retro/RetroKart.js';
+import { paintRetroKart, drawRetroExhaust, RETRO_ANGLE_STEP } from '../retro/RetroKart.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -174,7 +174,8 @@ export class NeonVehicles {
       scale = Math.max(.03, 1 - k * .97); alpha = (1 - k) ** 1.5; drop = k * 32;
     } else if (car.disabled && this.fallen.has(car.team)) return;
     const speed = Math.min(1.7, Math.abs(car.speed) / 260);
-    ctx.save(); ctx.translate(car.pos.x, car.pos.y + drop); ctx.rotate(car.angle); ctx.scale(scale, scale); ctx.globalAlpha = alpha;
+    const angle = this.theme === 'retro' ? Math.round(car.angle / RETRO_ANGLE_STEP) * RETRO_ANGLE_STEP : car.angle;
+    ctx.save(); ctx.translate(car.pos.x, car.pos.y + drop); ctx.rotate(angle); ctx.scale(scale, scale); ctx.globalAlpha = alpha;
     ctx.fillStyle = '#00000070'; ctx.beginPath(); ctx.ellipse(1, 4, 15, 9, 0, 0, Math.PI * 2); ctx.fill();
     if (!car.disabled) {
       glow(ctx, 0, 0, 30 + speed * 8, color, boost ? .8 : (this.theme==='neon'||this.theme==='scrap')?.3:this.theme==='retro'?.55:.08, .65);

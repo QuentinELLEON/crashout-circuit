@@ -4,7 +4,7 @@ import type { TrackGeometry, Vec2 } from '../../server/types.js';
 import { LOGICAL_H, LOGICAL_W } from '../../server/layout.js';
 import { visibleTrackEdges } from '../trackVisibility.js';
 
-export type MapColors = { ground: string; road: string; edge: string };
+export type MapColors = { ground: string; road: string; edge: string; edgeWidth?: number };
 export const MAP_COLORS: MapColors = { ground: '#17242c', road: '#455460', edge: '#dee7ec' };
 
 export class TrackLayer {
@@ -42,7 +42,7 @@ function paintTrack(ctx: CanvasRenderingContext2D, track: TrackGeometry, colors:
   ctx.fill();
   ctx.stroke();
   ctx.strokeStyle = colors.edge;
-  ctx.lineWidth = 5;
+  ctx.lineWidth = colors.edgeWidth ?? 5;
   ctx.beginPath();
   for (const [side, edge] of edges.entries()) {
     for (let i = 0; i < edge.length; i++) {

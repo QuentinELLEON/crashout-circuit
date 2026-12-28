@@ -1,16 +1,14 @@
-/** Assemble le kart 3D à facettes du thème Rétro 64 et y installe le pilote de l’équipe. */
+/** Assemble le kart 3D à facettes du thème Rétro 64. */
 import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshLambertMaterial, TorusGeometry } from 'three';
 import type { BufferGeometry } from 'three';
-import type { Team } from '../../../server/types.js';
-import { buildRetroDriver } from './retroDrivers.js';
 
 type XYZ = [number, number, number];
 
 /** Les roues communes sont grossies pour obtenir les pneus ballons du kart. */
 export const RETRO_WHEEL_SCALE: XYZ = [1.22, 1.22, 1.6];
 
-/** Ajoute caisse, moteur, aileron et pilote ; les roues restent celles que le modèle anime déjà. */
-export function buildRetroKart(design: Group, team: Team, paint: MeshLambertMaterial, carbon: MeshLambertMaterial,
+/** Ajoute caisse, moteur et aileron. Le modèle anime les roues communes. */
+export function buildRetroKart(design: Group, paint: MeshLambertMaterial, carbon: MeshLambertMaterial,
   alloy: MeshLambertMaterial): void {
   const white = new MeshLambertMaterial({ color: 0xfff6e4, flatShading: true });
   const add = (shape: BufferGeometry, material: MeshLambertMaterial, position: XYZ): Mesh => {
@@ -38,5 +36,4 @@ export function buildRetroKart(design: Group, team: Team, paint: MeshLambertMate
   box([3, 8, 11], [-9.5, 10.5, 0], carbon);
   const wheel = add(new TorusGeometry(3.6, .8, 5, 10), carbon, [6.5, 13, 0]);
   wheel.rotation.y = Math.PI / 2;
-  buildRetroDriver(design, team, paint);
 }

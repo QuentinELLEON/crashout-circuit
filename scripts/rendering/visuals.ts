@@ -399,7 +399,7 @@ for (const theme of THEMES) /* Vérifie la réutilisation du revêtement statiqu
   for (let i = 0; i < 100; i++) renderer.render(view);
   assert.equal(renderer.stats.trackBuilds, 3); assert.equal(renderer.stats.trailPoints, points);
   surface.width = 3840; surface.height = 2160; renderer.render(view);
-  assert.equal(renderer.stats.trackBuilds, 4, 'resize updates the cached deck resolution');
+  assert.equal(renderer.stats.trackBuilds, theme.id === 'retro' ? 3 : 4, 'Rétro conserve son canevas interne fixe');
 });
 /** Vérifie le nettoyage des trajectoires lors d’un changement de session et en animations réduites. */
 test('reduced motion and new game clear trajectory history', () => {
@@ -453,7 +453,6 @@ test('switching themes preserves race data, reuses each deck and clears incompat
   assert.equal(renderer.stats.trackBuilds, 2, 'the previous theme is retained, including its cached road');
   assert.equal(JSON.stringify(state), before);
 });
-/** Vérifie le menu public et l'activation explicite des outils et de l'ancien tutoriel. */
 test('the public lobby offers scenarios and race modes; the old tutorial is opt-in',()=>{
  const {view,state,renderer}=scene();state.phase='LOBBY';state.developerTools=false;recordedText=[];renderer.render(view);
  assert.ok(recordedText.includes('SCÉNARIOS'));assert.ok(recordedText.includes('COURSE'));assert.ok(recordedText.includes('VS CPU'));
@@ -461,7 +460,6 @@ test('the public lobby offers scenarios and race modes; the old tutorial is opt-
  state.tutorialButton=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('TUTORIEL'));
  state.developerTools=true;recordedText=[];renderer.render(view);assert.ok(recordedText.includes('CLAVIER'));assert.ok(!recordedText.includes('ESSAI OBJETS'));assert.ok(!recordedText.includes('MANETTE WII'));recordedText=null;
 });
-/** Vérifie que l’écran de préparation ne montre un QR individuel que pour les postes joués hors de la table. */
 test('the setup screen draws one QR card per phone or Wii seat, the spectator QR, and a start button that waits for them', () => {
   const { view, state, renderer } = scene(); state.phase = 'SETUP';
   const links = { room: 'ABCDE', base: 'http://192.168.1.20:3000', spectator: 'http://192.168.1.20:3002', qr: new Map<string, HTMLCanvasElement>() };

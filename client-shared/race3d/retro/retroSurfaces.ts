@@ -1,5 +1,6 @@
 /** Prépare les textures à gros pixels de la piste et de la pelouse du thème Rétro 64. */
 import { CanvasTexture, NearestFilter, RepeatWrapping, SRGBColorSpace } from 'three';
+import { RETRO } from '../../raceMap/retroPalette.js';
 
 const SIZE = 64;
 const BLOCK = 4;
@@ -25,7 +26,7 @@ function pixels(shade: (x: number, y: number, grain: number) => string): CanvasT
 }
 
 export function retroAsphalt(): CanvasTexture {
-  return pixels((_x, _y, grain) => grain > .86 ? '#8d8f9c' : grain < .18 ? '#6c6e7c' : '#7b7d8a');
+  return pixels((_x, _y, grain) => grain > .86 ? '#8d8f9c' : grain < .18 ? '#6c6e7c' : RETRO.asphalt);
 }
 
 /** Damier de tonte à deux verts, parsemé de rares fleurs. */
@@ -34,6 +35,6 @@ export function retroLawn(): CanvasTexture {
     if (grain > .985) return '#fff35c';
     const light = (x < SIZE / 2) !== (y < SIZE / 2);
     if (grain > .78) return light ? '#62c84a' : '#4db33f';
-    return light ? '#4fba41' : '#3d9f36';
+    return light ? RETRO.grass : RETRO.grassShade;
   });
 }

@@ -11,11 +11,17 @@ export function shotFor(mode: CameraMode, pos: Vec2, angle: number, bounds: { ce
   const at = (forward: number, height: number): Position => [pos.x + x * forward, height, pos.y + z * forward];
   switch (mode) {
     case 'cockpit': return { eye: at(4, 19), target: at(100, 16), fov: 49, far: COCKPIT_FOG.clip, top: false };
-    case 'chase': return { eye: at(-87, 61), target: at(46, 10), fov: 48, far: 1700, top: false };
+    case 'chase': return { eye: at(-90, 60), target: at(46, 22), fov: 48, far: 1700, top: false };
     case 'overview': {
       const { center, span } = bounds;
       return { eye: [center.x, span * 1.22, center.y], target: [center.x, 0, center.y], fov: 54,
         far: span * 3 + 100, top: true };
     }
   }
+}
+
+/** Suit le cap sans sauter lorsque la voiture franchit la coupure de ±π. */
+export function followHeading(current: number, target: number, smoothing: number): number {
+  const delta = target - current;
+  return current + Math.atan2(Math.sin(delta), Math.cos(delta)) * smoothing;
 }

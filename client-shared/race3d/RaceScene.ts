@@ -3,11 +3,11 @@ import { AmbientLight, BoxGeometry, Color, DirectionalLight, Fog, Mesh, MeshBasi
   Group, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
 import type { Material, Texture } from 'three';
 import type { RaceViewState } from '../../server/protocol/raceView.js';
-import type { ThemeId } from '../../server/protocol/theme.js';
+import { isThemeId, type ThemeId } from '../../server/protocol/theme.js';
 import type { Team, TrackGeometry, Vec2 } from '../../server/types.js';
 import type { CarPose } from '../raceMap/objects2d.js';
 import { CarModel } from './carModel.js';
-import { COCKPIT_FOG, shotFor, type CameraMode, type CameraShot } from './cameras.js';
+import { COCKPIT_FOG, followHeading, shotFor, type CameraMode, type CameraShot } from './cameras.js';
 import { roadPaint, skyPaint, stipple } from './paint.js';
 import { LOOKS } from './looks.js';
 import { ThemeStage } from './ambience/ThemeStage.js';
@@ -15,6 +15,7 @@ import { terrainSurface } from './ambience/surfaces.js';
 import { Venue } from './venue/Venue.js';
 import { RaceObjects } from './RaceObjects.js';
 import { RoadMesh } from './RoadMesh.js';
+import { RETRO_PHONE_SIZE } from '../raceMap/retroPalette.js';
 
 export class RaceScene {
   private readonly renderer: WebGLRenderer;
@@ -39,6 +40,7 @@ export class RaceScene {
   private readonly ground;
   private width = 0;
   private height = 0;
+  private pixelated = false;
   private slow = false;
   private frameTime = 0;
   private samples = 0;
@@ -50,7 +52,7 @@ export class RaceScene {
   private lastTrack: TrackGeometry['baseCenterline'] | null = null;
   private bounds = { center: { x: 960, y: 540 }, span: 1800 };
 
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly pixelRetro = false) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, stencil: true, powerPreference: 'low-power' });
     this.scene.background = this.clearSky;
     this.scene.add(new AmbientLight(0xdce9ff, 1.65));
@@ -67,9 +69,10 @@ export class RaceScene {
   }
 
   draw(state: RaceViewState, poses: Record<Team, CarPose>, mode: CameraMode | CameraShot, team: Team, now: number, reduced: boolean): boolean {
-    if (!state.track || !this.resize()) return false;
+    const theme = isThemeId(state.theme) ? state.theme : 'scrap';
+    if (!state.track || !this.resize(this.pixelRetro && theme === 'retro')) return false;
     const delta = this.profile();
-    this.updateTrack(state.track, state.trackVersion, state.theme);
+    this.updateTrack(state.track, state.trackVersion, theme);
     const look = LOOKS[this.theme];
     const cockpit = mode === 'cockpit';
     this.scene.fog = cockpit ? this.cockpitFog : null;
@@ -118,8 +121,7 @@ export class RaceScene {
       return mode;
     }
     if (reduced || this.previousMode !== mode || this.previousTeam !== team) this.heading = pose.angle;
-    const d = pose.angle - this.heading;
-    this.heading += Math.atan2(Math.sin(d), Math.cos(d)) * (mode === 'cockpit' ? .5 : .23);
+    this.heading = followHeading(this.heading, pose.angle, mode === 'cockpit' ? .5 : .12);
     this.previousMode = mode;
     this.previousTeam = team;
     return shotFor(mode, pose.pos, this.heading, this.bounds);
@@ -163,6 +165,9 @@ export class RaceScene {
       model.root.visible = team !== hidden && (team === 'A' || !state.soloTest);
       model.root.position.set(pose.pos.x, 0, pose.pos.y);
       model.root.rotation.y = -pose.angle;
+      const lag = pose.angle - this.heading;
+      model.body.rotation.x = delta && this.previousMode === 'chase' && this.previousTeam === team && !car.disabled
+        ? Math.max(-Math.PI / 22.5, Math.min(Math.PI / 22.5, Math.atan2(Math.sin(lag), Math.cos(lag)))) : 0;
       if (model.root.visible) model.animate(car.speed, car.disabled, delta);
     }
   }
@@ -193,7 +198,7 @@ export class RaceScene {
     this.sun.color.set(look.light);
     this.cockpitFog.color.set(look.fog);
     this.sky.dispose();
-    this.sky = skyPaint(look);
+    this.sky = skyPaint(look, theme);
     for (const model of Object.values(this.car)) model.setTheme(theme);
     for (const material of Object.values(this.roadMaterials)) {
       material.map?.dispose();
@@ -220,14 +225,16 @@ export class RaceScene {
       span: Math.max(350, bottom - top, (right - left) / this.camera.aspect) + 150 };
   }
 
-  private resize(): boolean {
+  private resize(pixelated: boolean): boolean {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!w || !h) return false;
-    if (w !== this.width || h !== this.height) {
+    if (w !== this.width || h !== this.height || pixelated !== this.pixelated) {
       this.width = w;
       this.height = h;
-      this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * (this.slow ? .5 : this.mobile ? .75 : 1));
-      this.renderer.setSize(w, h, false);
+      this.pixelated = pixelated;
+      this.canvas.style.imageRendering = pixelated ? 'pixelated' : '';
+      this.renderer.setPixelRatio(pixelated ? 1 : Math.min(devicePixelRatio, 2) * (this.slow ? .5 : this.mobile ? .75 : 1));
+      this.renderer.setSize(pixelated ? RETRO_PHONE_SIZE.width : w, pixelated ? RETRO_PHONE_SIZE.height : h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       if (this.lastStateTrack) this.updateBounds(this.lastStateTrack);

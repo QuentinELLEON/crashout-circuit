@@ -8,6 +8,7 @@ import type { GameState, Team, Vec2 } from '../../../server/types.js';
 import { boostFrame } from '../../../server/track/boostGeometry.js';
 import { themeLook, type ThemeId } from '../themes.js';
 import { paintItemBox } from '../retro/RetroItemBox.js';
+import { paintRetroTangible } from '../retro/RetroTangibles.js';
 import { drawItemIcon } from '../../ui/HUD.js';
 import { TEAM_COLOR } from '../../view.js';
 import { glow, noise, NEON, plate } from './neon.js';
@@ -119,6 +120,11 @@ export class NeonObjects {
         ctx.fillStyle = this.electric + '09'; ctx.strokeStyle = this.electric + '36'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.roundRect(-length/2-fringe, -width/2-fringe, length+fringe*2, width+fringe*2, fringe); ctx.fill(); ctx.stroke();
       }
+      if (this.theme === 'retro') {
+        paintRetroTangible(ctx, length, width, w.angle * Math.PI / 180);
+        ctx.restore();
+        continue;
+      }
       plate(ctx, -length/2, -width/2+4, length, width, 3, '#01060c');
       plate(ctx, -length/2, -width/2, length, width, 3, themeLook(this.theme).material, '#829799');
       ctx.save(); ctx.beginPath(); ctx.rect(-length/2+5, -width/2+4, length-10, width-8); ctx.clip();
@@ -213,6 +219,11 @@ export class NeonObjects {
         }ctx.stroke();
       }
       ctx.rotate(t.angle*Math.PI/180);
+      if (this.theme === 'retro') {
+        paintRetroTangible(ctx, base, base, t.angle * Math.PI / 180, true);
+        ctx.restore();
+        continue;
+      }
       plate(ctx,-base/2,-base/2,base,base,this.theme==='toy'?6:2,themeLook(this.theme).material,themeLook(this.theme).line);
       ctx.scale(base/40,base/40);
       if (this.theme !== 'neon') {

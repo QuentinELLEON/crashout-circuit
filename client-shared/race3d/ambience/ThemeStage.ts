@@ -5,7 +5,7 @@ import type { TrackGeometry } from '../../../server/types.js';
 import { clearance, venuePlots, type Plot } from '../venue/layout.js';
 import { Atmosphere, matrixVoid } from './atmosphere.js';
 import { mayhemProp, scrapProp, toyProp, type Prop } from './props.js';
-import { retroHorizon, retroProp, retroReferee } from '../retro/retroScenery.js';
+import { retroHorizon, retroProp } from '../retro/retroScenery.js';
 
 export class ThemeStage {
   readonly root = new Group();
@@ -33,11 +33,6 @@ export class ThemeStage {
       this.root.add(prop.root);
       return { plot, prop };
     });
-    if (retro) {
-      const starter = retroReferee(track);
-      this.root.add(starter.prop.root);
-      this.actors.push(starter);
-    }
     if (theme === 'scrap' || theme === 'mayhem') {
       this.particles = new Atmosphere(theme, plots.slice(0, 4));
       this.root.add(this.particles.root);
