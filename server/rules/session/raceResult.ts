@@ -12,8 +12,9 @@ export function checkEnd(rules: GameRules, now: number): void {
   const s = rules.state;
   const endlessScenario = !!s.scenario && !rules.scenario?.def.endsRace;
   if (s.phase !== 'RACE' || s.tutorial || endlessScenario || s.sessionMode === 'tangibles-test' || now < s.sessionStartAt) return;
-  /** Classe la progression d’une voiture à partir de ses tours et de son prochain checkpoint. */
-  const progress = (c: Car) => c.lap * 8 + c.checkpointIndex;
+  const sectors = s.track?.checkpoints.length || 8;
+  /** Le point 0 désigne la prochaine ligne d'arrivée, donc le dernier secteur du tour en cours. */
+  const progress = (c: Car) => c.lap * sectors + (c.checkpointIndex + sectors - 1) % sectors;
   let winner: Team | 'draw' | null = null;
   for (const t of TEAMS) if (s.cars[t].lap >= s.params.lapsToWin) { winner = t; break; }
   if (!winner && s.raceDeadline>0 && now >= s.raceDeadline) {

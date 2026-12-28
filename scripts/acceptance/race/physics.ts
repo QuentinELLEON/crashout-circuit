@@ -174,3 +174,13 @@ test('timeout → RESULT, leader wins', () => {
   assert.equal(r.state.phase, 'RESULT');
   assert.equal(r.state.winner, 'A');
 });
+/** Un prochain point de contrôle à zéro indique l'approche de l'arrivée. */
+test('timeout preserves the leader in the last sector before the finish', () => {
+  const r = raceRig();
+  r.state.raceDeadline = r.clock.now - 1;
+  r.state.cars.A.checkpointIndex = 0;
+  r.state.cars.B.checkpointIndex = 6;
+  r.advance(50);
+  assert.equal(r.state.phase, 'RESULT');
+  assert.equal(r.state.winner, 'A');
+});
