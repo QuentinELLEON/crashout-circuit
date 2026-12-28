@@ -49,23 +49,28 @@ export interface TrackHit {
 export function nearestOnTrack(p: Vec2, track: Pick<TrackGeometry, 'centerline' | 'widths'>): TrackHit {
   const c = track.centerline;
   const n = c.length;
-  let best: TrackHit = { index: 0, closest: c[0], distance: Infinity, halfWidth: 70 };
+  if (!n) return { index: 0, closest: c[0], distance: Infinity, halfWidth: 70 };
+  let index = 0, x = c[0].x, y = c[0].y, distance2 = Infinity, halfWidth = 70;
   for (let i = 0; i < n; i++) {
     const a = c[i];
-    const b = c[(i + 1) % n];
+    const next = i + 1 === n ? 0 : i + 1;
+    const b = c[next];
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const len2 = dx * dx + dy * dy;
     const t = len2 < 1e-9 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2));
     const cx = a.x + dx * t;
     const cy = a.y + dy * t;
-    const d = Math.hypot(p.x - cx, p.y - cy);
-    if (d < best.distance) {
-      const w = track.widths[i] * (1 - t) + track.widths[(i + 1) % n] * t;
-      best = { index: i, closest: { x: cx, y: cy }, distance: d, halfWidth: w / 2 };
-    }
+    const rx = p.x - cx, ry = p.y - cy;
+    const d = rx * rx + ry * ry;
+    if (!(d < distance2)) continue;
+    distance2 = d;
+    index = i;
+    x = cx;
+    y = cy;
+    halfWidth = (track.widths[i] * (1 - t) + track.widths[next] * t) / 2;
   }
-  return best;
+  return { index, closest: { x, y }, distance: Math.sqrt(distance2), halfWidth };
 }
 
 /** Ramène l’angle dans l’intervalle compris entre moins pi et pi. */

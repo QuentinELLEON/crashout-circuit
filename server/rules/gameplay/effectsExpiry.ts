@@ -12,12 +12,13 @@ import { CAR_RADIUS, WALL_HALF_THICKNESS, PICKUP_RADIUS, TEAMS, clamp } from '..
 import type { GameRules } from '../GameRules.js';
 import { crossAudienceCheckpoint } from './audienceEffects.js';
 import { soloInkDrill } from './ink/soloInkDrill.js';
+import { applyRaceBoost } from './boost/speedBoost.js';
 
 /** Retire les effets terminés, fait réapparaître les bonus et actualise les besoins du tutoriel. */
 export function expire(rules: GameRules, now: number): void {
   const s = rules.state;
-  s.boostGates = s.boostGates.filter(/* Conserve les accélérations dont la durée d’existence n’est pas écoulée. */ g => g.expiresAt > now);
-  s.walls = s.walls.filter(/* Conserve les murs permanents et les murs de démonstration encore valables. */ w => !w.expiresAt || w.expiresAt > now);
+  if (s.boostGates.some(g => g.expiresAt <= now)) s.boostGates = s.boostGates.filter(g => g.expiresAt > now);
+  if (s.walls.some(w => w.expiresAt && w.expiresAt <= now)) s.walls = s.walls.filter(w => !w.expiresAt || w.expiresAt > now);
 
   for (const p of s.pickups) {
     if (p.respawnAt !== 0 && p.respawnAt <= now) {
@@ -59,22 +60,8 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
   }
   if (s.scenario?.guide?.pausedAt !== undefined) return;
 
-  // Traversée d’une zone d’accélération de son équipe.
-  if (car.boostUntil <= now) {
-    for (const g of s.boostGates) {
-      if (g.team !== team) continue;
-      if (rules.carHitsBoostGate(prev, car.pos, g)) {
-        const k = rules.boostFactor(g.a, g.b);
-        car.boostK = k;
-        car.boostUntil = now + config.boostDurationS * 1000;
-        car.speed = Math.max(car.speed, 0) * (1 + config.boostGain * k);
-        rules.host.feedback('boostHit', car.pos.x, car.pos.y, team);
-        rules.scenarioEvent({ kind: 'boostCrossed', team });
-        if (s.scenario?.guide?.pausedAt !== undefined) return;
-        break;
-      }
-    }
-  }
+  crossBoostGate(rules, car, prev, now);
+  if (s.scenario?.guide?.pausedAt !== undefined) return;
 
   // Chocs contre les murs, champs des piliers et arcs électriques.
   if (car.ghostUntil <= now && car.invulnUntil <= now && !s.testMode.invincible) {
@@ -135,6 +122,19 @@ export function afterMove(rules: GameRules, team: Team, prev: Vec2, now: number)
       rules.host.feedback('checkpoint', cp.pos.x, cp.pos.y, team);
     }
   }
+}
+
+/** Consomme une zone au passage de son équipe, même si une autre accélération est active. */
+function crossBoostGate(rules: GameRules, car: Car, prev: Vec2, now: number): void {
+  const gates = rules.state.boostGates;
+  const index = gates.findIndex(gate => gate.team === car.team && gate.expiresAt > now
+    && rules.carHitsBoostGate(prev, car.pos, gate));
+  if (index < 0) return;
+  const gate = gates[index];
+  gates.splice(index, 1);
+  applyRaceBoost(car, now, rules.boostFactor(gate.a, gate.b), config.boostDurationS * 1000, 'zone');
+  rules.host.feedback('boostHit', car.pos.x, car.pos.y, car.team);
+  rules.scenarioEvent({ kind: 'boostCrossed', team: car.team });
 }
 
 /** Éloigne la voiture du segment touché et réfléchit sa vitesse pour produire le rebond. */

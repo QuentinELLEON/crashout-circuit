@@ -64,6 +64,7 @@ export function interruptAudienceChallenge(car: Car): void {
 
 /** Utilise le même effet d'accélération que les portails de la course. */
 function boost(rules: GameRules, car: Car, now: number): void {
+  if (car.boostUntil <= now || car.boostK <= .6) car.boostFrom = 'public';
   car.boostK = car.boostUntil > now ? Math.max(car.boostK, 0.6) : 0.6;
   car.boostUntil = Math.max(car.boostUntil, now + config.boostDurationS * 1000);
   rules.host.feedback('boostHit', car.pos.x, car.pos.y, car.team);

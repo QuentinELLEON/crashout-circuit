@@ -17,9 +17,10 @@ export class TrackLayer {
     if (this.version === state.trackVersion && this.colors === colors) return this.layer;
     this.version = state.trackVersion;
     this.colors = colors;
-    this.layer.width = LOGICAL_W;
-    this.layer.height = LOGICAL_H;
+    if (this.layer.width !== LOGICAL_W) this.layer.width = LOGICAL_W;
+    if (this.layer.height !== LOGICAL_H) this.layer.height = LOGICAL_H;
     const ctx = this.layer.getContext('2d')!;
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
     if (state.track) paintTrack(ctx, state.track, colors);
     return this.layer;
   }

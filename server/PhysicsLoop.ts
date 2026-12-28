@@ -11,6 +11,7 @@ import { config } from './config.js';
 import { speedScale } from './rules/raceSettings.js';
 import { nearestOnTrack } from './geometry.js';
 import { GameRules, CAR_RADIUS } from './rules/GameRules.js';
+import { finishDrift, steerDrift } from './rules/gameplay/drift/driftRules.js';
 
 const TEAMS: Team[] = ['A', 'B'];
 
@@ -77,10 +78,13 @@ export class PhysicsLoop {
     this.rules.updateCpuTeam(now);
     for (const team of TEAMS) {
       if (s.soloTest && team === 'B') continue;
-      const car = s.cars[team], prev = { ...car.pos };
-      this.integrate(car, this.rules.inputs[team], now, dt);
+      const car = s.cars[team], prev = car.pos, hpBefore = car.hp;
+      const input = this.rules.inputs[team];
+      const drift = steerDrift(this.rules, car, input.steer, now, dt);
+      this.integrate(car, input, now, dt, drift);
       this.checkTrackFall(team, car, now);
       this.rules.afterMove(team, prev, now);
+      finishDrift(this.rules, car, now, hpBefore);
       if (s.scenario?.guide?.pausedAt !== undefined) return;
     }
     this.rules.updateStones(now);
@@ -89,7 +93,7 @@ export class PhysicsLoop {
   }
 
   /** Met à jour la vitesse, l’orientation et la position de la voiture à partir des commandes et des effets actifs. */
-  private integrate(car: Car, input: { throttle: number; steer: number }, now: number, dt: number): void {
+  private integrate(car: Car, input: { throttle: number; steer: number }, now: number, dt: number, drift: number): void {
     const stunned = now < car.stunUntil;
     const tutorial = this.state.tutorial;
     const identifying = tutorial && (['A', 'B'] as const).some(/* Repère une équipe encore à l’identification pour immobiliser les voitures du tutoriel. */ t => tutorial.steps[tutorial.teams[t].step] === 'identify');
@@ -118,16 +122,20 @@ export class PhysicsLoop {
     const diff = target - car.speed;
     const stepV = rate * dt;
     car.speed += Math.abs(diff) <= stepV ? diff : Math.sign(diff) * stepV;
-    // Boost and slow-down also act as a hard cap on the current speed
-    car.speed = Math.max(0, Math.min(maxFwd, car.speed));
+    // L’élan retombe progressivement à la sortie du boost. Le champ électrique garde son plafond immédiat.
+    const recovering = boost === 1 && slow === 1 && car.boostUntil > 0;
+    car.speed = Math.max(0, recovering ? car.speed : Math.min(maxFwd, car.speed));
 
     // Steering scales with speed so the car cannot spin on the spot.
     const grip = Math.max(-1, Math.min(1, car.speed / 100));
     // La tache d'encre alourdit la direction : la voiture tourne moins vite pendant quelques secondes.
     const handling = now < car.inkUntil ? config.inkTurnFactor : 1;
-    car.angle += steer * config.turnRate * handling * grip * dt;
+    const boostSteering = boost > 1 || recovering
+      ? Math.max(1, Math.min(1.35, car.speed / Math.max(1, baseMaxFwd))) : 1;
+    car.angle += steer * config.turnRate * handling * grip * boostSteering * (1 + .16 * Math.abs(drift)) * dt;
 
-    const hx = Math.cos(car.angle), hy = Math.sin(car.angle);
+    const travel = car.angle - .12 * drift;
+    const hx = Math.cos(travel), hy = Math.sin(travel);
     car.pos = { x: car.pos.x + hx * car.speed * dt, y: car.pos.y + hy * car.speed * dt };
     car.velocity = { x: hx * car.speed, y: hy * car.speed };
   }

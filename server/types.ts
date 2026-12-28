@@ -11,3 +11,4 @@ export type { BaseMsg, JoinMsg, JoinedMsg, JoinRejectedMsg, LeaveMsg, LeftMsg, S
 
 export type { PlacementFailure, RemotePlacementTarget, SetAccessibilityMsg, RemotePlacementMsg, RemotePlacementResultMsg }
   from './protocol/placementMessages.js';
+export type { DriftState, PilotDriftMsg } from './protocol/pilotDrift.js';

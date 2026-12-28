@@ -143,5 +143,5 @@ export function carHitsBoostGate(rules: GameRules, prev: Vec2, pos: Vec2, g: Boo
 
 /** Déduit l’intensité d’accélération de l’espacement des deux contacts. */
 export function boostFactor(rules: GameRules, a: Vec2, b: Vec2): number {
-  return clamp(dist(a, b) / config.boostLenMaxPx, 0.3, 1);
+  return .55 + .45 * clamp(dist(a, b) / config.boostLenMaxPx, 0, 1);
 }

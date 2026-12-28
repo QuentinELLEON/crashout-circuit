@@ -77,6 +77,9 @@ export interface Car {
   slowUntil: number;     // arc slow-down expiry
   boostUntil: number;    // boost gate effect expiry
   boostK: number;        // boost intensity factor of the active boost
+  boostFrom?: 'zone' | 'drift' | 'public';
+  drift?: import('./pilotDrift.js').DriftState;
+  driftReadyAt?: number;
   inkUntil: number;      // ink splash expiry: the pilot's view or controls are covered and handling is reduced
   audience?: AudienceCarEffects;
 }

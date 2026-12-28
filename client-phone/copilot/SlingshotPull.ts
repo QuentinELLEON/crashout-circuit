@@ -22,7 +22,6 @@ export class SlingshotPull {
     this.root.className = 'copilot-sling';
     this.root.hidden = true;
     this.pad.className = 'copilot-sling-pad';
-    this.pad.textContent = 'Tirer l’élastique';
     this.pad.setAttribute('aria-describedby', 'hybrid-sling-status');
     this.status.id = 'hybrid-sling-status';
     const title = document.createElement('h2');
@@ -123,6 +122,9 @@ export class SlingshotPull {
   private render(): void {
     const available = !!this.fork && (!this.fork.pouch || !!this.pull);
     this.pad.setAttribute('aria-disabled', String(!available));
+    this.pad.hidden = !this.armed;
+    const label = available ? 'Tirer l’élastique' : '';
+    if (this.pad.textContent !== label) this.pad.textContent = label;
     this.power.hidden = !this.pull;
     this.pad.classList.toggle('pulling', !!this.pull);
     const text = !this.armed ? 'Arme un lance-pierre pour activer cette zone.'

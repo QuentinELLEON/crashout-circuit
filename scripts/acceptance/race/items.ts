@@ -161,6 +161,30 @@ test('T-07 boost zone triggers when entering the 2D acceleration corridor', () =
   assert.ok(car.boostUntil > r.clock.now, 'car triggered boost by entering the zone');
   assert.ok(car.speed > 200, 'speed increased');
   assert.ok(r.feedback.includes('boostHit'));
+  assert.equal(r.state.boostGates.length, 0, 'un passage consomme la zone');
+  const speed = car.speed;
+  r.rules.afterMove('A', prev, r.clock.now + 100);
+  assert.equal(car.speed, speed, 'rester dans la zone ne donne pas une deuxième impulsion');
+});
+/** Vérifie le passage d'une deuxième zone pendant un boost plus puissant. */
+test('T-07 an active boost can consume a gate without stacking the launch speed', () => {
+  const r = raceRig();
+  const car = r.state.cars.A;
+  const c = { x: car.pos.x + 100, y: car.pos.y };
+  car.heldItem = 'boost';
+  r.rules.onPower('A');
+  r.rules.onBoostGate(msg({ type: 'BoostGate' as const, team: 'A' as Team, a: { x: c.x, y: c.y - 65 }, b: { x: c.x, y: c.y + 65 } }));
+  const gate = r.state.boostGates[0];
+  car.speed = 350;
+  car.boostK = 1;
+  car.boostUntil = r.clock.now + 800;
+  const prev = { ...car.pos };
+  car.pos = { x: c.x + gate.depth! / 2, y: c.y };
+  r.rules.afterMove('A', prev, r.clock.now);
+  assert.equal(r.state.boostGates.length, 0);
+  assert.equal(car.boostK, 1);
+  assert.equal(car.speed, 350);
+  assert.equal(car.boostUntil, r.clock.now + config.boostDurationS * 1000);
 });
 /** Vérifie qu’une zone d’accélération agit seulement sur la voiture de son équipe. */
 test('T-07 boost zone affects allied car only, opponent ignores it', () => {
