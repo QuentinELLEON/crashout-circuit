@@ -20,9 +20,14 @@ export class NeonEffects {
   /** Dessine les retours d’action encore vivants dans leur couche, notamment le trajet du bonus vers le copilote. */
   draw(ctx: Ctx, view: View, foreground=false): void {
     const time = view.visualTime, reduced = view.reducedMotion,accent=themeLook(view.theme).accent;
-    view.effects = view.effects.filter(/* Conserve les retours visuels dont la durée d’affichage n’est pas écoulée. */ e => time - e.start < e.dur);
+    if (!foreground) {
+      let alive = 0;
+      for (const effect of view.effects) if (time - effect.start < effect.dur) view.effects[alive++] = effect;
+      view.effects.length = alive;
+    }
     for (const e of view.effects) {
-      if(['pickup','itemArmed','itemUsed','itemLost'].includes(e.kind)!==foreground)continue;
+      const transfers = e.kind === 'pickup' || e.kind === 'itemArmed' || e.kind === 'itemUsed' || e.kind === 'itemLost';
+      if (transfers !== foreground) continue;
       const k = Math.max(0, Math.min(1, (time - e.start) / e.dur)), fade = 1 - k;
       const color = TEAM_COLOR[e.team];
       ctx.save(); ctx.translate(e.x, e.y); ctx.globalAlpha = fade;
@@ -121,14 +126,10 @@ export class NeonEffects {
           }
           break;
         }
-        case 'boostHit': {
+        case 'boostHit': case 'driftBoost': {
           const car = view.state?.cars[e.team]; if (!car) break;
-          ctx.rotate(car.angle); ctx.strokeStyle = accent; ctx.lineWidth = 1.8;
-          for (const y of [-18, -10, 10, 18]) {
-            const start = reduced ? -20 : -8 - k * 35;
-            ctx.beginPath(); ctx.moveTo(start, y); ctx.lineTo(start - 22 - k * 20, y); ctx.stroke();
-          }
-          glow(ctx, -15, 0, 55, accent, .5 * fade); break;
+          drawBoostBurst(ctx, car.angle, k, reduced, e.kind === 'driftBoost' ? color : '#ffd276');
+          break;
         }
         case 'boostGate': {
           ctx.strokeStyle = accent; ctx.lineWidth = 1.2;
@@ -162,4 +163,21 @@ export class NeonEffects {
       ctx.restore();
     }
   }
+}
+
+/** Marque le franchissement avec un anneau et des traits qui restent derrière le kart. */
+function drawBoostBurst(ctx: Ctx, angle: number, k: number, reduced: boolean, color: string): void {
+  ctx.rotate(angle);
+  const sweep = reduced ? 0 : k;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.ellipse(0, 0, 14 + sweep * 38, 23 + sweep * 24, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = '#fff3d4';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (const y of [-26, -17, -9, 9, 17, 26]) {
+    const at = -12 - sweep * 42;
+    ctx.moveTo(at, y); ctx.lineTo(at - 28 - sweep * 32, y);
+  }
+  ctx.stroke();
 }

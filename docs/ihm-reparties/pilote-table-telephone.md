@@ -1,5 +1,7 @@
 # Garder le pilote engagé sur la table et le téléphone
 
+Le [drift partagé](recette-pilote-performance.md) est le premier prototype jouable. Le signal et la réparation décrits ici restent des pistes distinctes.
+
 Le premier parcours à essayer est **piloter au téléphone, lire la trajectoire sur la table**. Le téléphone conserve la direction pendant toute la course. La table montre la position de la voiture, les autres joueurs et la route qui change. Le scénario **Bonus : poulpe** permet déjà d’observer le passage d’un écran à l’autre quand l’image du téléphone est masquée.
 
 Le geste à tester en roulant est **Signaler au copilote**. Le pilote garde la direction au pouce ou au gyroscope et touche une fois un grand bouton au bord de la table. Le prochain repère de la voiture clignote deux secondes sur la table, à la couleur et à la forme de l’équipe, et le copilote reçoit « Regardez le prochain repère ». Le pilote signale ainsi une zone où il a besoin d’aide, par exemple pour demander un boost avant un virage. Le repère vient de la progression de la voiture côté serveur. Un seul signal par équipe peut être affiché à la fois. Si la dalle est hors de portée, la même commande est disponible sur le téléphone. Elle ne modifie ni la trajectoire, ni le stock, ni les droits du copilote.

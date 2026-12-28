@@ -7,6 +7,7 @@ import type { TrackGeometry, Vec2 } from '../../../server/types.js';
 import { steelGrain } from './ScrapMaterials.js';
 import { visibleTrackEdges } from '../neon/NeonTrack.js';
 import { glow, noise } from '../neon/neon.js';
+import { prepareTrackCanvas } from '../trackCanvas.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -27,9 +28,8 @@ export class ScrapTrack {
   draw(ctx: Ctx, track: TrackGeometry, version: number, time: number, reduced: boolean, finishVisible = true): void {
     if (!this.layer || this.layer.width !== ctx.canvas.width || this.layer.height !== ctx.canvas.height || this.version !== version || this.finishVisible !== finishVisible) {
       this.layer ??= document.createElement('canvas'); this.surface ??= document.createElement('canvas');
-      for (const layer of [this.layer, this.surface]) { layer.width = ctx.canvas.width; layer.height = ctx.canvas.height; }
-      const c = this.layer.getContext('2d')!, s = this.surface.getContext('2d')!;
-      for (const target of [c, s]) target.scale(this.layer.width / 1920, this.layer.height / 1080);
+      const c = prepareTrackCanvas(this.layer, ctx.canvas);
+      const s = prepareTrackCanvas(this.surface, ctx.canvas);
       this.paint(c, s, track, finishVisible); this.finishVisible=finishVisible; this.version = version; this.builds++;
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.layer, 0, 0); ctx.restore();

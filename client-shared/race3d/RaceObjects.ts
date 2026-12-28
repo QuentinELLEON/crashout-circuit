@@ -52,6 +52,17 @@ export class RaceObjects {
   private readonly stone = this.pool(() => new Mesh(this.stoneShape, this.orange));
   private readonly pools = [this.wall, this.column, this.token, this.boost, this.arc, this.ring, this.stone, this.mystery];
 
+  dispose(): void {
+    this.root.removeFromParent();
+    this.root.clear();
+    for (const shape of [this.box, this.columnShape, this.tokenShape, this.ringShape, this.stoneShape]) shape.dispose();
+    for (const paint of [this.orange, this.inactive, this.idlePylon, this.violet, this.yellow, this.ink, this.impact]) paint.dispose();
+    for (const paint of Object.values(this.mysteryPaints ?? {})) {
+      paint.map?.dispose();
+      paint.dispose();
+    }
+  }
+
   update(state: RaceViewState, now: number, reduced: boolean): void {
     for (const pool of this.pools) pool.begin();
     for (const wall of state.walls) {

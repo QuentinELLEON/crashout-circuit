@@ -27,6 +27,7 @@ Les messages WebSocket portent `type` et `t` en millisecondes. Les formes exacte
 | `SetSeatDevice`, `SetWiimote`, `ConfirmSetup` | `seat`, `device`, `team`, `number` | Poste et appareil valides. La préparation attend les postes requis. |
 | `MapDivider`, `StrokeDraw`, `GenerateTrack`, `BeginRace` | Ancres `a/b`, `creator`, points `pts` | Phase, géométrie, tracés des équipes et présentation du départ. |
 | `PilotInput`, `ToggleDriveMode`, `PadHold`, `Power` | `team`, `steer`, `throttle`, `role`, `on` | Poste local pour la direction, la réparation et POWER. POWER est une commande copilote. |
+| `PilotDrift` | `gesture`, `action` (`start`, `aim`, `end`), `at` pour la prise et le glissé | Réception table. Le serveur cible la voiture proche du point de départ. Le braquage de son poste téléphone charge le drift. |
 | `Slingshot`, `SlingshotFork`, `BoostGate`, `BorderPull` | Contacts, identifiant et version de fourche, traction, équipe | Bonus armé, contacts et geste valides selon l’action. |
 | `TangiblePrepare`, `TangiblePlacementCancel`, `TangibleRemoved`, `TangibleTouchPlaced` | `id`, `token`, `a`, `b` | En mode tactile, le dépôt annonce ou range l’objet. La table peut annuler sa propre attente et vérifier les deux contacts d’une pose annoncée. |
 | `StartTutorial`, `TutorialSkip`, `TutorialRace` | `mode`, `team` | Phase et étape du tutoriel. |

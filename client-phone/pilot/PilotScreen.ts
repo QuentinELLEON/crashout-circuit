@@ -110,7 +110,8 @@ export class PilotScreen {
     this.secureLink.textContent = 'Activer le gyroscope en HTTPS';
     this.secureLink.className = 'menu-link';
     this.secureLink.rel = 'noreferrer';
-    this.settings = new ScreenMenu(this.inputChoice, this.secureLink, this.mode, this.fullscreen, this.calibrate, this.theme, this.quit);
+    this.settings = new ScreenMenu(this.inputChoice, this.secureLink, this.viewport.tableMode, this.mode, this.fullscreen, this.calibrate, this.theme, this.quit);
+    this.viewport.tableMode.addEventListener('click', () => { this.settings.close(); this.tick(); });
     const actions = document.createElement('div');
     actions.className = 'pilot-actions';
     actions.append(this.settings.root);
@@ -146,7 +147,6 @@ export class PilotScreen {
     this.theme.hidden = !this.solo || !state.developerTools;
     const themeSelect = this.theme.querySelector('select')!;
     if (themeSelect.value !== state.theme) themeSelect.value = state.theme;
-    this.viewport.root.hidden = !state.track || (!this.keyboard && !this.landscape.matches);
     this.viewport.update(state, this.session.stateTime);
     const car = state.cars[this.team];
     const remaining = Math.max(0, Math.ceil((state.sessionStartAt - this.session.sync.now()) / 1000));
@@ -195,13 +195,13 @@ export class PilotScreen {
     void this.wakeLock?.release().catch(() => {});
   }
 
-  /** N'envoie des commandes que lorsque le capteur est prêt et le téléphone en paysage. */
+  /** Autorise le volant tactile en portrait lorsque le circuit est suivi sur la table. */
   private tick = (): void => {
     const state = this.state;
     if (!state) return;
     const now = performance.now();
     const pedal = this.usesPedal;
-    const sensor = this.keyboard ? this.keyboard.read() : !this.landscape.matches ? null
+    const sensor = this.keyboard ? this.keyboard.read() : !this.canDriveInOrientation ? null
       : this.control === 'gyro' ? this.wheel.read(now) : this.strip.read();
     const ready = sensor !== null && this.session.canPlay && !document.hidden;
     const racing = ready && state.phase === 'RACE' && state.scenario?.guide?.pausedAt === undefined;
@@ -227,6 +227,10 @@ export class PilotScreen {
     return (this.keyboard !== null || this.control === 'touch') && this.state?.driveMode[this.team] === 'pedal';
   }
 
+  private get canDriveInOrientation(): boolean {
+    return this.landscape.matches || (this.control === 'touch' && this.viewport.tableFocused);
+  }
+
   /** Présente le blocage en portrait ou sans capteur et les commandes disponibles en paysage. */
   private refreshControls(ready: boolean, racing: boolean): void {
     const status = this.wheel.status;
@@ -235,7 +239,10 @@ export class PilotScreen {
     const sideControls = this.solo && this.keyboard !== null;
     const calibrating = status === 'calibrating' || status === 'waiting';
     const pedal = this.usesPedal;
-    const hint = this.keyboard ? '← / → pour tourner. ↑ en mode pédale.' : !landscape && status !== 'http'
+    const state = this.state;
+    const waitingForRepair = state?.phase === 'RACE' && state.cars[this.team].disabled;
+    const hint = waitingForRepair || state?.phase === 'PAUSED' || state?.phase === 'RESULT' ? ''
+      : this.keyboard ? '← / → pour tourner. ↑ en mode pédale.' : !this.canDriveInOrientation && status !== 'http'
       ? 'Tourne ton téléphone en paysage.'
       : this.driving ? '' : touch || pedal ? touch ? 'Glisse le pouce sur la bande pour tourner.' : 'Incline le téléphone pour tourner.' : wheelHints[status];
     const sensorLabel = status === 'inactive' ? 'Activer le volant' : 'Réessayer le capteur';
@@ -243,7 +250,8 @@ export class PilotScreen {
     if (this.hint.textContent !== hint) this.hint.textContent = hint;
     if (this.sensor.textContent !== sensorLabel) this.sensor.textContent = sensorLabel;
     if (this.mode.textContent !== modeLabel) this.mode.textContent = modeLabel;
-    this.strip.root.hidden = !touch || Boolean(this.keyboard) || !landscape;
+    this.strip.root.hidden = !touch || Boolean(this.keyboard) || !this.canDriveInOrientation;
+    this.viewport.root.hidden = !this.state?.track || (!this.keyboard && !this.canDriveInOrientation);
     this.inputChoice.hidden = Boolean(this.keyboard) || !isSecureContext;
     const label = touch ? 'Passer au gyroscope' : 'Passer au joystick';
     this.mode.hidden = !touch && !this.keyboard;

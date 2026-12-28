@@ -38,6 +38,7 @@ export function setupRaceSettingsPanel(app: TableApp): { syncRaceOptions: () => 
     timerInput.checked=s.params.sessionMaxSeconds>0;timerDuration.hidden=!timerInput.checked;minutesInput.disabled=!timerInput.checked||timerInput.disabled;
     if(s.params.sessionMaxSeconds>0&&document.activeElement!==minutesInput)minutesInput.value=String(s.params.sessionMaxSeconds/60);
   }
+  for (const field of [difficultyInput, lapsInput, minutesInput]) field.addEventListener('blur', syncRaceOptions);
 
   // Choix de conduite et simulations conservés pour le lancement de développement.
   const driveOptions=document.getElementById('drive-options')!;

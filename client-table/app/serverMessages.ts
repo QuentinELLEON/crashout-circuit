@@ -26,6 +26,7 @@ export interface MessageHooks {
 export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: ServerMessage) => void {
   const { view, sync, gestures, urlParams } = app;
   const soloTests = document.getElementById('solo-tests')!;
+  document.getElementById('theme-settings')!.hidden = false;
   const { selectTheme, simBar, testBar, syncDriveOptions, syncRaceOptions, syncTestBar } = hooks;
   /** Distribue les états, les phases et les retours du serveur entre la vue, les effets et les paramètres. */
   function handleMessage(msg: ServerMessage): void {
@@ -38,10 +39,15 @@ export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: 
           gestures.releaseAll();
         }
         gestures.syncState();
-        soloTests.hidden = !(view.state.soloTest && view.state.developerTools && view.state.phase === 'LOBBY');
+        const state = view.state;
+        const phaseChanged = prev?.phase !== state.phase;
+        const toolsChanged = prev?.developerTools !== state.developerTools;
+        const modeChanged = prev?.sessionMode !== state.sessionMode;
+        const tutorialChanged = !!prev?.tutorial !== !!state.tutorial;
+        if (phaseChanged || toolsChanged || prev?.soloTest !== state.soloTest) {
+          soloTests.hidden = !(state.soloTest && state.developerTools && state.phase === 'LOBBY');
+        }
         app.wiimotes.sync(view.state);
-        // L'ambiance est une préférence locale sûre : elle reste disponible pendant les séances publiques.
-        document.getElementById('theme-settings')!.hidden=false;
         if (view.theme !== view.state.theme) selectTheme(view.state.theme, false);
         if (!prev && view.state.developerTools) {
           view.debug.on = urlParams.get('debug') === '1';
@@ -50,10 +56,15 @@ export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: 
             try { selectTheme(loadTheme(window.localStorage)); } catch { /* Préférence facultative. */ }
           }
         }
-        if(!view.state.developerTools){view.debug.on=false;simBar.remove();testBar.remove();}
+        if (toolsChanged && !state.developerTools) { view.debug.on = false; simBar.remove(); testBar.remove(); }
         view.tutorialMode=view.state.developerTools&&urlParams.get('tutorial')==='pc'?'pc':'table';
-        syncDriveOptions();
-        syncRaceOptions();
+        if (phaseChanged || toolsChanged || modeChanged || prev?.driveMode.A !== state.driveMode.A || prev?.driveMode.B !== state.driveMode.B) {
+          syncDriveOptions();
+        }
+        if (phaseChanged || tutorialChanged || modeChanged || prev?.params.difficulty !== state.params.difficulty
+          || prev?.params.lapsToWin !== state.params.lapsToWin || prev?.params.sessionMaxSeconds !== state.params.sessionMaxSeconds) {
+          syncRaceOptions();
+        }
         if (view.state.mapTargets) {
           if (!prev?.mapTargets) view.mapNotice = null;
           view.pendingDivider = [];
@@ -79,7 +90,8 @@ export function createMessageHandler(app: TableApp, hooks: MessageHooks): (msg: 
           view.effects.length = 0;
           gestures.releaseAll();
         }
-        syncTestBar();
+        if (phaseChanged || toolsChanged || tutorialChanged || prev?.mapMode !== state.mapMode
+          || prev?.testMode.invincible !== state.testMode.invincible || prev?.testMode.allItems !== state.testMode.allItems) syncTestBar();
         break;
       }
       // Nettoie les interactions et effets devenus inutiles lors du changement d’écran.
@@ -144,6 +156,7 @@ function effectDuration(kind: string): number {
     case 'itemArmed': return 650;
     case 'itemUsed': return 400;
     case 'inkSplat': return 900;
+    case 'boostHit': case 'driftBoost': return 620;
     case 'checkpoint': return 550;
     case 'trackDeformed': return 550;
     case 'stoneImpact': return 700;

@@ -136,7 +136,8 @@ function drawRemote(ctx: Ctx, seat: SeatId, device: SeatDevice, state: GameState
   drawStatus(ctx, seat, state, color, tx, y + 30, width, time);
   ctx.fillStyle = look.ink;
   ctx.font = '600 19px system-ui';
-  const lines = ['Scannez avec', 'le téléphone.'];
+  const lines = device === 'phone' && seat.endsWith('-pilot') && state.seats[seat]?.connected
+    ? ['Volant au téléphone.', 'Drift sur la table.'] : ['Scannez avec', 'le téléphone.'];
   lines.forEach((line, index) => ctx.fillText(line, tx, y + 76 + index * 26, width));
   if (links) {
     ctx.fillStyle = look.ink + 'aa';
@@ -149,7 +150,7 @@ function drawRemote(ctx: Ctx, seat: SeatId, device: SeatDevice, state: GameState
 function drawStatus(ctx: Ctx, seat: SeatId, state: GameState, color: string, x: number, y: number, width: number, time: number): void {
   const slot = state.seats[seat];
   const [symbol, text, tone] = slot.connected ? ['●', 'Connecté', NEON.mint] : slot.taken ? ['◐', 'Absent', NEON.gold] : ['○', 'En attente', NEON.gold];
-  const pulse = slot.connected ? 1 : .6 + .4 * Math.sin(time * 4);
+  const pulse = slot.connected ? 1 : .92 + .08 * Math.sin(time * 4);
   ctx.save();
   ctx.globalAlpha = pulse;
   ctx.fillStyle = tone;

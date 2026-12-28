@@ -12,6 +12,7 @@ import { racingGrid } from '../RaceGrid.js';
 import { materialWash } from './CircuitMaterials.js';
 import { paintRetroRoad, paintRetroFinish } from '../retro/RetroRoad.js';
 import type { CircuitTheme } from '../themes.js';
+import { prepareTrackCanvas } from '../trackCanvas.js';
 
 /** Désigne le contexte Canvas 2D partagé par les fonctions de dessin du module. */
 type Ctx = CanvasRenderingContext2D;
@@ -30,9 +31,9 @@ export class CircuitTrack {
   draw(ctx: Ctx, track: TrackGeometry, version: number, time: number, reduced: boolean, finishVisible = true): void {
     if (!this.layer || this.layer.width !== ctx.canvas.width || this.layer.height !== ctx.canvas.height || version !== this.version || this.finishVisible !== finishVisible) {
       this.layer ??= document.createElement('canvas');
-      this.layer.width = ctx.canvas.width; this.layer.height = ctx.canvas.height;
-      this.surface ??= document.createElement('canvas');this.surface.width=ctx.canvas.width;this.surface.height=ctx.canvas.height;
-      const c = this.layer.getContext('2d')!; c.scale(this.layer.width / 1920, this.layer.height / 1080);
+      this.surface ??= document.createElement('canvas');
+      const c = prepareTrackCanvas(this.layer, ctx.canvas);
+      const surface = prepareTrackCanvas(this.surface, ctx.canvas);
       const visible = visibleTrackEdges(track);
       this.edges = [track.outerEdge, track.innerEdge].map(/* Prépare le tracé de chaque bordure en séparant les portions masquées aux croisements. */ (edge, bank) => {
         const path = new Path2D();
@@ -45,7 +46,7 @@ export class CircuitTrack {
         });
         return path;
       });
-      this.paint(c, track, visible, finishVisible); this.finishVisible=finishVisible; this.version = version; this.builds++;
+      this.paint(c, surface, track, visible, finishVisible); this.finishVisible=finishVisible; this.version = version; this.builds++;
     }
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.layer, 0, 0); ctx.restore();
     // Plastic edge reflectors only: F1 paint and mud never become moving neon rails.
@@ -69,11 +70,10 @@ export class CircuitTrack {
   }
 
   /** Compose le revêtement, les bordures et les détails adaptés au thème de circuit. */
-  private paint(ctx: Ctx, track: TrackGeometry, visibility:boolean[][], finishVisible: boolean): void {
+  private paint(ctx: Ctx, surface: Ctx, track: TrackGeometry, visibility:boolean[][], finishVisible: boolean): void {
     if(this.theme==='retro'){
-      const mask=this.surface!.getContext('2d')!;mask.scale(this.surface!.width/1920,this.surface!.height/1080);
       /** Réutilise la bande de chaussée commune pour la peinture Rétro 64. */
-      paintRetroRoad(ctx,mask,track,this.edges,(target,color,extra)=>this.band(target,track,color,extra));
+      paintRetroRoad(ctx,surface,track,this.edges,(target,color,extra)=>this.band(target,track,color,extra));
       if(finishVisible)this.finish(ctx,track);
       return;
     }
@@ -83,7 +83,6 @@ export class CircuitTrack {
       ctx.save();ctx.translate(1,7);this.band(ctx,track,'#78472e',11);ctx.restore();
       this.band(ctx,track,'#c78240',10);this.band(ctx,track,'#142d3d',3);
     }else this.band(ctx,track,mud?'#332f22':'#979e87',mud?18:20);
-    const surface=this.surface!.getContext('2d')!;surface.scale(this.surface!.width/1920,this.surface!.height/1080);
     const road=surface.createLinearGradient(260,180,1600,990);
     const colors=toy?['#486a7d','#2b495d','#3c5c71']:mud?['#827149','#635a3c','#7c6a43']:['#4a5050','#3d4548','#464d4d'];
     /** Répartit les couleurs du matériau le long du dégradé de revêtement. */
