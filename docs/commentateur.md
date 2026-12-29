@@ -6,7 +6,22 @@ Après `npm run build` et `npm run start:local`, ouvrir **http://localhost:3001/
 
 La voix du **direct** annonce l’action au moment utile. La voix d’**analyse** intervient dans les trous et donne du contexte, par exemple sur un dernier tour ou sur l’élan donné par un turbo. Un incident chasse les commentaires de remplissage. Le départ et le résultat peuvent couper une phrase. Le journal garde huit interventions.
 
-Le commentaire suit la course réelle à partir de la télémétrie publique. Le changement de tête attend 750 ms de confirmation sur la bonne branche de piste. Pendant une panne ou la remise en piste, le classement repart d’un nouvel état observé. La pause, le guidage, la coupure et le passage en arrière-plan mettent les voix en silence. Les réactions trop anciennes sont écartées à la reprise.
+Le commentaire suit la course réelle à partir de la télémétrie publique. Le changement de tête attend 750 ms de confirmation sur la bonne branche de piste. Pendant une panne ou la remise en piste, le classement repart d’un nouvel état observé. Le guidage, la coupure et le passage en arrière-plan mettent les voix en silence. La pause interrompt la phrase de course et permet une intervention de cabine. Les réactions trop anciennes sont écartées à la reprise.
+
+## Caméra cabine
+
+**Bip** tient le micro du direct. **Clac** garde la fiche de course et apporte l’analyse. Les deux marionnettes regardent leur partenaire, clignent des yeux et réagissent selon le moment : surprise à la sortie de piste, excitation au départ, concentration dans un duel et soulagement à la reprise. La bouche s’ouvre selon le texte et suit les débuts de mots fournis par certaines voix du navigateur. Les sous-titres seuls animent aussi le duo. Le réglage de mouvement réduit garde les expressions et retire les sautillements.
+
+Dans **`/watch` → Cabine**, quatre cadrages sont disponibles.
+
+| Cadrage | Ce que voit le spectateur |
+| --- | --- |
+| Masquée | Le réglage initial du spectateur. |
+| Réalisation auto | La cabine en plein écran avant les feux et pendant la pause, puis dans le coin droit le temps des interventions en course. |
+| Dans un coin | Le circuit et la cabine en incrustation. |
+| Plein écran | Le plan cabine choisi par le spectateur. |
+
+Les feux et les ralentis restent prioritaires dans les quatre modes. Une pause assez longue permet deux interventions, espacées l’une de l’autre. La cabine reprend l’ambiance affichée et habille le duo en conséquence. Dans `/commentateur`, le sélecteur **Tenue des commentateurs** permet de comparer les six versions sur la même petite course.
 
 ## Voix à essayer
 
@@ -20,10 +35,10 @@ Le commentaire suit la course réelle à partir de la télémétrie publique. Le
 
 Le palier gratuit d’ElevenLabs peut servir à comparer des voix pour une maquette personnelle. Le fournisseur en exclut l’usage commercial et demande une attribution en cas de publication. [Conditions de publication](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform)
 
-## Vers une option spectateur
+## Recette de réalisation
 
 1. Sur une même manche, comparer sous-titres seuls, voix locales et extraits préparés. Noter les mots mal prononcés, les faits que la voix aide à comprendre, les interventions encore actives au fait suivant et les phrases qu’on préfère entendre plus rarement.
-2. Si le duo aide à suivre la course, ajouter **Commentaire** aux commandes spectateur, coupé au départ. Réutiliser la connexion SSE déjà ouverte. Le commentaire du direct cède la place au replay tant qu’il est affiché, puis reprend au prochain événement courant.
+2. Pendant une course, comparer le plan dans un coin et la réalisation automatique. Vérifier la lisibilité en portrait avec le panneau du vote visible, le retour au circuit à la reprise et la transition vers un replay. L’option **Cabine** utilise déjà la connexion spectateur, avec image et son sur deux réglages séparés.
 3. Si la qualité dépend trop des voix de l’appareil, pré-enregistrer le petit vocabulaire récurrent. Garder les mêmes déclencheurs, la priorité et les sous-titres. Deux jeux de voix peuvent partager les mêmes répliques et être comparés sur la même démo.
 
 ## Mise au point du projet

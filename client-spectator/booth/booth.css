@@ -1,0 +1,66 @@
+/* Caméra et commandes de cabine sur le spectateur, et aperçu dans la démo. */
+.booth-canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
+.booth-canvas[data-theme="retro"] { image-rendering: pixelated; }
+#booth-menu {
+  position: fixed; z-index: 4; right: max(12px, env(safe-area-inset-right));
+  top: max(86px, calc(env(safe-area-inset-top) + 77px)); pointer-events: auto;
+}
+#booth-menu summary {
+  display: grid; align-content: center; min-height: 44px; padding: 6px 12px;
+  cursor: pointer; list-style: none; font-weight: 750;
+}
+#booth-menu summary::-webkit-details-marker { display: none; }
+#booth-menu[open] summary { border-color: var(--cyan); }
+.booth-menu-body {
+  position: absolute; right: 0; top: calc(100% + 6px); display: grid;
+  width: min(212px, calc(100vw - 24px)); gap: 7px; padding: 10px;
+}
+.booth-menu-body select, .booth-menu-body button { min-height: 44px; font-size: 15px; }
+.booth-menu-body button[aria-pressed="true"] { border-color: var(--cyan); }
+.booth-camera {
+  position: fixed; z-index: 2; pointer-events: none; overflow: hidden;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  color: #f0f7fa; background: #101923;
+}
+.booth-camera[data-shot="corner"] {
+  right: max(12px, env(safe-area-inset-right)); bottom: max(66px, calc(env(safe-area-inset-bottom) + 60px));
+  width: min(380px, 40vw); border-radius: 12px; box-shadow: 0 8px 36px #000b; border: 1px solid #6c8499;
+}
+.booth-label {
+  font-size: .82rem; padding: 6px 12px; font-weight: 800; letter-spacing: .035em;
+  border-bottom: 1px solid #62778d65; text-transform: uppercase;
+}
+.booth-camera[data-shot="full"] {
+  inset: 0; padding: max(80px, calc(env(safe-area-inset-top) + 72px)) 0 max(57px, env(safe-area-inset-bottom));
+  background: #0c1520;
+}
+.booth-camera[data-shot="full"] .booth-label { justify-self: center; }
+.booth-camera[data-shot="full"] canvas { height: 100%; min-height: 0; object-fit: contain; }
+.booth-caption {
+  padding: .48rem .7rem; font-size: clamp(.82rem, 1.65vw, 1.06rem); line-height: 1.28;
+  font-weight: 650; background: #101b28; border-left: 3px solid #8ce2eb;
+}
+.booth-caption[data-speaker="analyse"] { border-left-color: #ffba91; }
+.booth-caption:empty { display: none; }
+.booth-camera[data-shot="full"] .booth-caption {
+  justify-self: center; width: min(840px, 92vw); margin-top: .35rem; padding: .65rem 1rem;
+  border-radius: 3px 8px 8px 3px; font-size: clamp(.94rem, 2.8vw, 1.55rem);
+}
+body:has(#race-screen[data-kind="pause"]:not([hidden])):has(.booth-camera[data-shot="full"]:not([hidden])) #audience-vote {
+  visibility: hidden;
+}
+.booth-demo { margin: 0; background: #101923; border-top: 1px solid var(--line); }
+.booth-demo .booth-canvas { max-height: 43vh; object-fit: contain; }
+.booth-demo figcaption {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: .45rem; padding: .6rem 1rem; color: var(--muted);
+}
+.booth-demo select { min-width: 9.5rem; }
+@media (max-width: 620px) {
+  .booth-camera[data-shot="corner"] { width: min(270px, 56vw); }
+  .booth-camera[data-shot="full"] { padding-top: max(130px, calc(env(safe-area-inset-top) + 122px)); }
+}
+@media (max-height: 440px) and (orientation: landscape) {
+  .booth-camera[data-shot="corner"] { width: min(215px, 29vw); }
+  .booth-camera[data-shot="full"] { padding-top: 66px; padding-bottom: 48px; }
+}

@@ -7,6 +7,10 @@ import { frenchVoices } from '../../../client-spectator/commentary/BrowserNarrat
 import { raceProgress } from '../../../client-spectator/commentary/raceOrder.js';
 import { writeLine } from '../../../client-spectator/commentary/commentaryLines.js';
 import type { TrackGeometry } from '../../../server/types.js';
+import { boothShot } from '../../../client-spectator/booth/broadcastShot.js';
+import { hostPose, moodFor, mouthAt, mouthTrack } from '../../../client-spectator/booth/acting.js';
+import { wardrobe } from '../../../client-spectator/booth/wardrobe.js';
+import { THEMES } from '../../../server/protocol/theme.js';
 
 const start = 1_000_000;
 
@@ -92,4 +96,29 @@ checkCrossing();
 const voice = (name: string, lang: string, localService: boolean): SpeechSynthesisVoice => ({ name, lang, localService, default: false, voiceURI: name });
 const catalog = [voice('EN', 'en-US', true), voice('Claire', 'fr-FR', false), voice('Alex', 'fr-CA', true), voice('Lou', 'fr-FR', true)];
 assert.deepEqual(frenchVoices(catalog).map(v => v.name), ['Lou', 'Alex']);
+
+/** Vérifie la priorité du direct, les six tenues et l'articulation des marionnettes. */
+function checkBooth(): void {
+  const game = createDemoRace(start);
+  const ready = game.frame(start), countdown = game.frame(start + 3000), race = game.frame(start + 7000);
+  assert.equal(boothShot('auto', ready, start, false, false), 'full');
+  assert.equal(boothShot('full', countdown, start + 3000, true, false), 'hidden');
+  assert.equal(boothShot('auto', race, start + 7000, true, false), 'corner');
+  assert.equal(boothShot('auto', race, start + 7000, false, false), 'hidden');
+  assert.equal(boothShot('corner', race, start + 7000, false, false), 'corner');
+  assert.equal(boothShot('full', race, start + 7000, true, true), 'hidden', 'le replay reste prioritaire');
+  assert.equal(boothShot('auto', { ...race, phase: 'PAUSED' }, start + 7000, false, false), 'full');
+  assert.equal(boothShot('off', ready, start, true, false), 'hidden');
+  assert.deepEqual(Object.keys(wardrobe).sort(), THEMES.map(theme => theme.id).sort());
+  const phrase = mouthTrack('A. O', 1);
+  assert.ok(mouthAt(phrase, 50).open > .9);
+  assert.equal(mouthAt(phrase, 125).open, 0);
+  assert.equal(mouthAt(phrase, 50, { index: 3, elapsed: 0 }).round, 1);
+  const reaction = { role: 'direct' as const, mood: moodFor('fall'), age: 130, mouth: { open: .9, round: 1 } };
+  const bip = hostPose('direct', 470, false, reaction), clac = hostPose('analyse', 470, false, reaction);
+  assert.ok(bip.hop > clac.hop);
+  assert.ok(clac.gaze < 0 && clac.mouth.open === 0);
+  assert.equal(hostPose('direct', 470, true, reaction).hop, 0);
+}
+checkBooth();
 console.log('✓ Commentaire : démonstration complète, deux rôles, file et cadence, pause, reprise, croisement et voix locales');

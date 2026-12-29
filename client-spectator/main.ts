@@ -23,6 +23,7 @@ import { EmoteDock } from './ui/EmoteDock.js';
 import { AudienceVote } from './ui/AudienceVote.js';
 import { InkOverlay } from '../client-shared/inkOverlay.js';
 import type { CameraMode, SpectatorView } from './spectatorState.js';
+import { attachBooth } from './booth/BoothBroadcast.js';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#spectator-canvas')!;
 const ctx = canvas.getContext('2d')!;
@@ -45,6 +46,7 @@ const scenarioBanner = document.querySelector<HTMLElement>('#scenario-banner')!;
 const plan = new SpectatorPlan();
 const raceScreen = new RaceScreen();
 const scoreboard = new RaceScoreboard();
+const booth = interactive ? attachBooth() : null;
 let victory: { orbit: VictoryOrbit; since: number } | null = null;
 let lastRaceFrameTheme: ThemeId | null = null;
 const scene = new SceneSlot(reason => {
@@ -72,6 +74,7 @@ const connection = new SpectatorConnection({
     document.body.classList.toggle('has-race', !!view.state.track);
     frames.update(view.state, t);
     director.record(view.state, t);
+    booth?.observe(view.state, t);
     scoreboard.sync(view.state);
     dock?.recordRace(view.state, t);
     if (state.soloTest && view.followTeam === 'B') {
@@ -83,6 +86,7 @@ const connection = new SpectatorConnection({
   },
   incident: incident => {
     dock?.pushIncident(incident);
+    booth?.incident(incident);
     if (usesIncidentReplay(view.mode) && view.state) director.incident(incident, view.state);
   },
   emote: receiveEmote,
@@ -93,7 +97,7 @@ const connection = new SpectatorConnection({
     join.hidden = false;
   },
   status: (connected, status) => {
-    if (!connected) director.clearClips();
+    if (!connected) { director.clearClips(); booth?.clear(); }
     view.connected = connected;
     view.status = status;
     controls?.sync(view);
@@ -163,6 +167,7 @@ function draw(nowPerf: number): void {
   raceScreen.sync(message);
   showScenario(view.connected ? view.state?.scenarioBanner ?? null : null);
   if (message || !view.state?.track || view.sceneFailed || document.hidden) resetShot();
+  booth?.draw(view.state, now, nowPerf, theme, view.connected);
   if (!view.connected || document.hidden) {
     canvas.style.pointerEvents = 'none';
     ink.update(0, 0, false);
@@ -256,6 +261,7 @@ function drawRaceScene(mode: Exclude<CameraMode, 'plan'>, state: RaceViewState, 
   team: Team, now: number, time: number): boolean {
   const automatic = state.phase === 'RACE' && now >= state.sessionStartAt && usesIncidentReplay(mode);
   const incident = automatic ? director.view(state, poses, now, time, transition.holding && !reduced.matches) : null;
+  booth?.replay(Boolean(incident?.angle));
   const shot = incident?.shot ?? spectatorShot(mode, state, poses, time, now);
   if (automatic) {
     const key = incident
@@ -283,6 +289,7 @@ function usesIncidentReplay(mode: CameraMode): mode is 'travelling' | 'director'
 
 /** Retire le fondu et l'indicateur lorsque le plan n'est plus affiché. */
 function resetShot(): void {
+  booth?.replay(false);
   transition.reset();
   shotFade.style.opacity = '0';
   replayIndicator.hidden = true;

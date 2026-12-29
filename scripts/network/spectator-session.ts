@@ -96,6 +96,8 @@ try {
   assert.ok(grandPrixHtml.includes('data-spectator-view="grand-prix"'));
   assert.doesNotMatch(grandPrixHtml, /id="(?:emote-dock|audience-vote|theme-select|camera-menu)"/);
   assert.equal((await fetch(new URL('/watch', host))).status, 200);
+  assert.match(await (await fetch(new URL('/watch', host))).text(), /id="booth-mode"/);
+  assert.doesNotMatch(grandPrixHtml, /id="booth-mode"/);
   assert.equal((await fetch(new URL('/grand-prix', host))).status, 200);
   for (const base of [host, spectatorUrl]) {
     const commentary = await fetch(new URL('/commentateur', base));

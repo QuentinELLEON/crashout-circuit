@@ -2,7 +2,7 @@
 import type { RaceIncident } from '../../server/protocol/raceView.js';
 import type { Team } from '../../server/types.js';
 
-export type Moment = 'ready' | 'start' | 'resume' | 'overtake' | 'boost' | 'repair' | 'lastLap' | 'result' | 'duel'
+export type Moment = 'ready' | 'start' | 'resume' | 'overtake' | 'boost' | 'repair' | 'lastLap' | 'result' | 'duel' | 'pause' | 'breakChat'
   | RaceIncident['kind'] | 'boostAnalysis';
 export type VoiceRole = 'direct' | 'analyse';
 export type Delivery = 'calm' | 'live' | 'strong';
@@ -19,6 +19,13 @@ export const editorial: Record<Moment, Editorial> = {
   ] },
   resume: { role: 'direct', delivery: 'live', priority: 2, ttl: 2200, cooldown: 4500, lines: [
     'On reprend la course.', 'La piste est à nouveau ouverte.',
+  ] },
+  pause: { role: 'direct', delivery: 'calm', priority: 2, ttl: 3600, cooldown: 4800, lines: [
+    'Pause en piste. Même nos micros avaient besoin de souffler.', 'On suspend la course. Clac, garde les yeux sur le circuit.',
+  ] },
+  breakChat: { role: 'analyse', delivery: 'calm', priority: 1, ttl: 3500, cooldown: 12000, lines: [
+    'On peut profiter de la pause pour repérer le prochain virage. Et pour redresser le micro de Bip.',
+    'À la reprise, regarde la sortie du virage. Bip, tu peux arrêter de chronométrer la pause.',
   ] },
   overtake: { role: 'direct', delivery: 'strong', priority: 4, ttl: 2600, cooldown: 7000, lines: [
     'Et {équipe} passe devant !', 'Le duel bascule. {équipe} prend la tête !', '{équipe} vire en tête, cette fois !',

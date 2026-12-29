@@ -8,9 +8,16 @@ import { CommentaryDirector } from './CommentaryDirector.js';
 import { CommentaryView } from './CommentaryView.js';
 import { RaceMoments } from './RaceMoments.js';
 import type { createDemoRace } from './demoRace.js';
+import { THEMES, type ThemeId } from '../../server/protocol/theme.js';
+import { BoothStage } from '../booth/BoothStage.js';
 
 const view = new CommentaryView(), director = new CommentaryDirector(), moments = new RaceMoments();
 const narrator = new BrowserNarrator();
+const booth = new BoothStage(document.querySelector<HTMLCanvasElement>('#booth-preview')!);
+const costume = document.querySelector<HTMLSelectElement>('#booth-preview-theme')!;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+costume.append(...THEMES.map(({ name, id }) => new Option(name, id)));
+costume.value = 'classic';
 const live = document.querySelector<HTMLButtonElement>('#comment-live')!;
 const demoButton = document.querySelector<HTMLButtonElement>('#comment-demo')!;
 let source: 'live' | 'demo' = 'live', revision = 0, connected = false;
@@ -97,6 +104,7 @@ function accept(next: RaceViewState, t: number): void {
 function quiet(newSource = false): void {
   director.reset(newSource);
   narrator.stop();
+  booth.clear();
   captionUntil = 0;
 }
 
@@ -116,6 +124,10 @@ function paint(time: number): void {
     if (snapshot.phase === 'RESULT') view.status('Démo terminée');
   }
   view.draw(state, now);
+  const liveTheme = source === 'live' && state?.track ? state.theme : null;
+  costume.disabled = liveTheme !== null;
+  if (liveTheme && costume.value !== liveTheme) costume.value = liveTheme;
+  booth.draw((costume.value || 'classic') as ThemeId, time, reduced.matches, narrator.timing);
   const line = director.next(now, narrator.speaking);
   if (!line) {
     if (captionUntil && now > captionUntil && !narrator.speaking) {
@@ -125,12 +137,14 @@ function paint(time: number): void {
     return;
   }
   narrator.speak(line);
+  booth.show(line, time, narrator.timing?.line === line);
   captionUntil = line.kind === 'result' ? 0 : now + 6500;
   const start = state?.sessionStartAt;
   view.show(line, start && now >= start ? now - start : null);
 }
 
-bindVoices(document.body, narrator, on => view.audio(on));
+bindVoices(document.body, narrator, on => view.audio(on),
+  line => booth.show(line, performance.now(), narrator.timing?.line === line));
 live.addEventListener('click', startLive);
 demoButton.addEventListener('click', () => { void startDemo(); });
 document.addEventListener('visibilitychange', () => {

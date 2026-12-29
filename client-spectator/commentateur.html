@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#11181e" />
     <title>Commentaire de course · Crashout Circuit</title>
     <link rel="stylesheet" href="./commentary/commentary.css" />
+    <link rel="stylesheet" href="./booth/booth.css" />
   </head>
   <body>
     <main>
@@ -32,6 +33,13 @@
             </header>
             <p id="comment-caption" aria-live="polite" aria-atomic="true">En attente du prochain fait de course.</p>
           </section>
+          <figure class="booth-demo">
+            <figcaption>
+              <span>Bip &amp; Clac</span>
+              <select id="booth-preview-theme" aria-label="Tenue des commentateurs"></select>
+            </figcaption>
+            <canvas id="booth-preview" class="booth-canvas" aria-label="Bip et Clac dans leur cabine" role="img"></canvas>
+          </figure>
           <div class="track-map">
             <canvas id="comment-map" aria-label="Plan du circuit et position des voitures" role="img"></canvas>
             <p id="comment-waiting">Le circuit s’affichera lorsqu’il sera prêt.</p>

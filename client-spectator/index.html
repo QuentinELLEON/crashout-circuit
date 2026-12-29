@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#050a14" />
     <title>Crashout Circuit — Spectateur</title>
     <link rel="stylesheet" href="./spectator.css" />
+    <link rel="stylesheet" href="./booth/booth.css" />
   </head>
   <body>
     <canvas hidden id="spectator-canvas" aria-label="Vue spectateur Crashout Circuit"></canvas>
@@ -13,6 +14,12 @@
     <div id="shot-fade" aria-hidden="true"></div>
     <section id="race-screen" data-kind="wait" role="status" aria-atomic="true">
       <div class="race-screen-content"><h1>Connexion…</h1><p hidden></p></div>
+    </section>
+
+    <section id="booth-camera" class="booth-camera" aria-label="Caméra des commentateurs" hidden>
+      <header class="booth-label">Caméra cabine</header>
+      <canvas class="booth-canvas" aria-label="Bip et Clac dans la cabine" role="img"></canvas>
+      <p class="booth-caption" aria-live="polite"></p>
     </section>
 
     <div class="hud-overlay">
@@ -30,6 +37,20 @@
         </div>
         <a id="join-race" class="control" hidden>Jouer</a>
       </header>
+
+      <details id="booth-menu">
+        <summary class="panel">Cabine</summary>
+        <div class="panel booth-menu-body">
+          <label for="booth-mode">Cadrage de la cabine</label>
+          <select id="booth-mode">
+            <option value="off">Masquée</option>
+            <option value="auto">Réalisation auto</option>
+            <option value="corner">Dans un coin</option>
+            <option value="full">Plein écran</option>
+          </select>
+          <button type="button" id="booth-audio" aria-pressed="false">Activer les voix</button>
+        </div>
+      </details>
 
       <div class="spectator-sidebar">
         <details id="camera-menu">

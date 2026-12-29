@@ -1,6 +1,10 @@
 /** Adapte deux rôles de commentaire aux voix françaises locales du navigateur. */
 import type { Delivery, Line, VoiceRole } from './commentaryLines.js';
 
+export type VoiceTiming = {
+  line: Line; startedAt: number | null; boundary: { index: number; at: number } | null;
+};
+
 const pace: Record<VoiceRole, Record<Delivery, { rate: number; pitch: number }>> = {
   direct: { calm: { rate: .99, pitch: 1.04 }, live: { rate: 1.06, pitch: 1.09 }, strong: { rate: 1.1, pitch: 1.16 } },
   analyse: { calm: { rate: .94, pitch: .95 }, live: { rate: .99, pitch: .99 }, strong: { rate: 1.03, pitch: 1.04 } },
@@ -16,6 +20,7 @@ export class BrowserNarrator {
   private readonly synth = window.speechSynthesis;
   private utterance: SpeechSynthesisUtterance | null = null;
   private watchdog = 0;
+  timing: VoiceTiming | null = null;
   private preferred: Partial<Record<VoiceRole, string>> = {};
   enabled = false;
   onVoices = (): void => {};
@@ -51,12 +56,14 @@ export class BrowserNarrator {
     if (!voice || !this.synth) return;
     this.stop();
     const utterance = this.utterance = new SpeechSynthesisUtterance(line.text);
+    const timing = this.timing = { line, startedAt: null, boundary: null } as VoiceTiming;
     utterance.voice = voice;
     utterance.lang = voice.lang;
     Object.assign(utterance, pace[line.role][line.delivery]);
     const settle = (error: boolean): void => {
       if (this.utterance !== utterance) return;
       this.utterance = null;
+      this.timing = null;
       window.clearTimeout(this.watchdog);
       if (error) {
         this.synth.cancel();
@@ -65,6 +72,10 @@ export class BrowserNarrator {
     };
     utterance.onend = () => settle(false);
     utterance.onerror = () => settle(true);
+    utterance.onstart = () => { if (this.utterance === utterance) timing.startedAt = performance.now(); };
+    utterance.onboundary = event => {
+      if (this.utterance === utterance) timing.boundary = { index: event.charIndex, at: performance.now() };
+    };
     this.watchdog = window.setTimeout(() => settle(true), 9500);
     try { this.synth.speak(utterance); } catch { settle(true); }
   }
@@ -73,6 +84,7 @@ export class BrowserNarrator {
     window.clearTimeout(this.watchdog);
     if (!this.utterance) return;
     this.utterance = null;
+    this.timing = null;
     this.synth?.cancel();
   }
 }

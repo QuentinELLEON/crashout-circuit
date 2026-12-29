@@ -1,8 +1,9 @@
 /** Relie les commandes d'écoute et de choix des timbres à la synthèse locale. */
 import type { BrowserNarrator } from './BrowserNarrator.js';
-import type { VoiceRole } from './commentaryLines.js';
+import type { Line, VoiceRole } from './commentaryLines.js';
 
-export function bindVoices(root: HTMLElement, narrator: BrowserNarrator, onAudioChange: (enabled: boolean) => void): void {
+export function bindVoices(root: HTMLElement, narrator: BrowserNarrator, onAudioChange: (enabled: boolean) => void,
+  onPreview: (line: Line) => void): void {
   const toggle = root.querySelector<HTMLButtonElement>('#comment-audio')!;
   const audition = root.querySelector<HTMLButtonElement>('#comment-audition')!;
   const status = root.querySelector<HTMLElement>('#comment-voices-status')!;
@@ -36,10 +37,10 @@ export function bindVoices(root: HTMLElement, narrator: BrowserNarrator, onAudio
   });
   audition.addEventListener('click', () => {
     narrator.enabled = true;
-    const first = { role: 'direct', delivery: 'strong', text: 'Oh, la relance de Cyan ! Ça se joue au prochain virage.' } as const;
-    narrator.speak(first, () => narrator.speak({
-      role: 'analyse', delivery: 'calm', text: 'Rose reste au contact. Il va falloir tenir la trajectoire.',
-    }));
+    const direct: Line = { role: 'direct', delivery: 'strong', text: 'Oh, la relance de Cyan ! Ça se joue au prochain virage.' };
+    const analyse: Line = { role: 'analyse', delivery: 'calm', text: 'Rose reste au contact. Il va falloir tenir la trajectoire.' };
+    narrator.speak(direct, () => { narrator.speak(analyse); onPreview(analyse); });
+    onPreview(direct);
     update();
   });
   narrator.onVoices = update;
