@@ -57,8 +57,8 @@ export function scenarioCard(state: GameState, team: Team, role: Role): Scenario
   const step = currentScenarioStep(state);
   if (!step) return { ...base, title: def.title, text: driftScenario(state) ? 'Essai réussi. Reviens aux scénarios depuis la table.' : 'Scénario terminé.' };
   if (sc.guide && !sc.guide.ready) return null;
-  if (sc.validated) return { ...base, title: step.title, text: driftScenario(state) && step.stage === 'race' ? 'Relance réussie !' : 'Étape validée.',
-    hint: 'La consigne suivante arrive dans un instant.' };
+  if (sc.validated && driftScenario(state) && step.stage === 'race' && team === 'A' && role === 'pilot') return null;
+  if (sc.validated) return { ...base, title: step.title, text: 'Étape validée.', hint: 'La consigne suivante arrive dans un instant.' };
   if (sc.teams[team].done) {
     return { ...base, title: step.title, text: 'Votre équipe a terminé cette étape.', hint: 'En attente de l’autre équipe.' };
   }

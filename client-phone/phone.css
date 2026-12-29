@@ -158,6 +158,9 @@ body:has(.pilot-screen) #notice {
 .pilot-screen:not(.has-track) .pilot-instructions, .pilot-screen.portrait .pilot-instructions {
   inset: 49% 12% auto; transform: translateY(-35%); gap: 8px;
 }
+.pilot-screen.portrait.has-track:has([data-drift-exercise]) .pilot-instructions {
+  inset: calc(var(--hud-top) + 124px) 1rem auto; transform: none;
+}
 .pilot-screen button.hold { position: absolute; z-index: 4; bottom: var(--hud-bottom); }
 .pilot-left, .pilot-repair { left: var(--hud-left); }
 .pilot-left:not([hidden]) ~ .pilot-repair { bottom: calc(var(--hud-bottom) + 50px); }

@@ -80,7 +80,7 @@ test('the menu starts the touched scenario in the chosen mode, from either side 
   assert.equal(c.sent.length, 0);
 });
 
-test('the temporary menu shows the five sequences in demonstration with the two copilot tutorials, and four in evaluation', () => {
+test('the temporary menu shows the tutorials and drift exercise in demonstration, and four sequences in evaluation', () => {
   assert.equal(PROVISIONAL_MENU, true, 'menu provisoire actif');
   assert.deepEqual(menuScenarios('demo').map(def => def.id), ['T1', 'T2', 'S1', 'S2', 'S3', 'S4', 'S5', 'D1']);
   assert.deepEqual(menuScenarios('eval').map(def => def.id), ['S1', 'S2', 'S4', 'S5'], 'Bonus : poulpe n\'a pas de mode Évaluation');

@@ -95,6 +95,7 @@ export class PilotViewport {
     const wasRacing = this.state?.phase === 'RACE' && this.state.scenario?.guide?.pausedAt === undefined;
     this.state = state;
     const practice = this.team === 'A' && driftScenario(state);
+    this.root.toggleAttribute('data-drift-exercise', practice);
     if (practice && state.track && this.beforePractice === null) {
       this.beforePractice = this.mode;
       this.switchView('table', false);
