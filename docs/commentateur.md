@@ -37,6 +37,16 @@ Une pause assez longue permet deux interventions, espacées l’une de l’autre
 
 Le palier gratuit d’ElevenLabs peut servir à comparer des voix pour une maquette personnelle. Le fournisseur en exclut l’usage commercial et demande une attribution en cas de publication. [Conditions de publication](https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform)
 
+## Essai voix radio
+
+Dans **`/commentateur` → Essai voix radio**, deux lecteurs comparent les mêmes répliques Piper, issues des voix françaises **SIWIS** et **UPMC Pierre**. La première écoute ajoute les effets de cabine. La deuxième garde le signal de synthèse avec les mêmes durées de parole et un niveau comparable.
+
+- **Bip** garde un débit vif, des pauses aux moments clés et un signal plus brillant. Le filtre laisse passer environ 260 à 4 350 Hz. Une légère modulation et un bip de prise d’antenne donnent le caractère robotique.
+- **Clac** parle plus lentement avec une variation réduite. Sa bande est plus étroite, autour de 365 à 3 500 Hz. La modulation et un doublage très court donnent un timbre plus métallique.
+- Des souffles brefs marquent l’ouverture ou la fermeture du canal, avec un signal de fin. Les effets sont placés autour des phrases pour laisser les mots lisibles.
+
+Piper produit des fichiers à traiter à l’avance. Le Web Speech utilisé en direct expose la voix, la hauteur, le débit et les événements de prononciation, sans fournir de signal à relier au graphe Web Audio. Pour appliquer ce son aux répliques en course, la voie la plus légère consiste à préparer un jeu d’extraits courts et à les déclencher depuis la même file éditoriale. Les deux audios intégrés servent à choisir le traitement. [API Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) · [Web Speech](https://webaudio.github.io/web-speech-api/) · [Filtres Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode)
+
 ## Recette de réalisation
 
 1. Sur une même manche, comparer sous-titres seuls, voix locales et extraits préparés. Noter les mots mal prononcés, les faits que la voix aide à comprendre, les interventions encore actives au fait suivant et les phrases qu’on préfère entendre plus rarement.

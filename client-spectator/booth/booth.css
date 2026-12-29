@@ -79,6 +79,34 @@ body:has(.booth-camera[data-shot="full"]:not([hidden])) #audience-vote {
   .booth-camera[data-shot="corner"] { width: min(270px, 56vw); }
   .booth-camera[data-shot="full"] { padding-top: max(130px, calc(env(safe-area-inset-top) + 122px)); }
 }
+@media (max-width: 620px) and (orientation: portrait) {
+  .booth-camera[data-shot="full"], .booth-camera[data-shot="full"][data-phase="RESULT"] {
+    --booth-top: max(120px, calc(env(safe-area-inset-top) + 113px));
+    padding: var(--booth-top) 0 calc(var(--booth-bottom) + .75rem);
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
+  }
+  .booth-camera[data-shot="full"] canvas {
+    height: auto; max-height: max(72px, calc(100dvh - var(--booth-top) - var(--booth-bottom) - 11rem));
+  }
+  .booth-camera[data-shot="full"] .booth-caption {
+    position: static; transform: none; justify-self: center;
+    min-height: 4.1rem; margin-top: .35rem;
+  }
+  .booth-camera[data-shot="full"] .booth-caption:empty { display: block; visibility: hidden; }
+  body:has(.booth-camera[data-shot="full"]:not([hidden])) .spectator-sidebar {
+    --camera-button-size: 44px;
+    top: auto; flex-direction: row; align-items: flex-end;
+  }
+  body:has(.booth-camera[data-shot="full"]:not([hidden])) #camera-bar {
+    top: auto; bottom: calc(100% + 6px); left: 0; transform: none;
+    max-height: min(62dvh, 30rem);
+  }
+  body:has(.booth-camera[data-shot="full"]:not([hidden])) #theme-select {
+    top: max(86px, calc(env(safe-area-inset-top) + 77px)); bottom: auto;
+    left: max(12px, env(safe-area-inset-left)); right: auto; max-width: calc(100% - 112px);
+  }
+}
 @media (max-height: 440px) and (orientation: landscape) {
   .booth-camera[data-shot="corner"] { width: min(215px, 29vw); }
   .booth-camera[data-shot="full"] { --booth-bottom: 43px; padding-top: 66px; }

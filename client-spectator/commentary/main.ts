@@ -20,6 +20,8 @@ costume.append(...THEMES.map(({ name, id }) => new Option(name, id)));
 costume.value = 'classic';
 const live = document.querySelector<HTMLButtonElement>('#comment-live')!;
 const demoButton = document.querySelector<HTMLButtonElement>('#comment-demo')!;
+const radioSamples = [...document.querySelectorAll<HTMLAudioElement>('.radio-samples audio')];
+const stopSamples = (): void => radioSamples.forEach(sample => sample.pause());
 let source: 'live' | 'demo' = 'live', revision = 0, connected = false;
 let demo: ReturnType<typeof createDemoRace> | null = null;
 let sync = new StateSync(), state: RaceViewState | null = null;
@@ -136,7 +138,7 @@ function paint(time: number): void {
     }
     return;
   }
-  narrator.speak(line);
+  if (radioSamples.every(sample => sample.paused)) narrator.speak(line);
   booth.show(line, time, narrator.timing?.line === line);
   captionUntil = line.kind === 'result' ? 0 : now + 6500;
   const start = state?.sessionStartAt;
@@ -145,13 +147,20 @@ function paint(time: number): void {
 
 bindVoices(document.body, narrator, on => view.audio(on),
   line => booth.show(line, performance.now(), narrator.timing?.line === line));
+for (const sample of radioSamples) sample.addEventListener('play', () => {
+  narrator.stop();
+  for (const other of radioSamples) if (other !== sample) other.pause();
+});
+document.querySelector('#comment-audition')?.addEventListener('click', stopSamples, { capture: true });
+document.querySelector('#comment-audio')?.addEventListener('click', stopSamples, { capture: true });
 live.addEventListener('click', startLive);
 demoButton.addEventListener('click', () => { void startDemo(); });
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopSamples();
   quiet();
   moments.reset();
   if (!document.hidden && state) view.wait('En attente du prochain fait de course.');
 });
-window.addEventListener('pagehide', () => quiet());
+window.addEventListener('pagehide', () => { stopSamples(); quiet(); });
 startLive();
 requestAnimationFrame(paint);

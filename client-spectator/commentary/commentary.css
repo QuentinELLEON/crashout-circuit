@@ -57,6 +57,16 @@ button[aria-pressed="true"] { background: var(--cyan); color: #11242c; border-co
 .voice-card label { display: block; font-size: .88rem; color: var(--muted); margin: .65rem 0 .2rem; }
 .voice-card select { width: 100%; }
 #comment-voices-status { font-size: .85rem; color: var(--muted); margin: .65rem 0 0; }
+.radio-samples > p, .radio-samples details { color: var(--muted); font-size: .88rem; }
+.radio-samples h2 { margin-bottom: .35rem; }
+.radio-samples > p { margin: 0 0 .85rem; }
+.radio-sample h3 { font-size: .88rem; margin: .65rem 0 .25rem; }
+.radio-samples audio { display: block; width: 100%; }
+.radio-samples details { margin-top: .8rem; }
+.radio-samples summary { display: list-item; cursor: pointer; }
+.radio-samples ol { padding-left: 1.15rem; }
+.radio-samples li + li { margin-top: .4rem; }
+.radio-samples a { color: var(--cyan); }
 .history { list-style: none; margin: 0; padding: 0; max-height: 24rem; overflow: auto; }
 .history li { padding: .62rem 0; border-top: 1px solid var(--line); }
 .history strong, .history time { font-size: .82rem; }

@@ -60,6 +60,33 @@
             <select id="voice-analyse"></select>
             <p id="comment-voices-status" role="status"></p>
           </section>
+          <section class="voice-card radio-samples" id="essai-radio" aria-labelledby="radio-heading">
+            <h2 id="radio-heading">Essai voix radio</h2>
+            <p>Mêmes répliques, avec ou sans le traitement robotique.</p>
+            <div class="radio-sample">
+              <h3 id="radio-treated">Cabine radio</h3>
+              <audio controls preload="none" aria-labelledby="radio-treated" src="./commentary/samples/duo-radio.mp3"></audio>
+            </div>
+            <div class="radio-sample">
+              <h3 id="radio-clean">Voix claires</h3>
+              <audio controls preload="none" aria-labelledby="radio-clean" src="./commentary/samples/duo-voix-claires.mp3"></audio>
+            </div>
+            <details>
+              <summary>Transcription et crédits</summary>
+              <ol>
+                <li><strong>Bip.</strong> Contact établi. Bip à l’antenne ! Et c’est parti !</li>
+                <li><strong>Clac.</strong> Cyan entre dans le premier virage. Rose reste dans ses roues.</li>
+                <li><strong>Bip.</strong> Oh, le turbo de Rose ! Elle passe à l’extérieur !</li>
+                <li><strong>Clac.</strong> Dépassement confirmé. Bip, éloigne ton antenne de mon micro.</li>
+                <li><strong>Bip.</strong> Dernière ligne droite… et victoire de Rose !</li>
+                <li><strong>Clac.</strong> Résultat validé. Tu peux cesser de clignoter, Bip.</li>
+              </ol>
+              <p>Synthèse Piper à partir des modèles
+                <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD">SIWIS</a>
+                et <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD">UPMC Pierre</a>.
+              </p>
+            </details>
+          </section>
           <section class="history-card" aria-labelledby="history-heading">
             <h2 id="history-heading">Dernières interventions</h2>
             <ol id="comment-history" class="history" aria-label="Historique du commentaire"></ol>
