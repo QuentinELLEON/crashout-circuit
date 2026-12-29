@@ -8,6 +8,7 @@ import type { TangibleId } from '../tangibles/tangibles.js';
 import type { Vec2, Team, Phase, ItemKind, Difficulty, TangiblePlacementMode, Tangible, GameState, SeatId, SeatDevice } from './gameState.js';
 import type { RemotePlacementMsg, RemotePlacementResultMsg, SetAccessibilityMsg } from './placementMessages.js';
 import type { PhoneSlingshotMsg, SlingshotForkMsg } from './hybridSlingshot.js';
+import type { PilotDriftMsg } from './pilotDrift.js';
 
 /** Associe un type de commande à son horodatage réseau. */
 export interface BaseMsg {
@@ -328,6 +329,7 @@ export type ClientMessage =
   | RemotePlacementMsg
   | SlingshotForkMsg
   | PhoneSlingshotMsg
+  | PilotDriftMsg
   | StartSoloMsg
   | StartVsCpuMsg
   | RaceSettingsMsg

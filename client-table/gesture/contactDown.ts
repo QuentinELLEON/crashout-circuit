@@ -7,6 +7,7 @@ import { tablePanels } from '../../server/tableStations.js';
 import { presentingTrack } from '../../server/track/trackPresentation.js';
 import { LOGICAL_W, padLocal, panelWidth, PANEL_H, PEDAL_LOCAL, POWER_BTN_LOCAL, worldToLocal, steerArea as steerAreaForState, inTangibleDepot, inNeutralUi } from '../../server/layout.js';
 import { depotCommandAt } from './actions/depotTouch.js';
+import { startDriftTouch } from './actions/driftTouch.js';
 import { trackTangent, nearestTrackEdge } from '../../server/geometry.js';
 import { RESULT_BUTTON, START_TABLE_BUTTON, START_VSCPU_BUTTON, START_PC_BUTTON, START_TUTORIAL_BUTTON, PAUSE_BUTTON, MAP_GENERATE_BUTTON, RACE_START_BUTTON } from '../renderer/Renderer.js';
 import { inTutorialCard, tutorialButtonAt, tutorialIdentifying } from '../ui/TutorialOverlay.js';
@@ -223,6 +224,7 @@ export function onDown(recognizer: GestureRecognizer, e: PointerEvent): void {
   }
 
   if(inNeutralUi(p)){c.zone='rejected';return;}
+  if (startDriftTouch(recognizer, c)) return;
 
   // 3b — PC testing: simulated multi-finger gesture (toolbar buttons)
   // PC mode needs no toolbar button for the slingshot: with a slingshot armed, a plain

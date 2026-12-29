@@ -9,6 +9,7 @@ import { showMapError } from '../view.js';
 import { mapEndpointError, mapStrokeEndpoints } from '../../server/track/mapCreation.js';
 import { TANGIBLE_CONTACT_GRACE_MS } from '../../server/tangibles/tangibleTouch.js';
 import type { GestureRecognizer } from './GestureRecognizer.js';
+import { endDriftTouch, moveDriftTouch } from './actions/driftTouch.js';
 
 /** Convertit le contact du navigateur en coordonnées de la table indépendamment de la résolution d’affichage. */
 export function toLogical(recognizer: GestureRecognizer, e: PointerEvent): Vec2 {
@@ -31,6 +32,8 @@ export function onMove(recognizer: GestureRecognizer, e: PointerEvent): void {
     recognizer.updateTangibleContacts();
   } else if (c.zone === 'steer') {
     recognizer.updateSteer(c);
+  } else if (c.zone === 'drift') {
+    moveDriftTouch(recognizer, c);
   } else if (c.zone === 'stroke') {
     const s = recognizer.view.strokes.get(c.strokeKey ?? -1);
     const last = s?.pts[s.pts.length - 1];
@@ -57,6 +60,7 @@ export function onUp(recognizer: GestureRecognizer, e: PointerEvent): void {
   if (c.zone === 'wiimoteConnect' && e.type === 'pointerup' && c.connectTeam) recognizer.connectWiimote(c.connectTeam);
   recognizer.contacts.delete(c.id);
   recognizer.view.debug.contacts = recognizer.contacts.size;
+  if (c.zone === 'drift') endDriftTouch(recognizer, c);
   if(c.zone==='tangible'){
     c.releasedAt=performance.now();
     if(e.type!=='pointerup'){

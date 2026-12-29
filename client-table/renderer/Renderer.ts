@@ -31,6 +31,7 @@ import { drawTangibleTouchPreview } from '../ui/TangibleTouchPreview.js';
 import type { Ctx } from './rendererTypes.js';
 import { DRIVE_MODE_BUTTONS } from './rendererButtons.js';
 import * as raceOverlays from './raceOverlays.js';
+import { drawPilotFeedback } from './pilotFeedback.js';
 import type { SetupLinks } from '../setup/setupLinks.js';
 import { drawSetup } from '../setup/setupScreen.js';
 import * as screenOverlays from './screenOverlays.js';
@@ -137,6 +138,7 @@ export class Renderer {
     }
     this.drawRaceWorld(surface, view, state, now, track, vehicles, objects, look.electric);
     retro?.draw(ctx);
+    drawPilotFeedback(ctx, state, view, now);
     this.drawSling(ctx, state, view.sling);
     drawTangibleTouchPreview(ctx, view);
     this.drawExpectedBonus(ctx,state);

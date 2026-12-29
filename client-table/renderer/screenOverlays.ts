@@ -31,22 +31,26 @@ function drawLobbyButton(ctx: Ctx, button: { x: number; y: number; w: number; h:
 /** Dessine l’accueil et ses boutons sans révéler les modes de test lors d’une séance publique. */
 export function drawLobby(renderer: Renderer, ctx: Ctx, developerTools = false, soloTest = false, menu?: { open: boolean; mode: ScenarioMode }, tutorialButton = false): void {
   if (menu?.open && !soloTest) { drawScenarioMenu(ctx, menu.mode); return; }
-  ctx.save(); ctx.textAlign = 'center';
-  for (const rot of [0, Math.PI]) {
-    ctx.save(); ctx.translate(LOGICAL_W / 2, LOGICAL_H / 2); ctx.rotate(rot);
-    icon(ctx, 'track', 0, -295, 110, themeLook(renderer.theme).accent);
-    ctx.fillStyle = '#fff'; glow(ctx, 0, -230, 330, '#5988c5', .2, .4);
-    ctx.fillStyle = NEON.white; ctx.font = '800 64px system-ui';
-    ctx.fillText('CRASHOUT', 0, -202);
-    ctx.fillStyle = '#96bacd'; ctx.font = '500 22px monospace'; ctx.fillText('C I R C U I T', 0, -165); ctx.restore();
-  }
-  for (const [button, glyph, label, color] of [
+  const buttons = [
     [START_SCENARIO_BUTTON, 'draw', 'SCÉNARIOS', '#ffce66'],
     [START_TABLE_BUTTON, 'flag', 'COURSE', '#00e5ff'],
     ...(soloTest?[]:[[START_VSCPU_BUTTON, 'target', 'VS CPU', '#a5ff7a']] as const),
     ...(developerTools?[[START_PC_BUTTON, 'mouse', 'CLAVIER', '#ff4081']] as const:[]),
     ...(tutorialButton?[[START_TUTORIAL_BUTTON, 'draw', 'TUTORIEL', '#ffce66']] as const:[]),
-  ] as const) drawLobbyButton(ctx, button, glyph, label, color);
+  ] as const;
+  const top = buttons[0][0].y, { y, h } = buttons[buttons.length - 1][0];
+  ctx.save(); ctx.textAlign = 'center';
+  for (const [position, rotation] of [[top / 2, 0], [(y + h + LOGICAL_H) / 2, Math.PI]]) {
+    ctx.save(); ctx.translate(LOGICAL_W / 2, position); ctx.rotate(rotation);
+    icon(ctx, 'track', 0, -47, 77, themeLook(renderer.theme).accent);
+    glow(ctx, 0, 0, 270, '#5988c5', .2, .4);
+    ctx.fillStyle = NEON.white; ctx.font = '800 57px system-ui';
+    ctx.fillText('CRASHOUT', 0, 23);
+    ctx.fillStyle = '#c9dde6'; ctx.font = '500 20px monospace';
+    ctx.fillText('C I R C U I T', 0, 51);
+    ctx.restore();
+  }
+  for (const [button, glyph, label, color] of buttons) drawLobbyButton(ctx, button, glyph, label, color);
   ctx.restore();
 }
 
@@ -132,7 +136,13 @@ export function drawRaceReady(renderer: Renderer, ctx: Ctx, state: GameState): v
 /** Assombrit la piste et affiche la commande de reprise. */
 export function drawPaused(renderer: Renderer, ctx: Ctx): void {
   ctx.save(); ctx.fillStyle = 'rgba(4,8,31,0.62)'; ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-  drawAction(renderer, ctx, RACE_START_BUTTON, 'play'); ctx.restore();
+  drawAction(renderer, ctx, RACE_START_BUTTON, 'play');
+  ctx.fillStyle = NEON.white; ctx.textAlign = 'center'; ctx.font = '800 22px system-ui';
+  for (const rotation of [0, Math.PI]) {
+    ctx.save(); ctx.translate(LOGICAL_W / 2, LOGICAL_H / 2); ctx.rotate(rotation);
+    ctx.fillText('COURSE EN PAUSE', 0, -68); ctx.restore();
+  }
+  ctx.restore();
 }
 
 /** Présente le résultat aux deux côtés de la table avec le retour à l’accueil. */
@@ -144,9 +154,8 @@ export function drawResult(renderer: Renderer, ctx: Ctx, state: GameState): void
   for (const rotation of [0, Math.PI]) {
     ctx.save(); ctx.translate(LOGICAL_W / 2, LOGICAL_H / 2); ctx.rotate(rotation);
     icon(ctx, 'trophy', 0, -240, 84, color);
-    if (winner === 'draw') {
-      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 22px sans-serif'; ctx.fillText('Égalité', 0, -168);
-    }
+    const result = winner === 'A' ? 'Victoire Cyan' : winner === 'B' ? 'Victoire Rose' : winner === 'draw' ? 'Égalité' : 'Course terminée';
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = 'bold 25px system-ui'; ctx.fillText(result, 0, -168);
     const standings = state.soloTest ? [['A', 0]] as const : [['A', -140], ['B', 140]] as const;
     for (const [team, x] of standings) {
       const c = TEAM_COLOR[team];

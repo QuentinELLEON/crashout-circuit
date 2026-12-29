@@ -37,6 +37,12 @@ Le QR local s’ouvre en HTTP pour éviter de bloquer la connexion sur le certif
 
 Les outils PC permettent aussi une **Course rapide** sans dessin préalable. `/admin` sur la machine hôte donne les réglages, l’exclusion d’un poste et le retour ou la remise à zéro du lobby. **COURSE** suit le parcours de préparation des appareils. Un rechargement ou un retour à l’accueil conserve les liens du salon sans redémarrer le serveur.
 
+### Drift du pilote entre la table et le téléphone
+
+En course, lorsqu'un anneau pointillé apparaît autour de votre voiture, faites glisser un doigt depuis la voiture vers l'intérieur du virage. Gardez le doigt posé et tournez dans le même sens au téléphone jusqu’à remplir la jauge sur la table. Une glisse réussie déclenche une courte relance. Dans **Réglages → Regarder la table**, le téléphone affiche le volant et les informations du poste. Le joystick fonctionne aussi en portrait dans cette vue.
+
+Les zones de boost du copilote montrent le sens de franchissement par des chevrons. Elles disparaissent lorsque la voiture alliée les déclenche et laissent une traînée dans le sens de la relance. Le [bilan de recette](docs/ihm-reparties/recette-pilote-performance.md) présente les tests et les réglages à éprouver sur le matériel.
+
 ### Poste copilote sur téléphone
 
 En mode classique, **Bonus** arme le stock et **Réparer** se maintient avec le pilote. Pour un lance-pierre armé, posez deux doigts sur la table pour former la fourche. Posez un doigt dans la zone **Lance-pierre** en bas du téléphone, attendez la confirmation, tirez puis relâchez pour lancer. La fourche est figée une fois la prise confirmée. Un contact interrompu annule la traction.
