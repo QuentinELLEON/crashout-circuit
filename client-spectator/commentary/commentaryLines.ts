@@ -3,10 +3,10 @@ import type { RaceIncident } from '../../server/protocol/raceView.js';
 import type { Team } from '../../server/types.js';
 
 export type Moment = 'ready' | 'start' | 'resume' | 'overtake' | 'boost' | 'repair' | 'lastLap' | 'result' | 'duel' | 'pause' | 'breakChat'
-  | RaceIncident['kind'] | 'boostAnalysis';
+  | RaceIncident['kind'] | 'boostAnalysis' | 'resultAnalysis';
 export type VoiceRole = 'direct' | 'analyse';
 export type Delivery = 'calm' | 'live' | 'strong';
-export type Cue = { kind: Moment; at: number; team?: Team; winner?: Team | 'draw' | null; solo?: boolean };
+export type Cue = { kind: Moment; at: number; team?: Team; winner?: Team | 'draw' | null; solo?: boolean; laps?: number; timed?: boolean };
 export type Line = { text: string; role: VoiceRole; delivery: Delivery };
 type Editorial = { role: VoiceRole; delivery: Delivery; priority: number; ttl: number; cooldown: number; lines: readonly string[] };
 
@@ -42,6 +42,9 @@ export const editorial: Record<Moment, Editorial> = {
   result: { role: 'direct', delivery: 'strong', priority: 6, ttl: 9500, cooldown: 0, lines: [
     'Et c’est {équipe} qui remporte la course !', 'Course terminée. Victoire de {équipe} !',
   ] },
+  resultAnalysis: { role: 'analyse', delivery: 'calm', priority: 2, ttl: 9300, cooldown: 0, lines: [
+    'La course est bouclée. Bip, tu peux rendre le drapeau.', 'On ferme le classement. Range le micro avant le prochain départ, Bip.',
+  ] },
   duel: { role: 'analyse', delivery: 'calm', priority: 1, ttl: 2800, cooldown: 14500, lines: [
     'Les deux voitures se tiennent. Une bonne sortie de virage peut faire la différence.',
     'Elles sont encore au contact. C’est le moment de soigner la trajectoire.',
@@ -70,5 +73,14 @@ export function writeLine(cue: Cue, variation: number): Line {
   if (cue.kind === 'result' && cue.solo) return { role, delivery: 'live', text: 'Et voilà, l’essai est terminé !' };
   if (cue.kind === 'result' && !cue.winner) return { role, delivery: 'calm', text: 'La course est terminée.' };
   const team = cue.winner ?? cue.team;
+  if (cue.kind === 'resultAnalysis') {
+    if (cue.solo) return { role, delivery, text: 'Fin de cet essai. Même le micro de Bip a tenu jusqu’au bout.' };
+    if (cue.winner === 'draw') return { role, delivery, text: 'Même progression au classement final. Bip, partage le trophée.' };
+    if (cue.timed) return { role, delivery, text: 'C’est la progression au moment où le chrono s’arrête qui fait la différence.' };
+    if (cue.laps) {
+      const count = cue.laps === 1 ? 'un tour validé' : `${cue.laps} tours validés`;
+      return { role, delivery, text: `${team === 'A' ? 'Cyan' : 'Rose'} signe ${count}. Cette fois, Bip a le droit de sortir le drapeau.` };
+    }
+  }
   return { role, delivery, text: lines[variation % lines.length].replace('{équipe}', team === 'A' ? 'Cyan' : 'Rose') };
 }

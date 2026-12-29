@@ -8,6 +8,7 @@ import { raceProgress } from '../../../client-spectator/commentary/raceOrder.js'
 import { writeLine } from '../../../client-spectator/commentary/commentaryLines.js';
 import type { TrackGeometry } from '../../../server/types.js';
 import { boothShot } from '../../../client-spectator/booth/broadcastShot.js';
+import { FinishSegment } from '../../../client-spectator/booth/FinishSegment.js';
 import { hostPose, moodFor, mouthAt, mouthTrack } from '../../../client-spectator/booth/acting.js';
 import { wardrobe } from '../../../client-spectator/booth/wardrobe.js';
 import { THEMES } from '../../../server/protocol/theme.js';
@@ -121,4 +122,34 @@ function checkBooth(): void {
   assert.equal(hostPose('direct', 470, true, reaction).hop, 0);
 }
 checkBooth();
+
+/** Déroule le résultat depuis l'image officielle jusqu'à la deuxième intervention. */
+function checkFinish(): void {
+  const result = createDemoRace(start).frame(start + 42_000), at = start + 42_000;
+  const finish = new FinishSegment(), director = new CommentaryDirector();
+  finish.begin(at);
+  assert.equal(boothShot('auto', result, at, false, false, finish.wantsBooth(at + 1200, false)), 'hidden');
+  assert.equal(boothShot('auto', result, at, false, false, finish.wantsBooth(at + 1400, false)), 'full');
+  const onAir = at + 1700;
+  const [fact, analysis] = finish.take(result, onAir);
+  assert.equal(fact.at, onAir);
+  assert.deepEqual(finish.take(result, onAir + 100), []);
+  director.offer(fact);
+  director.offer(analysis, 1600);
+  assert.match(director.next(onAir, false)!.text, /Cyan/);
+  assert.equal(director.next(onAir + 2000, true), undefined);
+  const response = director.next(onAir + 4500, false)!;
+  assert.equal(response.role, 'analyse');
+  assert.match(response.text, /tours?/);
+  assert.equal(finish.wantsBooth(onAir + 8500, true), true);
+  assert.equal(finish.wantsBooth(onAir + 14500, true), false);
+  assert.equal(finish.wantsBooth(onAir + 14700, false), false);
+  finish.reset();
+  finish.begin(at);
+  const earlyCar = { ...result.cars.A, lap: 0 };
+  const [draw, context] = finish.take({ ...result, winner: 'draw', raceDeadline: at, cars: { ...result.cars, A: earlyCar } }, onAir);
+  assert.match(writeLine(draw, 0).text, /égalité/);
+  assert.match(writeLine(context, 0).text, /classement final/);
+}
+checkFinish();
 console.log('✓ Commentaire : démonstration complète, deux rôles, file et cadence, pause, reprise, croisement et voix locales');

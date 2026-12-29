@@ -2,16 +2,13 @@
 import { StateSync } from '../client-shared/net.js';
 import { RaceFrames } from '../client-shared/raceMap/raceFrames.js';
 import { SceneSlot } from '../client-shared/race3d/SceneSlot.js';
-import type { RaceViewState } from '../server/protocol/raceView.js';
 import type { Team } from '../server/types.js';
 import type { ThemeId } from '../server/protocol/theme.js';
 import type { EmoteMsg } from '../server/protocol/emotes.js';
 import { SpectatorConnection } from './spectatorConnection.js';
-import { IncidentDirector } from './camera/IncidentDirector.js';
-import { VictoryOrbit } from './camera/VictoryOrbit.js';
+import { RaceProgram, usesIncidentReplay, type RacePicture } from './camera/RaceProgram.js';
 import { RaceScreen, raceMessage } from './ui/RaceScreen.js';
 import { RaceScoreboard } from './ui/RaceScoreboard.js';
-import { TravellingCamera } from './camera/TravellingCamera.js';
 import { ShotTransition } from './camera/ShotTransition.js';
 import { FreeCamera } from './camera/FreeCamera.js';
 import { SpectatorCamera } from './camera/SpectatorCamera.js';
@@ -37,22 +34,22 @@ const view: SpectatorView = {
 };
 const camera = new SpectatorCamera();
 const free = new FreeCamera();
-const travelling = new TravellingCamera();
-const director = new IncidentDirector();
+const program = new RaceProgram();
 const replayIndicator = document.querySelector<HTMLElement>('#replay-indicator')!;
 const shotFade = document.querySelector<HTMLElement>('#shot-fade')!;
+const shotTitle = shotFade.querySelector('span')!;
 const transition = new ShotTransition();
 const scenarioBanner = document.querySelector<HTMLElement>('#scenario-banner')!;
 const plan = new SpectatorPlan();
 const raceScreen = new RaceScreen();
 const scoreboard = new RaceScoreboard();
-const booth = interactive ? attachBooth() : null;
-let victory: { orbit: VictoryOrbit; since: number } | null = null;
-let lastRaceFrameTheme: ThemeId | null = null;
+const booth = attachBooth();
+let pausedPicture = '';
 const scene = new SceneSlot(reason => {
   view.sceneFailed = true;
   view.sceneStatus = reason;
-  select('plan');
+  if (usesIncidentReplay(view.mode)) controls?.sync(view);
+  else select('plan');
 });
 scene.canvas.id = 'spectator-webgl';
 canvas.after(scene.canvas);
@@ -60,7 +57,6 @@ canvas.after(scene.canvas);
 const ink = new InkOverlay({ zIndex: 1, after: scene.canvas });
 const viewport = () => ({ w: Math.max(1, innerWidth), h: Math.max(1, innerHeight) });
 let theme: ThemeId | null = null;
-const modes = { pov: 'cockpit', tps: 'chase', overview: 'overview' } as const;
 
 const controls = interactive ? new CameraControlsUI({
   onSelectCamera: select,
@@ -73,7 +69,7 @@ const connection = new SpectatorConnection({
     view.state = sync.apply(state, t);
     document.body.classList.toggle('has-race', !!view.state.track);
     frames.update(view.state, t);
-    director.record(view.state, t);
+    program.record(view.state, t);
     booth?.observe(view.state, t);
     scoreboard.sync(view.state);
     dock?.recordRace(view.state, t);
@@ -87,7 +83,7 @@ const connection = new SpectatorConnection({
   incident: incident => {
     dock?.pushIncident(incident);
     booth?.incident(incident);
-    if (usesIncidentReplay(view.mode) && view.state) director.incident(incident, view.state);
+    if (usesIncidentReplay(view.mode) && view.state) program.incident(incident, view.state);
   },
   emote: receiveEmote,
   join: href => {
@@ -97,7 +93,7 @@ const connection = new SpectatorConnection({
     join.hidden = false;
   },
   status: (connected, status) => {
-    if (!connected) { director.clearClips(); booth?.clear(); }
+    if (!connected) { program.reset(); booth?.clear(); }
     view.connected = connected;
     view.status = status;
     controls?.sync(view);
@@ -126,11 +122,7 @@ function select(mode: CameraMode, team = view.followTeam): void {
   if (mode !== 'plan' && (!view.state?.track || view.sceneFailed)) return;
   camera.hoverTeam = null;
   if (view.followTeam !== team || mode === 'pov') dock?.setTarget(team);
-  if (view.mode !== mode) {
-    director.clearClips();
-    resetShot();
-    if (usesIncidentReplay(mode)) travelling.reset(team);
-  }
+  if (view.mode !== mode) program.reset(team);
   view.mode = mode;
   view.followTeam = team;
   controls?.sync(view);
@@ -164,58 +156,55 @@ function draw(nowPerf: number): void {
   const now = sync.now();
   audience?.sync(view.state?.audiencePoll ?? null, view.state?.phase === 'PAUSED' ? view.state.pausedAt : now, view.connected);
   const message = raceMessage(view, now);
-  raceScreen.sync(message);
   showScenario(view.connected ? view.state?.scenarioBanner ?? null : null);
-  if (message || !view.state?.track || view.sceneFailed || document.hidden) resetShot();
-  booth?.draw(view.state, now, nowPerf, theme, view.connected);
+  const snapshot = view.state;
+  const vp = viewport();
   if (!view.connected || document.hidden) {
+    resetShot();
+    raceScreen.sync(message);
     canvas.style.pointerEvents = 'none';
     ink.update(0, 0, false);
     return;
   }
-
-  const snapshot = view.state;
-  if (snapshot?.phase !== 'RESULT') victory = null;
-  if (snapshot?.phase !== 'RACE' && snapshot?.phase !== 'PAUSED') lastRaceFrameTheme = null;
-  if (!snapshot || message?.kind === 'wait') {
-    travelling.reset(view.followTeam);
-    canvas.hidden = true;
+  if (!snapshot?.track || message?.kind === 'wait' || snapshot.phase === 'MAP') {
+    resetShot();
+    raceScreen.sync(message);
+    canvas.style.pointerEvents = 'none';
     scene.hide();
     ink.update(0, 0, false);
-    return;
-  }
-  if (snapshot.phase === 'PAUSED' && lastRaceFrameTheme && (interactive || lastRaceFrameTheme === snapshot.theme)) {
-    canvas.style.pointerEvents = 'none';
+    if (snapshot?.phase === 'MAP') {
+      prepareCanvas(vp);
+      plan.drawDraft(ctx, withTheme(snapshot), vp.w, vp.h);
+    } else canvas.hidden = true;
     return;
   }
   updateCamera?.(nowPerf);
+  const state = withTheme(snapshot);
+  const automatic = usesIncidentReplay(view.mode);
+  const picture = program.frame(state, currentPoses(), {
+    mode: view.mode, team: view.followTeam, screen: message?.kind, free, vp, now: state.phase === 'PAUSED' ? state.pausedAt : now,
+    time: nowPerf, reduced: reduced.matches, interactive, sceneFailed: view.sceneFailed, hold: transition.holding,
+  });
+  const boothShot = booth?.request(state, now, nowPerf, automatic, !!picture.replay) ?? 'hidden';
+  const fullBooth = boothShot === 'full';
+  const target = fullBooth ? { source: 'booth', key: state.phase } as const : picture;
+  const fade = transition.frame(target, nowPerf, reduced.matches || message?.kind === 'countdown');
+  paintFade(fade.opacity, fade.stinger, target.source);
+  if (fade.hold) return;
 
-  const state = theme && theme !== snapshot.theme ? { ...snapshot, theme } : snapshot;
-  const vp = viewport();
-  prepareCanvas(vp);
-  if (state.phase === 'MAP') {
-    scene.hide();
-    ink.update(0, 0, false);
+  booth?.replay(!!picture.replay);
+  booth?.present(boothShot, state, now, nowPerf, theme,
+    booth.canComment(state, now, automatic), message?.kind === 'result' ? message : null);
+  raceScreen.sync(fullBooth ? null : message);
+  if (fullBooth) {
+    replayIndicator.hidden = true;
+    pausedPicture = '';
+    if (state.phase === 'READY' && view.sceneStatus !== 'ready' && !view.sceneFailed) paintRace(picture, vp, nowPerf, true);
     canvas.style.pointerEvents = 'none';
-    plan.drawDraft(ctx, state, vp.w, vp.h);
+    ink.update(0, 0, false);
     return;
   }
-  if (!state.track) { scene.hide(); ink.update(0, 0, false); return; }
-
-  if (interactive && state.phase === 'RESULT' && !victory) victory = { orbit: new VictoryOrbit(state.track), since: nowPerf };
-  const elapsed = victory && !reduced.matches ? nowPerf - victory.since : 0;
-  const poses = currentPoses();
-  const raceNow = state.phase === 'PAUSED' ? state.pausedAt : now;
-  const rendered3D = renderRaceView(state, poses, vp, raceNow, nowPerf, elapsed, message?.kind);
-  if (!rendered3D) scene.hide();
-  ink.update(state.cars[view.followTeam].inkUntil, raceNow, rendered3D && view.mode === 'pov' && (state.phase === 'RACE' || state.phase === 'PAUSED'));
-  const map = rendered3D ? null : victory ? victory.orbit.map(vp, elapsed) : camera.transform(vp);
-  if (map) plan.draw(ctx, map, state, poses, raceNow, reduced.matches, camera.hoverTeam);
-  canvas.style.pointerEvents = interactive && !message && (view.mode === 'plan' || view.mode === 'free') ? '' : 'none';
-  if (interactive && !message) drawSpectatorEmotes(ctx, view, poses, map, rendered3D ? scene.projectCar : null, nowPerf, reduced.matches);
-  if (state.phase === 'RACE' || state.phase === 'PAUSED') {
-    lastRaceFrameTheme = rendered3D || view.mode === 'plan' || view.sceneFailed ? state.theme : null;
-  }
+  paintRace(picture, vp, nowPerf, !!message);
 }
 
 /** Prépare la couche utilisée pour le plan et les réactions. */
@@ -229,68 +218,51 @@ function prepareCanvas(vp: ReturnType<typeof viewport>): void {
   canvas.hidden = false;
 }
 
-/** Donne la priorité à la grille de départ et à l'orbite de fin de course. */
-function renderRaceView(state: RaceViewState, poses: ReturnType<typeof currentPoses>, vp: ReturnType<typeof viewport>,
-  now: number, time: number, elapsed: number, screen?: string): boolean {
-  if (view.sceneFailed) return false;
-  const { mode, followTeam } = view;
-  const shot = victory?.orbit.shot(vp, elapsed) ?? (interactive && (screen === 'ready' || screen === 'countdown') ? 'overview' : null);
-  const rendered = shot ? scene.draw(state, poses, shot, followTeam, now, reduced.matches)
-    : mode !== 'plan' && drawRaceScene(mode, state, poses, followTeam, now, time);
+function withTheme<T extends { theme: ThemeId }>(state: T): T {
+  return theme && theme !== state.theme ? { ...state, theme } : state;
+}
+
+function paintRace(picture: RacePicture, vp: ReturnType<typeof viewport>, time: number, message: boolean): void {
+  const { camera: shot, poses, team, now, replay } = picture;
+  const state = withTheme(picture.state);
+  const pauseKey = state.phase === 'PAUSED'
+    ? `${state.pausedAt}:${state.theme}:${vp.w}:${vp.h}:${devicePixelRatio}:${view.mode}:${team}` : '';
+  if (pauseKey && pauseKey === pausedPicture) return;
+  prepareCanvas(vp);
+  const rendered = !!shot && !view.sceneFailed && scene.draw(state, poses, shot, team, now, reduced.matches);
   if (!view.sceneFailed) {
-    const status = rendered ? 'ready' : mode === 'plan' && !shot ? 'idle' : 'loading';
+    const status = rendered ? 'ready' : !shot ? 'idle' : 'loading';
     if (status !== view.sceneStatus) {
       view.sceneStatus = status;
       controls?.sync(view);
     }
   }
-  return rendered;
-}
-
-/** Sélectionne le cadrage de la scène et fournit les poses interpolées au travelling. */
-function spectatorShot(mode: Exclude<CameraMode, 'plan'>, state: RaceViewState, poses: ReturnType<typeof currentPoses>,
-  time: number, serverTime: number) {
-  if (mode === 'free') return free.shot();
-  if (!usesIncidentReplay(mode)) return modes[mode];
-  const cars = { A: { ...poses.A, speed: state.cars.A.speed }, B: { ...poses.B, speed: state.cars.B.speed } };
-  return travelling.shot(state.track!, cars, time, state.phase === 'RACE' && serverTime >= state.sessionStartAt, state.soloTest);
-}
-
-/** Affiche le direct ou un instantané historique dans la même scène 3D. */
-function drawRaceScene(mode: Exclude<CameraMode, 'plan'>, state: RaceViewState, poses: ReturnType<typeof currentPoses>,
-  team: Team, now: number, time: number): boolean {
-  const automatic = state.phase === 'RACE' && now >= state.sessionStartAt && usesIncidentReplay(mode);
-  const incident = automatic ? director.view(state, poses, now, time, transition.holding && !reduced.matches) : null;
-  booth?.replay(Boolean(incident?.angle));
-  const shot = incident?.shot ?? spectatorShot(mode, state, poses, time, now);
-  if (automatic) {
-    const key = incident
-      ? `${incident.incident.t}:${incident.incident.team}:${incident.incident.kind}:${incident.angle}`
-      : travelling.focusedTeam;
-    const fade = transition.frame({ key, incident: !!incident }, time, reduced.matches);
-    shotFade.style.opacity = String(fade.opacity);
-    if (fade.hold) return true;
+  if (!rendered) scene.hide();
+  ink.update(state.cars[view.followTeam].inkUntil, now, rendered && view.mode === 'pov' && (state.phase === 'RACE' || state.phase === 'PAUSED'));
+  const map = rendered ? null : picture.map ?? camera.transform(vp);
+  if (map) plan.draw(ctx, map, state, poses, now, reduced.matches, camera.hoverTeam);
+  canvas.style.pointerEvents = interactive && !message && (view.mode === 'plan' || view.mode === 'free') ? '' : 'none';
+  if (interactive && !message && !replay) drawSpectatorEmotes(ctx, view, poses, map, rendered ? scene.projectCar : null, time, reduced.matches);
+  replayIndicator.hidden = !rendered || !replay;
+  if (rendered && replay) {
+    const label = `Ralenti · ${replay.team === 'A' ? 'Cyan' : 'Rose'} · Angle ${replay.angle}`;
+    if (replayIndicator.textContent !== label) replayIndicator.textContent = label;
   }
-
-  const sample = incident?.state ?? state;
-  const displayTheme = interactive ? theme : state.theme;
-  const themed = displayTheme && displayTheme !== sample.theme ? { ...sample, theme: displayTheme } : sample;
-  const rendered = scene.draw(themed, incident?.poses ?? poses, shot, incident?.incident.team ?? team,
-    incident?.now ?? now, reduced.matches);
-  if (!rendered) resetShot();
-  else replayIndicator.hidden = !incident || incident.angle === 0;
-  return rendered;
+  pausedPicture = rendered || !shot || view.sceneFailed ? pauseKey : '';
 }
 
-/** Active les plans d'incident pour les deux modes automatiques de bord de piste. */
-function usesIncidentReplay(mode: CameraMode): mode is 'travelling' | 'director' {
-  return mode === 'travelling' || mode === 'director';
+function paintFade(opacity: number, stinger: string, source = ''): void {
+  const value = String(opacity);
+  if (shotFade.style.opacity !== value) shotFade.style.opacity = value;
+  if (shotTitle.textContent !== stinger) shotTitle.textContent = stinger;
+  const feed = stinger ? source : '';
+  if (shotFade.dataset.feed !== feed) shotFade.dataset.feed = feed;
 }
 
 /** Retire le fondu et l'indicateur lorsque le plan n'est plus affiché. */
 function resetShot(): void {
-  booth?.replay(false);
+  pausedPicture = '';
   transition.reset();
-  shotFade.style.opacity = '0';
+  paintFade(0, '');
   replayIndicator.hidden = true;
 }

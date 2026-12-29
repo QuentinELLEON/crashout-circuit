@@ -16,12 +16,14 @@ Dans **`/watch` → Cabine**, quatre cadrages sont disponibles.
 
 | Cadrage | Ce que voit le spectateur |
 | --- | --- |
-| Masquée | Le réglage initial du spectateur. |
-| Réalisation auto | La cabine en plein écran avant les feux et pendant la pause, puis dans le coin droit le temps des interventions en course. |
+| Masquée | La piste et ses ralentis restent à l’image. |
+| Réalisation auto | Le cadrage par défaut. La cabine passe en plein écran avant les feux, pendant les pauses et après le premier plan d’arrivée. Pendant la course, elle s’incruste dans le coin le temps d’une intervention. |
 | Dans un coin | Le circuit et la cabine en incrustation. |
 | Plein écran | Le plan cabine choisi par le spectateur. |
 
-Les feux et les ralentis restent prioritaires dans les quatre modes. Une pause assez longue permet deux interventions, espacées l’une de l’autre. La cabine reprend l’ambiance affichée et habille le duo en conséquence. Dans `/commentateur`, le sélecteur **Tenue des commentateurs** permet de comparer les six versions sur la même petite course.
+Les feux et les ralentis restent prioritaires dans les quatre modes. À l’arrivée, Bip annonce le résultat confirmé par le serveur. Clac le commente, puis la régie revient au classement sur piste. Les transitions affichent la source qui prend l’antenne et respectent le réglage de mouvement réduit. `/grand-prix` utilise le même montage automatique avec sous-titres.
+
+Une pause assez longue permet deux interventions, espacées l’une de l’autre. La cabine reprend l’ambiance affichée et habille le duo en conséquence. Dans `/commentateur`, le sélecteur **Tenue des commentateurs** permet de comparer les six versions sur la même petite course.
 
 ## Voix à essayer
 
