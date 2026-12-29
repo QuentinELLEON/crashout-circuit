@@ -7,6 +7,7 @@ import type { GameState, SeatDevice, SeatId, SetSeatDeviceMsg, SetWiimoteMsg } f
 import { isSeatId } from './playerSeats.js';
 import { isCpuSeat } from '../../modes/cpu/cpuSeats.js';
 import type { GameRules } from '../GameRules.js';
+import { DRIFT_PILOT, driftScenario } from '../../protocol/pilotDrift.js';
 
 const DEVICES: readonly SeatDevice[] = ['table', 'phone', 'wiimote'];
 
@@ -54,6 +55,7 @@ export function setSeatDevice(rules: GameRules, msg: SetSeatDeviceMsg): void {
   const s = rules.state;
   if (s.phase !== 'SETUP' || !isSeatId(msg.seat) || isCpuSeat(s, msg.seat) || !deviceAllowed(msg.seat, msg.device)) return;
   if (s.scenario?.guide?.seat === msg.seat && msg.device !== 'phone') return;
+  if (driftScenario(s) && msg.seat === DRIFT_PILOT && msg.device !== 'phone') return;
   rules.scenario?.emit({ kind: 'deviceChosen', team: msg.seat.startsWith('A-') ? 'A' : 'B', seat: msg.seat });
   if (s.seatDevices[msg.seat] === msg.device) return;
   s.seatDevices[msg.seat] = msg.device;

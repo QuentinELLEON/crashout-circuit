@@ -8,6 +8,10 @@ export type VoiceRole = 'direct' | 'analyse';
 export type Delivery = 'calm' | 'live' | 'strong';
 export type Cue = { kind: Moment; at: number; team?: Team; winner?: Team | 'draw' | null; solo?: boolean; laps?: number; timed?: boolean };
 export type Line = { text: string; role: VoiceRole; delivery: Delivery };
+export const radioPreview: readonly Line[] = [
+  { role: 'direct', delivery: 'strong', text: 'Contact établi. Bip à l’antenne !' },
+  { role: 'analyse', delivery: 'calm', text: 'Clac au micro. Signal reçu.' },
+];
 type Editorial = { role: VoiceRole; delivery: Delivery; priority: number; ttl: number; cooldown: number; lines: readonly string[] };
 
 export const editorial: Record<Moment, Editorial> = {
@@ -78,8 +82,7 @@ export function writeLine(cue: Cue, variation: number): Line {
     if (cue.winner === 'draw') return { role, delivery, text: 'Même progression au classement final. Bip, partage le trophée.' };
     if (cue.timed) return { role, delivery, text: 'C’est la progression au moment où le chrono s’arrête qui fait la différence.' };
     if (cue.laps) {
-      const count = cue.laps === 1 ? 'un tour validé' : `${cue.laps} tours validés`;
-      return { role, delivery, text: `${team === 'A' ? 'Cyan' : 'Rose'} signe ${count}. Cette fois, Bip a le droit de sortir le drapeau.` };
+      return { role, delivery, text: `${team === 'A' ? 'Cyan' : 'Rose'} a bouclé ses tours. Bip, tu peux sortir le drapeau.` };
     }
   }
   return { role, delivery, text: lines[variation % lines.length].replace('{équipe}', team === 'A' ? 'Cyan' : 'Rose') };

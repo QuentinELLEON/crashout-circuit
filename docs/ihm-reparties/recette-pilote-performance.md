@@ -8,6 +8,12 @@ La voiture touchée détermine l’équipe. Le geste de table peut être initié
 
 **Réglages → Regarder la table** garde le volant, le tour, la vie et l’état du turbo sur le téléphone. Le joystick fonctionne en portrait dans cette vue. Le gyroscope conserve son orientation paysage et son étalonnage.
 
+## Essai guidé D1
+
+1. Depuis la table, ouvrir **Scénarios → Démonstration → D1 · Drift sur table et téléphone**. Scanner le QR **Pilote Cyan** avec le téléphone sur le même réseau, puis toucher **Lancer l’essai drift**. La vue table s’ouvre sur le téléphone pour garder le joystick accessible en portrait.
+2. Une fois le cercle visible, toucher la voiture Cyan puis glisser sur un côté. Le téléphone confirme d’abord le contact, puis indique le sens et affiche la charge. Garder le doigt sur la table en tournant au téléphone.
+3. La relance issue du vrai geste valide l’exercice. La voiture revient sur la piste après une sortie pour permettre un autre essai. La prise guidée est élargie à 56 px logiques et reste ouverte jusqu’à 2,2 secondes.
+
 La zone de boost a désormais une bordure d’équipe et des chevrons qui indiquent le sens de course. Un passage allié consomme la zone, donne une impulsion visible immédiatement et déclenche une traînée, un anneau et un son. Le téléphone ajoute un libellé et une vibration si elle est disponible. La vitesse retombe progressivement. Les accélérations simultanées conservent le gain le plus fort. Les réglages de mouvement réduit gardent les informations de jeu avec des effets atténués.
 
 ## Audit de lisibilité

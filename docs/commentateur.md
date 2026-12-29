@@ -2,7 +2,7 @@
 
 ## Essayer la mise en voix
 
-Après `npm run build` et `npm run start:local`, ouvrir **http://localhost:3001/commentateur**. **Lancer la démo** rejoue 41 secondes de course avec les mêmes événements à chaque essai. **Direct** utilise le salon courant si les spectateurs sont ouverts. **Écouter le duo** permet de comparer deux timbres avant la course. **Activer les voix** passe des sous-titres seuls à la lecture audio avec les voix françaises locales de l’appareil.
+Après `npm run build` et `npm run start:local`, ouvrir **http://localhost:3001/commentateur**. **Lancer la démo** rejoue 41 secondes de course avec les mêmes événements à chaque essai. **Direct** utilise le salon courant si les spectateurs sont ouverts. **Écouter le duo** joue la prise d’antenne de Bip et Clac. **Activer les voix radio** ouvre le canal audio.
 
 La voix du **direct** annonce l’action au moment utile. La voix d’**analyse** intervient dans les trous et donne du contexte, par exemple sur un dernier tour ou sur l’élan donné par un turbo. Un incident chasse les commentaires de remplissage. Le départ et le résultat peuvent couper une phrase. Le journal garde huit interventions.
 
@@ -10,7 +10,7 @@ Le commentaire suit la course réelle à partir de la télémétrie publique. Le
 
 ## Caméra cabine
 
-**Bip** tient le micro du direct. **Clac** garde la fiche de course et apporte l’analyse. Les deux marionnettes regardent leur partenaire, clignent des yeux et réagissent selon le moment : surprise à la sortie de piste, excitation au départ, concentration dans un duel et soulagement à la reprise. La bouche s’ouvre selon le texte et suit les débuts de mots fournis par certaines voix du navigateur. Les sous-titres seuls animent aussi le duo. Le réglage de mouvement réduit garde les expressions et retire les sautillements.
+**Bip** tient le micro du direct. **Clac** garde la fiche de course et apporte l’analyse. Les deux marionnettes regardent leur partenaire, clignent des yeux et réagissent selon le moment. La bouche suit l’enveloppe mesurée de chaque phrase, calée sur l’horloge de lecture audio, et se ferme pendant les petits signaux radio. Les sous-titres seuls animent aussi le duo. Le réglage de mouvement réduit garde les expressions et retire les sautillements.
 
 Dans **`/watch` → Cabine**, quatre cadrages sont disponibles.
 
@@ -21,7 +21,7 @@ Dans **`/watch` → Cabine**, quatre cadrages sont disponibles.
 | Dans un coin | Le circuit et la cabine en incrustation. |
 | Plein écran | Le plan cabine choisi par le spectateur. |
 
-Les feux et les ralentis restent prioritaires dans les quatre modes. À l’arrivée, Bip annonce le résultat confirmé par le serveur. Clac le commente, puis la régie revient au classement sur piste. Les transitions affichent la source qui prend l’antenne et respectent le réglage de mouvement réduit. `/grand-prix` utilise le même montage automatique avec sous-titres.
+Les feux et les ralentis restent prioritaires dans les quatre modes. À l’arrivée, Bip annonce le résultat confirmé par le serveur. Clac le commente, puis la régie revient au classement sur piste. Les transitions affichent la source qui prend l’antenne et respectent le réglage de mouvement réduit. `/grand-prix` utilise le même montage et dispose aussi d’un bouton d’activation de la radio.
 
 Une pause assez longue permet deux interventions, espacées l’une de l’autre. La cabine reprend l’ambiance affichée et habille le duo en conséquence. Dans `/commentateur`, le sélecteur **Tenue des commentateurs** permet de comparer les six versions sur la même petite course.
 
@@ -29,7 +29,7 @@ Une pause assez longue permet deux interventions, espacées l’une de l’autre
 
 | Option | Duo et expressivité | Coût et usage |
 | --- | --- | --- |
-| **Web Speech, essai actuel** | Sur la machine de recette, Hortense ou Julie pour le direct et Paul pour l’analyse. Le rythme et la hauteur varient selon le rôle et la situation. Le catalogue dépend de l’appareil. | Voix françaises déclarées locales par le navigateur, sans clé ni service ajouté au projet. Sous-titres si aucune voix n’est disponible. [Catalogue côté navigateur](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices) · [Origine locale d’une voix](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesisVoice/localService) |
+| **Web Speech, premier essai** | Sur la machine de recette, Hortense ou Julie pour le direct et Paul pour l’analyse. Le catalogue dépend de l’appareil. | [Catalogue côté navigateur](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis/getVoices) |
 | **Piper, hors ligne** | **SIWIS** pour le direct, **UPMC Pierre** pour l’analyse. **UPMC Jessica** est une variante du direct à comparer. Deux timbres nets. L’intensité se travaille avec le rythme, les pauses et la prise de son. | Synthèse locale. Un essai réel a produit un extrait de 20 s à partir de cinq phrases. Les fiches indiquent CC BY 4.0 pour les données SIWIS et CC BY-SA 4.0 pour UPMC. Consulter les fiches du moteur et de chaque voix en cas de redistribution. [Moteur Piper](https://github.com/OHF-Voice/piper1-gpl) · [SIWIS](https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD) · [UPMC](https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD) |
 | **Azure Speech F0, voix expressives** | **Denise** en `excited` pour une arrivée ou un retournement, **Henri** en style normal pour l’analyse. Les deux voix françaises proposent aussi `cheerful`. | Le niveau F0 annonce 500 000 caractères de voix neuronales par mois. Le service nécessite un compte. Pour une séance locale, préparer les phrases à l’avance évite de dépendre d’une requête réseau au moment de l’action. [Tarifs F0](https://azure.microsoft.com/en-us/pricing/details/speech/) · [Styles des voix françaises](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/language-support) |
 | **Chatterbox Multilingual, essai de préproduction** | Le modèle de langue française permet de régler l’exagération émotionnelle. Pour deux timbres cohérents, employer ses propres références vocales avec l’accord des personnes. | Modèle publié sous licence MIT. À évaluer en génération préalable, avec mesure du temps de calcul sur la machine de séance. [Fiche du modèle](https://huggingface.co/ResembleAI/chatterbox) |
@@ -45,7 +45,9 @@ Dans **`/commentateur` → Essai voix radio**, deux lecteurs comparent les même
 - **Clac** parle plus lentement avec une variation réduite. Sa bande est plus étroite, autour de 365 à 3 500 Hz. La modulation et un doublage très court donnent un timbre plus métallique.
 - Des souffles brefs marquent l’ouverture ou la fermeture du canal, avec un signal de fin. Les effets sont placés autour des phrases pour laisser les mots lisibles.
 
-Piper produit des fichiers à traiter à l’avance. Le Web Speech utilisé en direct expose la voix, la hauteur, le débit et les événements de prononciation, sans fournir de signal à relier au graphe Web Audio. Pour appliquer ce son aux répliques en course, la voie la plus légère consiste à préparer un jeu d’extraits courts et à les déclencher depuis la même file éditoriale. Les deux audios intégrés servent à choisir le traitement. [API Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md) · [Web Speech](https://webaudio.github.io/web-speech-api/) · [Filtres Web Audio](https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode)
+Le direct et la démo utilisent le même lot de répliques prétraitées. Le navigateur charge son paquet de 1,34 Mo à l’activation du son puis décode la réplique en cours. Les modèles et Python servent à la préparation des assets. [API Piper](https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/API_PYTHON.md)
+
+Pour régénérer le lot, exporter le catalogue avec `npx tsx scripts/rendering/commentary/radio/radioLines.ts --export`. Donner le fichier JSON obtenu et le dossier des deux modèles Piper avec leurs configurations à `scripts/rendering/commentary/radio/renderRadio.py` via `--lines` et `--models`. Le script utilise `piper-tts`, `numpy` et `lameenc`.
 
 ## Recette de réalisation
 

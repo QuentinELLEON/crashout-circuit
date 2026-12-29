@@ -1,6 +1,6 @@
 /** Réalise un plan de la cabine en réutilisant le décor et les poses du duo. */
 import type { ThemeId } from '../../server/protocol/theme.js';
-import type { VoiceTiming } from '../commentary/BrowserNarrator.js';
+import type { VoiceTiming } from '../commentary/radio/clipTiming.js';
 import type { Line, Moment } from '../commentary/commentaryLines.js';
 import { hostPose, moodFor, mouthAt, mouthTrack, type MouthTrack } from './acting.js';
 import { paintHost } from './hosts.js';
@@ -71,13 +71,13 @@ export class BoothStage {
   }
 }
 
-/** Recale le mouvement des lèvres sur les frontières de mots quand le navigateur les publie. */
+/** Suit l'enveloppe mesurée du fichier, avec une articulation estimée en mode sous-titres. */
 function performanceAt(play: Performance, time: number, speech: VoiceTiming | null) {
-  const timing = speech?.line === play.line ? speech : null;
-  const base = timing?.startedAt ?? play.at;
-  const anchor = timing?.boundary && { index: timing.boundary.index, elapsed: timing.boundary.at - base };
-  const mouth = play.voiced && timing?.startedAt == null ? { open: 0, round: 0 }
-    : mouthAt(play.track, time - base, anchor ?? undefined);
+  const frame = speech?.line === play.line ? speech.sample() : null;
+  const age = frame ? Math.max(0, frame.age) : time - play.at;
+  const shape = mouthAt(play.track, frame ? frame.fraction * play.track.duration : age);
+  const mouth = frame ? { open: frame.openness, round: shape.round }
+    : play.voiced ? { open: 0, round: 0 } : shape;
   const mood = moodFor(play.line.kind ?? (play.line.delivery === 'strong' ? 'boost' : 'ready'));
-  return { role: play.line.role, mood, age: time - base, mouth };
+  return { role: play.line.role, mood, age, mouth };
 }

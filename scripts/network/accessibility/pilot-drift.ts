@@ -6,6 +6,7 @@ import { nearestOnTrack } from '../../../server/geometry.js';
 import { GestureRecognizer } from '../../../client-table/gesture/GestureRecognizer.js';
 import { createView } from '../../../client-table/view.js';
 import { socketFixture, until } from '../socketFixture.js';
+import { DRIFT_CAR_STEP, DRIFT_SCENARIO } from '../../../server/protocol/pilotDrift.js';
 
 class TableSurface extends EventTarget {
   getBoundingClientRect() { return { left: 0, top: 0, width: 1920, height: 1080 }; }
@@ -109,5 +110,64 @@ try {
   gestures.releaseAll();
   await fixture.close();
 }
-console.log('✓ Drift table et téléphone : poste ciblé, direction, annulation, relance et délai');
+
+/** Rejoue l'exercice avec le vrai poste téléphone, le détecteur de la table et le moteur de scénario. */
+async function practice(): Promise<void> {
+  const clean = await socketFixture();
+  const { game, client } = clean, state = game.getState();
+  const [table, phone] = await Promise.all([client('table'), client('player')]);
+  const touch = new TableSurface(), view = createView(Date.now);
+  const gestures = new GestureRecognizer(touch as unknown as HTMLCanvasElement, view, table.send);
+  try {
+    game.physics.stop();
+    table.send({ type: 'StartScenario', id: DRIFT_SCENARIO, mode: 'demo' });
+    await table.flush();
+    assert.equal(state.phase, 'SETUP');
+    assert.equal(state.seatDevices['A-pilot'], 'phone');
+    table.send({ type: 'ConfirmSetup' });
+    await table.flush();
+    assert.equal(state.phase, 'SETUP', 'le téléphone est requis avant de lancer');
+    phone.send({ type: 'Join', seat: 'A-pilot' });
+    await phone.receive('Joined');
+    table.send({ type: 'ConfirmSetup' });
+    await table.flush();
+    assert.equal(state.phase, 'RACE');
+    await wait(Math.max(0, state.sessionStartAt - Date.now()) + 150);
+    const start = Date.now();
+    game.physics.step(start);
+    assert.equal(state.scenario?.steps[state.scenario.step], DRIFT_CAR_STEP);
+    assert.deepEqual(state.pickups, []);
+    const car = state.cars.A;
+    car.pos = nearestOnTrack(car.pos, state.track!).closest;
+    car.speed = 190;
+    view.state = structuredClone(state);
+    const carPt = { ...car.pos };
+    const side = { x: carPt.x - 55 * Math.sin(car.angle), y: carPt.y + 55 * Math.cos(car.angle) };
+    touch.touch('pointerdown', 1, carPt.x - 75, carPt.y);
+    touch.touch('pointermove', 1, side.x, side.y);
+    touch.touch('pointerup', 1, side.x, side.y);
+    await table.flush();
+    assert.equal(car.drift, undefined, 'un glissé démarré hors du cercle est ignoré');
+    touch.touch('pointerdown', 2, carPt.x, carPt.y);
+    await table.flush();
+    assert.ok(car.driftGripUntil, 'la prise de la voiture existe avant le glissé');
+    touch.touch('pointermove', 2, side.x, side.y);
+    await table.flush();
+    assert.equal(state.cars.A.drift?.side, 1);
+    assert.deepEqual(state.scenario?.teams.A.progress, [1, 0], 'la prise valide seulement la première attente');
+    for (let frame = 1; frame <= Math.ceil(config.physicsHz * .30); frame++) {
+      phone.send({ type: 'PilotInput', steer: .46, throttle: 1 });
+      await phone.flush();
+      game.physics.step(start + frame * 1000 / config.physicsHz);
+    }
+    assert.equal(car.boostFrom, 'drift');
+    assert.deepEqual(state.scenario?.teams.A.progress, [1, 1], 'la relance réelle valide l’exercice');
+    assert.ok(state.scenario?.validated);
+  } finally {
+    gestures.releaseAll();
+    await clean.close();
+  }
+}
+await practice();
+console.log('✓ Drift table et téléphone : poste ciblé, direction, annulation, relance et exercice D1');
 process.exit(0); // Les minuteurs du reconnaisseur de table restent actifs dans ce test sans page.

@@ -1,6 +1,6 @@
 /** Réserve un doigt de table à la voiture réellement touchée et libère les prises périmées. */
 import { closestOnSegment, dist } from '../../geometry.js';
-import { DRIFT_GRIP_RADIUS, driftSwipeSide } from '../../protocol/pilotDrift.js';
+import { driftGripRadius, driftPractice, driftSwipeSide } from '../../protocol/pilotDrift.js';
 import type { PilotDriftMsg, Team, Vec2 } from '../../types.js';
 import type { GameRules } from '../../rules/GameRules.js';
 import { driftAvailable } from '../../rules/gameplay/drift/driftAvailability.js';
@@ -31,7 +31,7 @@ export class TableDrift {
 
   /** Associe la prise à une voiture proche de sa position récente. */
   private start(client: symbol, id: number, origin: Vec2, now: number): void {
-    let best: Team | undefined, nearest = DRIFT_GRIP_RADIUS;
+    let best: Team | undefined, nearest = driftGripRadius(this.rules.state);
     for (const team of TEAMS) {
       if (this.holds.has(team) || !driftAvailable(this.rules.state, team, now)) continue;
       const car = this.rules.state.cars[team];
@@ -39,7 +39,11 @@ export class TableDrift {
       const distance = dist(origin, closestOnSegment(origin, prior, car.pos));
       if (distance < nearest) { best = team; nearest = distance; }
     }
-    if (best) this.holds.set(best, { client, id, origin, angle: this.rules.state.cars[best].angle, expiresAt: now + HOLD_MS, aimed: false });
+    if (!best) return;
+    const car = this.rules.state.cars[best];
+    const expiresAt = now + (driftPractice(this.rules.state) ? 2200 : HOLD_MS);
+    this.holds.set(best, { client, id, origin, angle: car.angle, expiresAt, aimed: false });
+    car.driftGripUntil = expiresAt;
   }
 
   /** Déduit le sens du drift à partir du mouvement du doigt dans le repère de la voiture. */
@@ -50,6 +54,7 @@ export class TableDrift {
     if (side === null) return;
     hold.aimed = true;
     this.rules.state.cars[team].drift = { side, progress: 0, expiresAt: hold.expiresAt };
+    this.rules.scenarioEvent({ kind: 'driftAim', team });
   }
 
   /** Libère un doigt levé, une table déconnectée ou toutes les prises au changement de phase. */
@@ -67,6 +72,8 @@ export class TableDrift {
   /** Annule la charge sans retirer une relance déjà gagnée. */
   private release(team: Team): void {
     this.holds.delete(team);
-    delete this.rules.state.cars[team].drift;
+    const car = this.rules.state.cars[team];
+    delete car.drift;
+    delete car.driftGripUntil;
   }
 }

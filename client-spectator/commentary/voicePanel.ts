@@ -1,53 +1,38 @@
-/** Relie les commandes d'écoute et de choix des timbres à la synthèse locale. */
-import type { BrowserNarrator } from './BrowserNarrator.js';
-import type { Line, VoiceRole } from './commentaryLines.js';
+/** Relie l'écoute du banc d'essai à la même radio préparée qu'en course. */
+import { radioPreview, type Line } from './commentaryLines.js';
+import type { RadioNarrator } from './radio/RadioNarrator.js';
 
-export function bindVoices(root: HTMLElement, narrator: BrowserNarrator, onAudioChange: (enabled: boolean) => void,
+export function bindVoices(root: HTMLElement, narrator: RadioNarrator, onAudioChange: (enabled: boolean) => void,
   onPreview: (line: Line) => void): void {
   const toggle = root.querySelector<HTMLButtonElement>('#comment-audio')!;
   const audition = root.querySelector<HTMLButtonElement>('#comment-audition')!;
   const status = root.querySelector<HTMLElement>('#comment-voices-status')!;
-  const selects = { direct: root.querySelector<HTMLSelectElement>('#voice-direct')!,
-    analyse: root.querySelector<HTMLSelectElement>('#voice-analyse')! };
-  const roles: VoiceRole[] = ['direct', 'analyse'];
 
   function update(): void {
-    const voices = narrator.voices;
-    for (const role of roles) {
-      const select = selects[role];
-      select.replaceChildren(...voices.map(voice => new Option(voice.name, voice.voiceURI)));
-      select.value = narrator.voice(role, voices)?.voiceURI ?? '';
-      select.disabled = voices.length === 0;
-    }
-    toggle.disabled = audition.disabled = voices.length === 0;
-    status.textContent = voices.length === 0 ? 'Lecture en sous-titres. Aucune voix française locale détectée.'
-      : voices.length === 1 ? 'Une voix française disponible. Les deux rôles se distinguent par leur rythme.'
-      : 'Choisissez deux voix françaises de cet appareil.';
+    toggle.disabled = audition.disabled = !narrator.available;
+    status.textContent = narrator.available ? '' : 'Lecture en sous-titres.';
     toggle.setAttribute('aria-pressed', String(narrator.enabled));
-    toggle.textContent = narrator.enabled ? 'Couper les voix' : 'Activer les voix';
+    toggle.textContent = narrator.enabled ? 'Couper la radio' : 'Activer les voix radio';
     onAudioChange(narrator.enabled);
   }
 
-  for (const role of roles) selects[role].addEventListener('change', () => { narrator.choose(role, selects[role].value); update(); });
+  function preview(line: Line, finished?: () => void): void {
+    narrator.speak(line, finished);
+    onPreview(line);
+  }
+
   toggle.addEventListener('click', () => {
-    narrator.enabled = !narrator.enabled;
-    if (!narrator.enabled) narrator.stop();
-    else narrator.speak({ role: 'direct', delivery: 'calm', text: 'Le commentaire est activé.' });
+    if (narrator.enabled) narrator.mute();
+    else if (narrator.enable()) preview(radioPreview[0]);
     update();
   });
   audition.addEventListener('click', () => {
-    narrator.enabled = true;
-    const direct: Line = { role: 'direct', delivery: 'strong', text: 'Oh, la relance de Cyan ! Ça se joue au prochain virage.' };
-    const analyse: Line = { role: 'analyse', delivery: 'calm', text: 'Rose reste au contact. Il va falloir tenir la trajectoire.' };
-    narrator.speak(direct, () => { narrator.speak(analyse); onPreview(analyse); });
-    onPreview(direct);
+    if (narrator.enable()) preview(radioPreview[0], () => preview(radioPreview[1]));
     update();
   });
-  narrator.onVoices = update;
   narrator.onAudioError = () => {
-    narrator.enabled = false;
     update();
-    status.textContent = 'Lecture audio interrompue. Le commentaire continue en sous-titres.';
+    status.textContent = 'Radio indisponible. Le commentaire continue en sous-titres.';
   };
   update();
 }

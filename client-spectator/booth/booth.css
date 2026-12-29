@@ -17,6 +17,11 @@
 }
 .booth-menu-body select, .booth-menu-body button { min-height: 44px; font-size: 15px; }
 .booth-menu-body button[aria-pressed="true"] { border-color: var(--cyan); }
+.booth-audio-shortcut {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom));
+  min-height: 44px;
+}
+.booth-audio-shortcut[aria-pressed="true"] { border-color: var(--cyan); }
 .booth-camera {
   position: fixed; z-index: 2; pointer-events: none; overflow: hidden;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto;

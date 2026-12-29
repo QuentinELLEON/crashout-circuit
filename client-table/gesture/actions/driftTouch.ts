@@ -1,6 +1,7 @@
 /** Convertit un contact parti d'une voiture en prise de drift pendant que le téléphone conduit. */
 import type { Team } from '../../../server/types.js';
-import { DRIFT_GRIP_RADIUS, driftSwipeSide } from '../../../server/protocol/pilotDrift.js';
+import { driftGripRadius, driftSwipeSide } from '../../../server/protocol/pilotDrift.js';
+import { closestOnSegment, dist } from '../../../server/geometry.js';
 import { driftAvailable } from '../../../server/rules/gameplay/drift/driftAvailability.js';
 import type { GestureRecognizer } from '../GestureRecognizer.js';
 import type { Contact } from '../gestureTypes.js';
@@ -10,11 +11,12 @@ export function startDriftTouch(recognizer: GestureRecognizer, contact: Contact)
   const state = recognizer.state;
   if (!state || recognizer.sim || recognizer.borderPull) return false;
   const now = recognizer.view.now();
-  let team: Team | undefined, nearest = DRIFT_GRIP_RADIUS;
+  let team: Team | undefined, nearest = driftGripRadius(state);
   for (const candidate of ['A', 'B'] as const) {
     if (!driftAvailable(state, candidate, now)) continue;
-    const { pos } = state.cars[candidate];
-    const distance = Math.hypot(pos.x - contact.x, pos.y - contact.y);
+    const { pos, velocity } = state.cars[candidate];
+    const previous = { x: pos.x - velocity.x * .09, y: pos.y - velocity.y * .09 };
+    const distance = dist(contact, closestOnSegment(contact, previous, pos));
     if (distance < nearest) { team = candidate; nearest = distance; }
   }
   if (!team) return false;
@@ -22,6 +24,7 @@ export function startDriftTouch(recognizer: GestureRecognizer, contact: Contact)
   const id = ++recognizer.driftSeq;
   contact.zone = 'drift';
   contact.drift = { id, team, angle: state.cars[team].angle, aimed: false };
+  recognizer.view.driftStroke[team] = { start: { x: contact.x, y: contact.y }, end: { x: contact.x, y: contact.y } };
   recognizer.send({ type: 'PilotDrift', gesture: id, action: 'start', at: { x: contact.x, y: contact.y } });
   return true;
 }

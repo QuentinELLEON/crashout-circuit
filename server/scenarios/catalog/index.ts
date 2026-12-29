@@ -17,6 +17,7 @@ import { N8 } from './n8PublicAnimateur.js';
 import { N10 } from './n10Encre.js';
 import { P0 } from './p0Soutenance.js';
 import { PROVISIONAL_SCENARIOS } from './provisoire/menuProvisoire.js';
+import { D1 } from '../drift/d1Drift.js';
 
 /**
  * Menu provisoire : les cinq séquences de présentation remplacent les cartes habituelles (quatre en Évaluation : S3 est réservée
@@ -27,12 +28,12 @@ import { PROVISIONAL_SCENARIOS } from './provisoire/menuProvisoire.js';
 export const PROVISIONAL_MENU: boolean = true;
 
 /** Catalogue complet, y compris les exercices réservés à l'animateur. */
-export const SCENARIOS: readonly ScenarioDefinition[] = [...PROVISIONAL_SCENARIOS, N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
+export const SCENARIOS: readonly ScenarioDefinition[] = [...PROVISIONAL_SCENARIOS, D1, N1, E1, N2, N3, N4, N5, N6, N7, N8, N9, N10, P0, COPILOT_CLASSIC, COPILOT_ACCESSIBLE];
 const PUBLIC_SCENARIOS = [N1, E1, N5, N6, N7, N8, N9, N10, P0];
-const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PUBLIC_SCENARIOS];
+const DEMO_SCENARIOS = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, D1, ...PUBLIC_SCENARIOS];
 
 /** Menu provisoire : les deux tutoriels du copilote d'abord, en Démonstration seulement, puis les séquences. */
-const PROVISIONAL_DEMO = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PROVISIONAL_SCENARIOS];
+const PROVISIONAL_DEMO = [COPILOT_CLASSIC, COPILOT_ACCESSIBLE, ...PROVISIONAL_SCENARIOS, D1];
 /** En Évaluation, personne ne joue les rôles simulés : les séquences réservées à la Démonstration n'y figurent pas. */
 const PROVISIONAL_EVAL = PROVISIONAL_SCENARIOS.filter(def => !def.demoOnly);
 

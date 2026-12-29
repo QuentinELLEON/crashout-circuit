@@ -2,7 +2,7 @@
 import { StateSync } from '../../client-shared/net.js';
 import type { RaceViewState } from '../../server/protocol/raceView.js';
 import { SpectatorConnection } from '../spectatorConnection.js';
-import { BrowserNarrator } from './BrowserNarrator.js';
+import { RadioNarrator } from './radio/RadioNarrator.js';
 import { bindVoices } from './voicePanel.js';
 import { CommentaryDirector } from './CommentaryDirector.js';
 import { CommentaryView } from './CommentaryView.js';
@@ -12,7 +12,7 @@ import { THEMES, type ThemeId } from '../../server/protocol/theme.js';
 import { BoothStage } from '../booth/BoothStage.js';
 
 const view = new CommentaryView(), director = new CommentaryDirector(), moments = new RaceMoments();
-const narrator = new BrowserNarrator();
+const narrator = new RadioNarrator();
 const booth = new BoothStage(document.querySelector<HTMLCanvasElement>('#booth-preview')!);
 const costume = document.querySelector<HTMLSelectElement>('#booth-preview-theme')!;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');

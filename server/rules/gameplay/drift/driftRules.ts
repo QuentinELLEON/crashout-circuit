@@ -27,8 +27,10 @@ export function finishDrift(rules: GameRules, car: Car, now: number, hpBefore: n
   const safe = driftAvailable(rules.state, car.team, now) && car.hp === hpBefore;
   if (safe && car.drift.progress < 1) return;
   delete car.drift;
+  delete car.driftGripUntil;
   if (!safe) return;
   car.driftReadyAt = now + 2500;
   applyRaceBoost(car, now, .46, 1050, 'drift');
   rules.host.feedback('driftBoost', car.pos.x, car.pos.y, car.team);
+  rules.scenarioEvent({ kind: 'driftBoost', team: car.team });
 }

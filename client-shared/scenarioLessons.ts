@@ -9,6 +9,7 @@ import type { Role } from '../server/layout.js';
 import { scenarioById } from '../server/scenarios/catalog/index.js';
 import type { ScenarioDefinition, ScenarioDemo, ScenarioStep } from '../server/scenarios/scenarioTypes.js';
 import { playerTeam, TEAM_LABEL } from './seatLabels.js';
+import { driftScenario } from '../server/protocol/pilotDrift.js';
 
 /** Consigne affichée à un poste : titre de l'étape, texte, complément et démonstration. */
 export interface ScenarioCard {
@@ -54,9 +55,10 @@ export function scenarioCard(state: GameState, team: Team, role: Role): Scenario
   if (!sc || !def || sc.mode !== 'demo') return null;
   const base = { scenario: def.id, step: Math.min(sc.step + 1, def.steps.length), total: def.steps.length };
   const step = currentScenarioStep(state);
-  if (!step) return { ...base, title: def.title, text: 'Scénario terminé.' };
+  if (!step) return { ...base, title: def.title, text: driftScenario(state) ? 'Essai réussi. Reviens aux scénarios depuis la table.' : 'Scénario terminé.' };
   if (sc.guide && !sc.guide.ready) return null;
-  if (sc.validated) return { ...base, title: step.title, text: 'Étape validée.', hint: 'La consigne suivante arrive dans un instant.' };
+  if (sc.validated) return { ...base, title: step.title, text: driftScenario(state) && step.stage === 'race' ? 'Relance réussie !' : 'Étape validée.',
+    hint: 'La consigne suivante arrive dans un instant.' };
   if (sc.teams[team].done) {
     return { ...base, title: step.title, text: 'Votre équipe a terminé cette étape.', hint: 'En attente de l’autre équipe.' };
   }

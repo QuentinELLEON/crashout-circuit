@@ -82,7 +82,7 @@ test('the menu starts the touched scenario in the chosen mode, from either side 
 
 test('the temporary menu shows the five sequences in demonstration with the two copilot tutorials, and four in evaluation', () => {
   assert.equal(PROVISIONAL_MENU, true, 'menu provisoire actif');
-  assert.deepEqual(menuScenarios('demo').map(def => def.id), ['T1', 'T2', 'S1', 'S2', 'S3', 'S4', 'S5']);
+  assert.deepEqual(menuScenarios('demo').map(def => def.id), ['T1', 'T2', 'S1', 'S2', 'S3', 'S4', 'S5', 'D1']);
   assert.deepEqual(menuScenarios('eval').map(def => def.id), ['S1', 'S2', 'S4', 'S5'], 'Bonus : poulpe n\'a pas de mode Évaluation');
   assert.deepEqual(menuScenarios('demo').slice(0, 2).map(def => def.title), ['Copilote · Mode classique', 'Copilote · Mode accessibilité']);
   for (const kept of ['N1', 'N10', 'E1', 'P0']) assert.ok(scenarioById(kept), `${kept} reste lançable depuis /admin`);

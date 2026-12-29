@@ -79,6 +79,7 @@ export interface Car {
   boostK: number;        // boost intensity factor of the active boost
   boostFrom?: 'zone' | 'drift' | 'public';
   drift?: import('./pilotDrift.js').DriftState;
+  driftGripUntil?: number;
   driftReadyAt?: number;
   inkUntil: number;      // ink splash expiry: the pilot's view or controls are covered and handling is reduced
   audience?: AudienceCarEffects;

@@ -12,6 +12,7 @@ import { speedScale } from './rules/raceSettings.js';
 import { nearestOnTrack } from './geometry.js';
 import { GameRules, CAR_RADIUS } from './rules/GameRules.js';
 import { finishDrift, steerDrift } from './rules/gameplay/drift/driftRules.js';
+import { driftScenario } from './protocol/pilotDrift.js';
 
 const TEAMS: Team[] = ['A', 'B'];
 
@@ -77,7 +78,7 @@ export class PhysicsLoop {
     this.rules.updateAutomaticPilots(now);
     this.rules.updateCpuTeam(now);
     for (const team of TEAMS) {
-      if (s.soloTest && team === 'B') continue;
+      if (team === 'B' && (s.soloTest || driftScenario(s))) continue;
       const car = s.cars[team], prev = car.pos, hpBefore = car.hp;
       const input = this.rules.inputs[team];
       const drift = steerDrift(this.rules, car, input.steer, now, dt);

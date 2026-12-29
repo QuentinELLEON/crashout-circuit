@@ -14,6 +14,7 @@ import { drawWiimote } from './wiimoteCard.js';
 import { CARD, SEAT_CARDS, devicesFor, tileRect } from './setupLayout.js';
 import { seatUrl, type SetupLinks } from './setupLinks.js';
 import { isCpuSeat } from '../../server/modes/cpu/cpuSeats.js';
+import { DRIFT_PILOT, driftScenario } from '../../server/protocol/pilotDrift.js';
 
 export type Look = ReturnType<typeof themeLook>;
 
@@ -43,7 +44,9 @@ export function drawSeatCard(ctx: Ctx, seat: SeatId, state: GameState, links: Se
   glow(ctx, 0, -CARD.h / 2, 170, color, .12, .4);
   drawHeader(ctx, seat, color, look);
   if (cpu) { drawCpuHint(ctx, state, color, look); ctx.restore(); return; }
-  for (const choice of devicesFor(seat)) drawTile(ctx, seat, choice, choice === device, color, look);
+  for (const choice of devicesFor(seat)) {
+    if (seat !== DRIFT_PILOT || !driftScenario(state) || choice === 'phone') drawTile(ctx, seat, choice, choice === device, color, look);
+  }
   if (device === 'table') drawTableHint(ctx, look);
   else if (device === 'wiimote') drawWiimote(ctx, wiimote, color, look, time);
   else drawRemote(ctx, seat, device, state, links, color, look, time);

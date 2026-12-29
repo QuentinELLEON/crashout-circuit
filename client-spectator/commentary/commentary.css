@@ -54,9 +54,8 @@ button[aria-pressed="true"] { background: var(--cyan); color: #11242c; border-co
 .caption strong { font-size: .86rem; color: var(--muted); }
 .caption p { font-size: clamp(1.1rem, 2.3vw, 1.65rem); line-height: 1.24; margin: .35rem 0 0; }
 .voice-card, .history-card { padding: 1rem; }
-.voice-card label { display: block; font-size: .88rem; color: var(--muted); margin: .65rem 0 .2rem; }
-.voice-card select { width: 100%; }
 #comment-voices-status { font-size: .85rem; color: var(--muted); margin: .65rem 0 0; }
+#comment-voices-status:empty { display: none; }
 .radio-samples > p, .radio-samples details { color: var(--muted); font-size: .88rem; }
 .radio-samples h2 { margin-bottom: .35rem; }
 .radio-samples > p { margin: 0 0 .85rem; }

@@ -1,7 +1,8 @@
 /** Branche la caméra cabine sur le flux du spectateur et pilote ses interventions. */
 import type { RaceIncident, RaceViewState } from '../../server/protocol/raceView.js';
 import type { ThemeId } from '../../server/protocol/theme.js';
-import { BrowserNarrator } from '../commentary/BrowserNarrator.js';
+import { RadioNarrator } from '../commentary/radio/RadioNarrator.js';
+import { radioPreview } from '../commentary/commentaryLines.js';
 import { CommentaryDirector } from '../commentary/CommentaryDirector.js';
 import { RaceMoments } from '../commentary/RaceMoments.js';
 import { BoothStage } from './BoothStage.js';
@@ -13,7 +14,7 @@ type BoothHeadline = { title: string; detail?: string; team?: 'A' | 'B' };
 export class BoothBroadcast {
   private readonly moments = new RaceMoments();
   private readonly director = new CommentaryDirector();
-  private readonly narrator = new BrowserNarrator();
+  private readonly narrator = new RadioNarrator();
   private readonly finish = new FinishSegment();
   private readonly menu = document.querySelector<HTMLSelectElement>('#booth-mode');
   private readonly audio = document.querySelector<HTMLButtonElement>('#booth-audio');
@@ -48,13 +49,11 @@ export class BoothBroadcast {
       this.syncAudio();
     });
     this.audio?.addEventListener('click', () => {
-      this.narrator.enabled = !this.narrator.enabled;
-      if (this.narrator.enabled) this.narrator.speak({ text: 'Ici la cabine.', role: 'direct', delivery: 'calm' });
-      else this.narrator.stop();
+      if (this.narrator.enabled) this.narrator.mute();
+      else if (this.narrator.enable()) this.narrator.speak(radioPreview[0]);
       this.syncAudio();
     });
-    this.narrator.onVoices = () => this.syncAudio();
-    this.narrator.onAudioError = () => { this.narrator.enabled = false; this.syncAudio(); };
+    this.narrator.onAudioError = () => this.syncAudio();
     document.addEventListener('visibilitychange', () => this.clear());
     window.addEventListener('pagehide', () => this.clear());
     this.syncAudio();
@@ -202,9 +201,9 @@ export class BoothBroadcast {
 
   private syncAudio(): void {
     if (!this.audio) return;
-    const available = this.narrator.voices.length > 0;
+    const available = this.narrator.available;
     this.audio.disabled = this.mode === 'off' || !available;
-    this.audio.textContent = !available ? 'Sous-titres seuls' : this.narrator.enabled ? 'Couper les voix' : 'Activer les voix';
+    this.audio.textContent = !available ? 'Sous-titres seuls' : this.narrator.enabled ? 'Couper la radio' : 'Activer les voix radio';
     this.audio.setAttribute('aria-pressed', String(this.narrator.enabled));
     this.caption.setAttribute('aria-live', this.narrator.enabled ? 'off' : 'polite');
   }

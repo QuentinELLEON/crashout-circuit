@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createDemoRace } from '../../../client-spectator/commentary/demoRace.js';
 import { RaceMoments } from '../../../client-spectator/commentary/RaceMoments.js';
 import { CommentaryDirector, type SpokenMoment } from '../../../client-spectator/commentary/CommentaryDirector.js';
-import { frenchVoices } from '../../../client-spectator/commentary/BrowserNarrator.js';
 import { raceProgress } from '../../../client-spectator/commentary/raceOrder.js';
 import { writeLine } from '../../../client-spectator/commentary/commentaryLines.js';
 import type { TrackGeometry } from '../../../server/types.js';
@@ -12,6 +11,9 @@ import { FinishSegment } from '../../../client-spectator/booth/FinishSegment.js'
 import { hostPose, moodFor, mouthAt, mouthTrack } from '../../../client-spectator/booth/acting.js';
 import { wardrobe } from '../../../client-spectator/booth/wardrobe.js';
 import { THEMES } from '../../../server/protocol/theme.js';
+import { readFileSync } from 'node:fs';
+import { radioLines } from './radio/radioLines.js';
+import { speechAt, type Clip } from '../../../client-spectator/commentary/radio/clipTiming.js';
 
 const start = 1_000_000;
 
@@ -94,10 +96,6 @@ function checkCrossing(): void {
 checkQueue();
 checkRestarts();
 checkCrossing();
-const voice = (name: string, lang: string, localService: boolean): SpeechSynthesisVoice => ({ name, lang, localService, default: false, voiceURI: name });
-const catalog = [voice('EN', 'en-US', true), voice('Claire', 'fr-FR', false), voice('Alex', 'fr-CA', true), voice('Lou', 'fr-FR', true)];
-assert.deepEqual(frenchVoices(catalog).map(v => v.name), ['Lou', 'Alex']);
-
 /** Vérifie la priorité du direct, les six tenues et l'articulation des marionnettes. */
 function checkBooth(): void {
   const game = createDemoRace(start);
@@ -152,4 +150,28 @@ function checkFinish(): void {
   assert.match(writeLine(context, 0).text, /classement final/);
 }
 checkFinish();
-console.log('✓ Commentaire : démonstration complète, deux rôles, file et cadence, pause, reprise, croisement et voix locales');
+
+/** Vérifie que chaque phrase du direct a son propre son et ouvre la bouche après le bip. */
+function checkRadio(): void {
+  const asset = new URL('../../../client-spectator/commentary/radio/', import.meta.url);
+  const { frameMs, clips } = JSON.parse(readFileSync(new URL('cabine-radio.json', asset), 'utf8')) as {
+    frameMs: number; clips: Record<string, Clip>;
+  };
+  const bytes = readFileSync(new URL('cabine-radio.bin', asset));
+  assert.deepEqual(Object.keys(clips).sort(), radioLines().map(line => line.role + ':' + line.text).sort());
+  let end = 0;
+  for (const clip of Object.values(clips)) {
+    const [offset, length, lead, duration, envelope] = clip;
+    assert.equal(offset, end);
+    assert.equal(bytes[offset], 0xff, 'chaque extrait commence par une trame MP3');
+    assert.ok(Math.abs(envelope.length - Math.ceil(duration / frameMs)) <= 1);
+    assert.equal(speechAt(clip, lead - 1, frameMs).openness, 0);
+    assert.equal(speechAt(clip, lead + duration, frameMs).openness, 0);
+    assert.ok([...envelope].some(level => parseInt(level, 16) > 10));
+    assert.equal(speechAt(clip, lead + duration / 2, frameMs).fraction, .5);
+    end += length;
+  }
+  assert.equal(bytes.length, end);
+}
+checkRadio();
+console.log('✓ Commentaire : conduite du direct, arrivée et prises radio avec enveloppe de parole');

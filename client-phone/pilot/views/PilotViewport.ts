@@ -6,6 +6,8 @@ import { RaceFrames } from '../../../client-shared/raceMap/raceFrames.js';
 import { SceneSlot } from '../../../client-shared/race3d/SceneSlot.js';
 import { InkOverlay } from '../../../client-shared/inkOverlay.js';
 import { requestVibration } from '../../copilot/pickupVibration.js';
+import { driftScenario } from '../../../server/protocol/pilotDrift.js';
+import { PilotDriftCue } from './PilotDriftCue.js';
 
 type PilotView = 'map' | 'cockpit' | 'chase' | 'table';
 const nextView: Record<PilotView, PilotView> = { map: 'cockpit', cockpit: 'chase', chase: 'map', table: 'map' };
@@ -33,6 +35,7 @@ export class PilotViewport {
   private readonly bonus = document.createElement('div');
   private readonly turbo = document.createElement('div');
   private readonly tableHint = document.createElement('p');
+  private readonly drift = new PilotDriftCue();
   private readonly speedCue = document.createElement('div');
   private readonly status = document.createElement('p');
   private readonly interference = document.createElement('div');
@@ -42,6 +45,7 @@ export class PilotViewport {
   private raf = 0;
   private state: GameState | null = null;
   private boostEnd: number | undefined;
+  private beforePractice: PilotView | null = null;
   private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor(private readonly team: Team, private readonly now: () => number, solo = false) {
@@ -79,7 +83,7 @@ export class PilotViewport {
     this.interference.className = 'pilot-interference';
     this.interference.hidden = true;
     this.interference.setAttribute('aria-hidden', 'true');
-    this.root.append(this.canvas, this.scene.canvas, this.speedCue, this.interference, hud, this.tableHint, this.cameraGroup, this.status);
+    this.root.append(this.canvas, this.scene.canvas, this.speedCue, this.interference, hud, this.tableHint, this.cameraGroup, this.status, this.drift.root);
     let saved: string | null = null;
     try { saved = sessionStorage.getItem('crashout-pilot-view'); } catch { /* Préférence facultative. */ }
     this.switchView(saved === 'map' || saved === 'chase' || saved === 'cockpit' || saved === 'table' ? saved : solo ? 'cockpit' : 'map');
@@ -90,6 +94,15 @@ export class PilotViewport {
   update(state: GameState, t: number): void {
     const wasRacing = this.state?.phase === 'RACE' && this.state.scenario?.guide?.pausedAt === undefined;
     this.state = state;
+    const practice = this.team === 'A' && driftScenario(state);
+    if (practice && state.track && this.beforePractice === null) {
+      this.beforePractice = this.mode;
+      this.switchView('table', false);
+    } else if (!practice && this.beforePractice !== null) {
+      if (this.mode === 'table') this.switchView(this.beforePractice, false);
+      this.beforePractice = null;
+    }
+    this.tableHint.hidden = this.mode !== 'table' || practice;
     this.frames.update(state, t);
     const car = state.cars[this.team];
     const tableHint = state.soloTest || state.tutorial || state.scenario
@@ -115,17 +128,19 @@ export class PilotViewport {
     this.scene.close();
   }
 
-  private switchView(mode: PilotView): void {
+  private switchView(mode: PilotView, save = true): void {
     this.mode = mode;
     this.root.dataset.camera = mode;
     this.view.textContent = viewLabel[mode];
     this.view.setAttribute('aria-label', mode === 'table' ? 'Rétablir la vue du circuit sur le téléphone' : `Changer de caméra (vue ${viewLabel[mode]})`);
     this.mapOptions.hidden = mode !== 'map';
-    this.tableHint.hidden = mode !== 'table';
+    this.tableHint.hidden = mode !== 'table' || !!this.state && driftScenario(this.state);
     this.tableMode.setAttribute('aria-pressed', String(mode === 'table'));
     this.tableMode.textContent = mode === 'table' ? 'Afficher le circuit sur le téléphone' : 'Regarder la table';
     if (mode === 'map' || mode === 'table') this.scene.hide();
-    try { sessionStorage.setItem('crashout-pilot-view', mode); } catch { /* Préférence facultative. */ }
+    if (save) {
+      try { sessionStorage.setItem('crashout-pilot-view', mode); } catch { /* Préférence facultative. */ }
+    }
   }
 
   /** Calcule la taille du canvas et dessine un état intermédiaire. */
@@ -137,10 +152,11 @@ export class PilotViewport {
     const racing = this.state.phase === 'RACE' || this.state.phase === 'PAUSED';
     const obscured = racing && inkUntil > now;
     const boosted = racing && !car.disabled && car.boostUntil > now;
+    this.drift.update(this.state, this.team, now);
     this.speedCue.hidden = !boosted || obscured || this.mode === 'table' || this.reducedMotion.matches;
     const boostLabel = car.boostFrom === 'drift' ? 'Relance drift' : 'Turbo';
     if (this.turbo.textContent !== boostLabel) this.turbo.textContent = boostLabel;
-    this.turbo.hidden = !boosted;
+    this.turbo.hidden = !boosted || car.boostFrom === 'drift';
     this.ink.update(inkUntil, now, obscured);
     this.root.classList.toggle('pilot-inked', obscured);
     if (obscured) {
@@ -179,8 +195,7 @@ export class PilotViewport {
     const car = this.state.cars[this.team];
     const status = this.state.phase !== 'RACE' ? ''
       : car.respawnUntil > now ? `Reprise dans ${Math.ceil((car.respawnUntil - now) / 1000)} s`
-      : this.state.repairProgress[this.team] > 0 ? 'Réparation en cours'
-      : car.drift && car.drift.expiresAt > now ? car.drift.side < 0 ? '← Tourne à gauche · Drift' : 'Drift · Tourne à droite →' : '';
+      : this.state.repairProgress[this.team] > 0 ? 'Réparation en cours' : '';
     const effect = car.audience;
     const audience = !this.interference.hidden ? 'Brouillage du public'
       : effect?.challenge === 'clean' ? 'Défi du public · secteur sans choc'

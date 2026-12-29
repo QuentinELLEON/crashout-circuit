@@ -16,13 +16,14 @@ import { drawSeatCard, type Look } from './seatCard.js';
 import { SETUP_BACK, SETUP_RANDOM_THEME, SETUP_SPECTATORS, SETUP_START } from './setupLayout.js';
 import { THEMES } from '../../server/protocol/theme.js';
 import type { SetupLinks } from './setupLinks.js';
+import { driftScenario } from '../../server/protocol/pilotDrift.js';
 
 /** Dessine les quatre fiches de poste puis les commandes communes du centre. */
 export function drawSetup(ctx: Ctx, state: GameState, links: SetupLinks | null, theme: ThemeId, time: number, wiimotes: Record<Team, WiimoteView>): void {
   const look = themeLook(theme);
   ctx.save();
   for (const seat of SEAT_IDS) drawSeatCard(ctx, seat, state, links, look, time, wiimotes[playerTeam(seat)]);
-  drawTitle(ctx, look, state.scenario?.guide?.seat);
+  drawTitle(ctx, look, state.scenario?.guide?.seat, driftScenario(state));
   drawSpectators(ctx, links, look);
   drawStart(ctx, state, look);
   drawRandomTheme(ctx, theme, look);
@@ -42,15 +43,15 @@ function bothSides(ctx: Ctx, center: { x: number; y: number }, draw: () => void)
 }
 
 /** Pose la question à chaque joueur, au bord de la table qui lui fait face. */
-function drawTitle(ctx: Ctx, look: Look, guidedSeat?: SeatId): void {
+function drawTitle(ctx: Ctx, look: Look, guidedSeat: SeatId | undefined, drift: boolean): void {
   ctx.textAlign = 'center';
   bothSides(ctx, { x: LOGICAL_W / 2, y: LOGICAL_H / 2 }, () => {
     ctx.fillStyle = look.ink;
     ctx.font = '800 46px system-ui';
-    ctx.fillText(guidedSeat ? 'Tutoriel copilote' : 'Où jouez-vous ?', 0, 422);
+    ctx.fillText(drift ? 'Essai drift' : guidedSeat ? 'Tutoriel copilote' : 'Où jouez-vous ?', 0, 422);
     ctx.fillStyle = look.ink + 'bb';
     ctx.font = '500 24px system-ui';
-    ctx.fillText(guidedSeat ? `Scannez le QR du copilote ${TEAM_LABEL[playerTeam(guidedSeat)].toLowerCase()}`
+    ctx.fillText(drift ? 'Scanne le QR du pilote Cyan' : guidedSeat ? `Scannez le QR du copilote ${TEAM_LABEL[playerTeam(guidedSeat)].toLowerCase()}`
       : 'Chaque joueur choisit l’appareil de son poste', 0, 464);
   });
 }
@@ -107,7 +108,8 @@ function drawStart(ctx: Ctx, state: GameState, look: Look): void {
   bothSides(ctx, center, () => {
     ctx.fillStyle = ready ? look.ink : look.ink + '88';
     ctx.font = '800 28px system-ui';
-    const label = state.scenario?.guide ? 'LANCER LE TUTORIEL' : state.vsCpu ? 'LANCER LA COURSE' : 'CRÉER LE CIRCUIT';
+    const label = driftScenario(state) ? 'LANCER L’ESSAI DRIFT' : state.scenario?.guide ? 'LANCER LE TUTORIEL'
+      : state.vsCpu ? 'LANCER LA COURSE' : 'CRÉER LE CIRCUIT';
     ctx.fillText(label, 28, 36);
     if (!ready) {
       ctx.fillStyle = look.accent;

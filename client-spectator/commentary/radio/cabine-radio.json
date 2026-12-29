@@ -1,0 +1,502 @@
+{
+  "frameMs": 25,
+  "clips": {
+    "direct:Contact établi. Bip à l’antenne !": [
+      0,
+      17005,
+      169,
+      2088,
+      "09effd200ffc30000ad9209ffc5345698500000000000004326ffe100dfffafc97200089887434442000"
+    ],
+    "analyse:Clac au micro. Signal reçu.": [
+      17005,
+      19931,
+      131,
+      2433,
+      "00aefffb1000000adddddb50312114bc8520000000000000000000000025686bedffffffffef88bffe7686405765300000"
+    ],
+    "analyse:Tout est en place. Le premier virage va vite arriver.": [
+      36936,
+      25782,
+      131,
+      3393,
+      "06db201cff8204ffb60000affc71012210000000000000000000000000000048adeb3000243dfdffffc8aefaaeffff9465556fffd667a7002fffc79dfda966899a753000"
+    ],
+    "analyse:Les voitures sont sur la grille. On attend les feux.": [
+      62718,
+      23954,
+      131,
+      3139,
+      "14889cffc7559effff7314528ddca424773bdb44438bebdff654688a9898765442200000000000000000000000affffeffff9303fffdfff931009db9640000"
+    ],
+    "direct:C’est parti !": [
+      86672,
+      6582,
+      169,
+      598,
+      "2885ff40fff9510033354100"
+    ],
+    "direct:Feux verts ! La course est lancée.": [
+      93254,
+      16091,
+      169,
+      1972,
+      "00012efff9755cfcbaa8631000000000000049ffd50000137ffb4118998ffcaddba89a977598410"
+    ],
+    "direct:Et le départ est donné !": [
+      109345,
+      9325,
+      169,
+      1002,
+      "9fffc8ff754ef7009ffc57bb85359877778863000"
+    ],
+    "direct:On reprend la course.": [
+      118670,
+      10240,
+      169,
+      1132,
+      "9ffeed849ffa00049fffeffb100008a941015777422000"
+    ],
+    "direct:La piste est à nouveau ouverte.": [
+      128910,
+      14080,
+      169,
+      1687,
+      "5ffff800001aea5ed005b930efeefffd866aed84000008ba756feea7300000002000"
+    ],
+    "direct:Pause en piste. Même nos micros avaient besoin de souffler.": [
+      142990,
+      26331,
+      169,
+      3421,
+      "05ffffaaffd82001068645bb7000552000000000000005acdffffefffffffedeffe30022203deb951000000000bffc6bffb65bfe985aeddb67a7797538851101167986300"
+    ],
+    "direct:On suspend la course. Clac, garde les yeux sur le circuit.": [
+      169321,
+      25600,
+      169,
+      3324,
+      "5fffbaa8dbdfc001fffcff400007bb810058775230000000000000005adffffd500000000000001220dfffb5844bb87ba7886ab7aa665a8ce7a894ab51000000331000"
+    ],
+    "analyse:On peut profiter de la pause pour repérer le prochain virage. Et pour redresser le micro de Bip.": [
+      194921,
+      42605,
+      131,
+      5781,
+      "6ded93007eb501229fd51235850008fa7adbffb200002befffe8544200000000000000000000001cdb79fff7100ffffaaffcdf831012dfa6787afec778cfbbbcba9864330000000000000000000000000cff62000afeecefffb689cff99bb7bffcffdeeffd52454bffb8ff99758a840000000000"
+    ],
+    "analyse:À la reprise, regarde la sortie du virage. Bip, tu peux arrêter de chronométrer la pause.": [
+      237526,
+      45714,
+      131,
+      6237,
+      "6eeedadfffb659fff6202228ccba87532200000000000004777bec854afffffd95578deb46765fe421003466769a7457aca9bdbca97544200000000000000000000000004555566adeb5200000000000000000045b810008ffabfbdffbeffb3000efc8afa20321ffffffffffffc4133339fecffd300009bb9885200000"
+    ],
+    "direct:Et Cyan passe devant !": [
+      283240,
+      9691,
+      169,
+      1046,
+      "afed8abb97ffeb600cfffc97b7454dfb844ab85200"
+    ],
+    "direct:Et Rose passe devant !": [
+      292931,
+      9325,
+      169,
+      1006,
+      "9ffffb66bc96652000dffc69443bfb5239b963000"
+    ],
+    "direct:Le duel bascule. Cyan prend la tête !": [
+      302256,
+      18834,
+      169,
+      2366,
+      "59affa8579cefffb85bff9698700007996544310000000000000028aa5bfffe40036effbaefb20000beca1000001000"
+    ],
+    "direct:Le duel bascule. Rose prend la tête !": [
+      321090,
+      19382,
+      169,
+      2439,
+      "38bfd8636abeffda759fe7aa8500006787342300000000000000cffa7cfffdccb200045fffddfc60000adfc80000022000"
+    ],
+    "direct:Cyan vire en tête, cette fois !": [
+      340472,
+      13531,
+      169,
+      1604,
+      "3adc7dffff7afefc58fed80002fedc7000003100003abaefa00530008fff85000"
+    ],
+    "direct:Rose vire en tête, cette fois !": [
+      354003,
+      14262,
+      169,
+      1700,
+      "bfaafffec98626acfb5adc83000dcbaa400000000000005ba7ff40220005cffb62000"
+    ],
+    "direct:Oh, la relance de Cyan !": [
+      368265,
+      11885,
+      169,
+      1356,
+      "cffffffeb40000048cff947efa8bba865322ad969878506a7653000"
+    ],
+    "direct:Oh, la relance de Rose !": [
+      380150,
+      12982,
+      169,
+      1523,
+      "befffffffa20000000479ffc845dedabda985401cfb727deeca6633245300"
+    ],
+    "direct:Cyan accélère d’un coup.": [
+      393132,
+      13531,
+      169,
+      1603,
+      "0598ac77ffffc810000000ccc6006987dffedffffd966641eecb9500002663000"
+    ],
+    "direct:Rose accélère d’un coup.": [
+      406663,
+      10605,
+      169,
+      1193,
+      "9fd7effe967fd600796dfedffec68653a988610000343000"
+    ],
+    "direct:Ça repart fort pour Cyan !": [
+      417268,
+      10971,
+      169,
+      1236,
+      "0578ffb6ef500fff600000afffa000006d20477852aa754000"
+    ],
+    "direct:Ça repart fort pour Rose !": [
+      428239,
+      11885,
+      169,
+      1372,
+      "0554bfd5cfc306ffd3112100fffe400000aff5238ccbba732223200"
+    ],
+    "direct:Cyan revient en piste !": [
+      440124,
+      10240,
+      169,
+      1140,
+      "29decbffffc7fff97cffa49ea7100365536cb600078300"
+    ],
+    "direct:Rose revient en piste !": [
+      450364,
+      10422,
+      169,
+      1160,
+      "cfcafffb9a75ffa76cfd409da96000244338a6500077300"
+    ],
+    "direct:La voiture Cyan est réparée. Elle repart.": [
+      460786,
+      18651,
+      169,
+      2334,
+      "39efffb68ffa0026ad61789749edda99853885008eea6467652000000000000000bffcfe7ffd3006fffeca86530000"
+    ],
+    "direct:La voiture Rose est réparée. Elle repart.": [
+      479437,
+      18834,
+      169,
+      2344,
+      "49dffd55ffe700346aefb43347fff966ab97986007deb747764200000000000000affecfc8ff9200affffcb8752000"
+    ],
+    "direct:C’est reparti pour Cyan.": [
+      498271,
+      10057,
+      169,
+      1091,
+      "16a9fff5aff20ffd31026f5009e302687972bbb96400"
+    ],
+    "direct:C’est reparti pour Rose.": [
+      508328,
+      10971,
+      169,
+      1244,
+      "2978cffb4ef505ffb530074cd1005da303cfffebb744546300"
+    ],
+    "analyse:Cyan entame son dernier tour. Encore quelques virages avant le drapeau.": [
+      519299,
+      32000,
+      131,
+      4151,
+      "00134554afffd93019cdb5000fffba545408ba76ffba9cbca410003887641000000000000000000000009ffb315bfff620000afa72006fe9668acfc8cffffe8543009ff85afffddb86a67efb200059a86300000"
+    ],
+    "analyse:Rose entame son dernier tour. Encore quelques virages avant le drapeau.": [
+      551299,
+      31268,
+      131,
+      4054,
+      "025568ffffa77bdea4000ffffbba46638dca78ffccccdb920001488766300000000000000000000000afff6325fff9100004fca3001ce757adeadffffa644002efe76dfeccca58b64cfc200048975200000"
+    ],
+    "analyse:Voilà le dernier tour pour Cyan. Chaque virage compte maintenant.": [
+      582567,
+      28891,
+      131,
+      3843,
+      "12544458bffffddffbacc775bffeddfeda410004cfc620006b6314455418974000000000000000000000000013578fff40103457abffd9afffffc74420004bdc6100abedd90016989987641000"
+    ],
+    "analyse:Voilà le dernier tour pour Rose. Chaque virage compte maintenant.": [
+      611458,
+      29622,
+      131,
+      3935,
+      "1334458befffcbeffabcc7646fffccbbbdb500008ef93000007dea87668a9976520000000000000000000000000024697fff501156789dffb7afffffc75430004bff9210addffa20049a9a87631000"
+    ],
+    "direct:Et c’est Cyan qui remporte la course !": [
+      641080,
+      13897,
+      169,
+      1659,
+      "afc9ccaffcdecdc9fffd3005eb9ffe7007ff92000bfffb3000029c8000577520000"
+    ],
+    "direct:Et c’est Rose qui remporte la course !": [
+      654977,
+      13165,
+      169,
+      1549,
+      "afcacb8fffa58ffcb697000bb8eee700df61004fefd5000069810377641300"
+    ],
+    "direct:Course terminée. Victoire de Cyan !": [
+      668142,
+      16274,
+      169,
+      1993,
+      "2affff6aeeb400eff8ccfffedddda7300000000000003548c720002cffe69549a66789716a875300"
+    ],
+    "direct:Course terminée. Victoire de Rose !": [
+      684416,
+      17005,
+      169,
+      2087,
+      "05fff414bc6000fff999bba77788643000000000000002547ed6000009fff8865ffd44cdcb9854533000"
+    ],
+    "analyse:La course est bouclée. Bip, tu peux rendre le drapeau.": [
+      701421,
+      28708,
+      131,
+      3681,
+      "48beffe21052ffffa55652005ffb9afff84328dfb85000000000000000000000000035555557baa600000000000000000003891006effd7bfffedbdecdfe96bd79ffe310008886300000"
+    ],
+    "analyse:On ferme le classement. Range le micro avant le prochain départ, Bip.": [
+      730129,
+      32548,
+      131,
+      4364,
+      "7cc930117ffddab9bb5007fff8564079987520000000000000000000000002437effffec85569cbbbcba4114332affa406fffa7bfffff931118ff8685efeaaffb4201ffffc9740000000000000000003558886000000000"
+    ],
+    "analyse:Les deux voitures se tiennent. Une bonne sortie de virage peut faire la différence.": [
+      762677,
+      33097,
+      131,
+      4429,
+      "379acfffa976affecffff62154ae832662fe721668efea997531000000000000000000000005acdddcc98affffcc75765ff62000215545cd866adfa6bfffc551000008da4218ffb9dccfc655563110cfe99a97654100000000"
+    ],
+    "analyse:Elles sont encore au contact. C’est le moment de soigner la trajectoire.": [
+      795774,
+      30354,
+      131,
+      4038,
+      "7eeed656763fea56afff83163fffff959dc6029fb402ffe71000000000000000000000000000000000234547ffccefeccdffc9cddca86cd86847ffdcacccecfe61238ffb89d510000107acfdaca8520000"
+    ],
+    "direct:Oh, Cyan sort de la piste !": [
+      826128,
+      12434,
+      169,
+      1441,
+      "9fffffffd7303687499ab8588749ff9737cabb70000244204640005300"
+    ],
+    "direct:Oh, Rose sort de la piste !": [
+      838562,
+      13897,
+      169,
+      1651,
+      "bfffefffe740000000008a68db9678665efe8743cfcfe7000035431598300364000"
+    ],
+    "direct:Attention, la voiture Cyan est sortie !": [
+      852459,
+      17005,
+      169,
+      2091,
+      "effa02feda89a955ceffda6000000000028fff759ff90265bfe627aa84ddca9acb9ec400002334400000"
+    ],
+    "direct:Attention, la voiture Rose est sortie !": [
+      869464,
+      16091,
+      169,
+      1952,
+      "cfe701aca7889849bcc7300000000005bff74cfe50547aff7436fff87bfa8b8bea0000342440000"
+    ],
+    "direct:Ça se complique pour Cyan, hors de la piste !": [
+      885555,
+      18651,
+      169,
+      2323,
+      "297ffcc9ad606bc90019a400000ef601899947fefecb40000000000000000fff7967fffff9000387437ba3004a600"
+    ],
+    "direct:Ça se complique pour Rose, hors de la piste !": [
+      904206,
+      19748,
+      169,
+      2483,
+      "195ff88882269ed60059600000005ff6307fffeb867669720000000000000000000ffffbc58c9ffd0000365326b600186000"
+    ],
+    "direct:Cyan heurte le mur.": [
+      923954,
+      10788,
+      169,
+      1208,
+      "059bb68fffffd400fffc210000bdb9dc9aba9aa9987753000"
+    ],
+    "direct:Rose heurte le mur.": [
+      934742,
+      9508,
+      169,
+      1037,
+      "6b957fffe779ffe300005976a96888788876753000"
+    ],
+    "direct:Le mur coupe l’élan de Cyan.": [
+      944250,
+      12434,
+      169,
+      1429,
+      "6bcffecedeeffff80000008c9200069ffeceffc84bc577783057764100"
+    ],
+    "direct:Le mur coupe l’élan de Rose.": [
+      956684,
+      12800,
+      169,
+      1498,
+      "8cdfffeffbffff4000000eb40009cffcbeec869db725bdcc987655366410"
+    ],
+    "direct:Cyan traverse l’arc électrique !": [
+      969484,
+      13897,
+      169,
+      1646,
+      "49bdb6beff8227ff64cfc448646779abff831004ffa8b610000105641000003200"
+    ],
+    "direct:Rose traverse l’arc électrique !": [
+      983381,
+      15542,
+      169,
+      1880,
+      "9d8afffd9a9600035fff767ffedb506988500000039fffc43000ce9dc4000000276300000000"
+    ],
+    "direct:L’arc rattrape la voiture Cyan.": [
+      998923,
+      12982,
+      169,
+      1514,
+      "4affff93100009b54be900005ff6002affd45efc1014a8105567504664100"
+    ],
+    "direct:L’arc rattrape la voiture Rose.": [
+      1011905,
+      14262,
+      169,
+      1711,
+      "49efffe4210006846ef900025ffa0005dff44cfb2033578820203bdcb975223253100"
+    ],
+    "direct:La pierre touche Cyan !": [
+      1026167,
+      9325,
+      169,
+      1010,
+      "4dfff400038efff600001445468bba963cb974000"
+    ],
+    "direct:La pierre touche Rose !": [
+      1035492,
+      10605,
+      169,
+      1171,
+      "4cfff300107ffeeec610000477578614efffdc834354100"
+    ],
+    "direct:Touché ! Le tir atteint la voiture Cyan.": [
+      1046097,
+      17371,
+      169,
+      2144,
+      "6bffdceffefffc510000000000006bffc1046dedcca8cb50003ffddadfb56ffe3047dfe63a99a517975300"
+    ],
+    "direct:Touché ! Le tir atteint la voiture Rose.": [
+      1063468,
+      19382,
+      169,
+      2428,
+      "5aefddffeffffd84000000000000017cfe200076aedbb80000fffb0006fffbbfe846ffc1044dfa4045adedb99534363100"
+    ],
+    "analyse:Avec cet élan, le prochain freinage compte encore plus.": [
+      1082850,
+      24137,
+      131,
+      3160,
+      "9fffc6bff713655da3000dffabffeb730000000000000000000006bffa3122cfc676ffe731256ffccdeffff84420038ec74afea3248ffb30000039986200000"
+    ],
+    "analyse:Le turbo donne de l’élan. Reste à trouver la sortie du virage.": [
+      1106987,
+      28525,
+      131,
+      3771,
+      "04aff941486ffeeaaffffecffdfffe9feaffeacda96200000000000000000000000056779ffff7760000000effa302123ac97dfd8afd67867e9210023789788866ade979cdba98654320000"
+    ],
+    "direct:Le chrono s’arrête. Les deux équipes terminent à égalité !": [
+      1135512,
+      23771,
+      169,
+      3058,
+      "6adfd400225dffefeee978665efe74aca600000000000000000acfffb8648fdc999bd80007e8000000ffe88bffffddfd4affe64fff88a94000089874100"
+    ],
+    "direct:Et voilà, l’essai est terminé !": [
+      1159283,
+      14262,
+      169,
+      1705,
+      "8eefc65bfffaadfc84100000000000029bcfb7bb988fffa100cdc67abbbaa87864100"
+    ],
+    "direct:La course est terminée.": [
+      1173545,
+      9874,
+      169,
+      1087,
+      "5cfff800000dfc338a97cb405ffb8acdcbbbbca95000"
+    ],
+    "analyse:Même progression au classement final. Bip, partage le trophée.": [
+      1183419,
+      32000,
+      131,
+      4166,
+      "379aceffffeec420022bfffc877cffc676775fffb59eb4029fffb77507dfeb335359bbcb99654310000000000000000000000004555568ac940000000000005ff731000fffd767cd602221de621000897531000"
+    ],
+    "analyse:Fin de cet essai. Même le micro de Bip a tenu jusqu’au bout.": [
+      1215419,
+      30720,
+      131,
+      4088,
+      "000022fffffc9a9346fa2000bc557661ab97200000000000000000000000002799bcdfffffeefeffecdeffd820342ffb88dfc975ac9410206ff50027dccccfffee840023469b8450002afc86447886300000"
+    ],
+    "analyse:C’est la progression au moment où le chrono s’arrête qui fait la différence.": [
+      1246139,
+      32731,
+      131,
+      4374,
+      "002452ffecff4000018ffb8788eff85556649eefb6006fffddddfffddefffda8300000000000000003adbbded6114442dfedeffc66654dffc8efffb200000000000785100008fdbff8535872001cfc8a8885430000000000"
+    ],
+    "analyse:Cyan a bouclé ses tours. Bip, tu peux sortir le drapeau.": [
+      1278870,
+      30537,
+      131,
+      3942,
+      "002455768ffffc634dffe854afe5039ffb796ffb420030bccaa7400000000000000000000000001423556bbd8500000000000000015aa3108ffb7b8ff8410475dffeeffa8ca8fff400007a98620000"
+    ],
+    "analyse:Rose a bouclé ses tours. Bip, tu peux sortir le drapeau.": [
+      1309407,
+      28891,
+      131,
+      3703,
+      "03468ffffffff8657dfc6236ff8896bfc52001179a9762000000000000000000000002356566adfa700000000000000045c6211efa899ffd430265fffcff98ca8fff510005aa974100000"
+    ]
+  }
+}
