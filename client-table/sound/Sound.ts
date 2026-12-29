@@ -147,7 +147,8 @@ export class TableAudio {
       case 'arcBroken':this.sample('off',.25,x,.85);break;
       case 'boostGate':this.notes([290,435,650],x,.065,.055);break;
       case 'inkSplat':this.tone(260,.22,.09,x,0,90,'triangle');this.duck();break;
-      case 'boostHit':this.sample('boost',.35,x,1.15);break;
+      case 'boostHit':this.sample('boost',.52,x,1.2);break;
+      case 'driftBoost':this.sample('boost',.42,x,1.36);break;
       case 'repairBegin':this.notes([260,390],x,.045);break;
       case 'repairProgress':this.tone(450,.055,.035,x);break;
       case 'slingCancelled':case 'repairInterrupted':this.tone(240,.07,.04,x,0,180);break;

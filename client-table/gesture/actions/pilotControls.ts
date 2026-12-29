@@ -7,6 +7,7 @@ import type { Team } from '../../../server/types.js';
 import { worldToLocal, steerArea as steerAreaForState, type Role } from '../../../server/layout.js';
 import type { Contact } from '../gestureTypes.js';
 import type { GestureRecognizer } from '../GestureRecognizer.js';
+import { endDriftTouch } from './driftTouch.js';
 
 /** Convertit la position du doigt sur la bande du pilote en direction normalisée. */
 export function updateSteer(recognizer: GestureRecognizer, c: Contact): void {
@@ -114,6 +115,7 @@ export function releaseAll(recognizer: GestureRecognizer): void {
     recognizer.lastInput[team] = { throttle: 1e9, steer: 1e9 }; // force the neutral frame out
     sendCurrentInput(recognizer, team);
   }
+  for (const contact of recognizer.contacts.values()) if (contact.zone === 'drift') endDriftTouch(recognizer, contact);
   recognizer.contacts.clear();
   recognizer.view.debug.contacts = 0;
 }

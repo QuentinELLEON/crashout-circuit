@@ -14,6 +14,8 @@ Le QR **Spectateurs** est sur l’écran de préparation et ouvre `/watch?room=C
 
 Le flux réduit fournit la phase, le thème, la géométrie, les voitures et les objets visibles. Il omet les jetons, noms des joueurs, entrées, stocks, demandes de pose et réglages internes. Quand le spectateur est activé, les WebSockets de contrôle table et Oz exigent un accès hôte initialisé avec le lien privé affiché dans Terminal.
 
+Le banc d’essai `/commentateur` utilise le flux passif de Grand Prix, avec `view=grand-prix`. L’indice du prochain point de contrôle, calculé à partir des franchissements validés, accompagne chaque voiture dans `race`. Avec la géométrie, il permet de distinguer les branches d’un croisement et de confirmer un changement de tête. La page conserve les réglages de voix sur l’appareil. La démo fonctionne aussi avec le flux public fermé.
+
 ## Catalogue des événements
 
 Les messages WebSocket portent `type` et `t` en millisecondes. Les formes exactes sont dans [messages.ts](../server/protocol/messages.ts), [placementMessages.ts](../server/protocol/placementMessages.ts) et [hybridSlingshot.ts](../server/protocol/hybridSlingshot.ts). Les gardes sont dans [GameServer](../server/net/GameServer.ts), [tableCommands](../server/net/tableCommands.ts), [playerCommands](../server/net/playerCommands.ts) et [ozCommands](../server/net/ozCommands.ts).
@@ -27,6 +29,7 @@ Les messages WebSocket portent `type` et `t` en millisecondes. Les formes exacte
 | `SetSeatDevice`, `SetWiimote`, `ConfirmSetup` | `seat`, `device`, `team`, `number` | Poste et appareil valides. La préparation attend les postes requis. |
 | `MapDivider`, `StrokeDraw`, `GenerateTrack`, `BeginRace` | Ancres `a/b`, `creator`, points `pts` | Phase, géométrie, tracés des équipes et présentation du départ. |
 | `PilotInput`, `ToggleDriveMode`, `PadHold`, `Power` | `team`, `steer`, `throttle`, `role`, `on` | Poste local pour la direction, la réparation et POWER. POWER est une commande copilote. |
+| `PilotDrift` | `gesture`, `action` (`start`, `aim`, `end`), `at` pour la prise et le glissé | Réception table. Le serveur cible la voiture proche du point de départ. Le braquage de son poste téléphone charge le drift. |
 | `Slingshot`, `SlingshotFork`, `BoostGate`, `BorderPull` | Contacts, identifiant et version de fourche, traction, équipe | Bonus armé, contacts et geste valides selon l’action. |
 | `TangiblePrepare`, `TangiblePlacementCancel`, `TangibleRemoved`, `TangibleTouchPlaced` | `id`, `token`, `a`, `b` | En mode tactile, le dépôt annonce ou range l’objet. La table peut annuler sa propre attente et vérifier les deux contacts d’une pose annoncée. |
 | `StartTutorial`, `TutorialSkip`, `TutorialRace` | `mode`, `team` | Phase et étape du tutoriel. |

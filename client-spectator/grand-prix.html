@@ -6,12 +6,19 @@
     <meta name="theme-color" content="#050a14" />
     <title>Crashout Circuit - Grand Prix</title>
     <link rel="stylesheet" href="./spectator.css" />
+    <link rel="stylesheet" href="./booth/booth.css" />
   </head>
   <body data-spectator-view="grand-prix">
     <canvas hidden id="spectator-canvas" aria-label="Diffusion Grand Prix de Crashout Circuit"></canvas>
-    <div id="shot-fade" aria-hidden="true"></div>
+    <div id="shot-fade" aria-hidden="true"><span></span></div>
     <section id="race-screen" data-kind="wait" role="status" aria-atomic="true">
       <div class="race-screen-content"><h1>Connexion…</h1><p hidden></p></div>
+    </section>
+    <section id="booth-camera" class="booth-camera" aria-label="Caméra des commentateurs" hidden>
+      <header class="booth-label">Caméra cabine</header>
+      <canvas class="booth-canvas" aria-label="Bip et Clac dans la cabine" role="img"></canvas>
+      <div class="booth-result" role="status" hidden><h2></h2><p></p></div>
+      <p class="booth-caption" aria-live="polite"></p>
     </section>
     <div class="hud-overlay">
       <header id="top-bar" class="panel">
@@ -20,7 +27,8 @@
           <div class="team-card rose" id="team-b-card"><span class="team-tag">Rose</span><strong id="team-b-lap">Tour —</strong></div>
         </div>
       </header>
-      <div id="replay-indicator" hidden><span aria-hidden="true">&#9654;&#65038;</span> Replay</div>
+      <div id="replay-indicator" hidden></div>
+      <button type="button" class="booth-audio-shortcut panel" id="booth-audio" aria-pressed="false">Activer les voix radio</button>
     </div>
     <script type="module" src="./main.ts"></script>
   </body>

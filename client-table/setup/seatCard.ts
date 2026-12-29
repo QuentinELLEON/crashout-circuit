@@ -14,6 +14,7 @@ import { drawWiimote } from './wiimoteCard.js';
 import { CARD, SEAT_CARDS, devicesFor, tileRect } from './setupLayout.js';
 import { seatUrl, type SetupLinks } from './setupLinks.js';
 import { isCpuSeat } from '../../server/modes/cpu/cpuSeats.js';
+import { DRIFT_PILOT, driftScenario } from '../../server/protocol/pilotDrift.js';
 
 export type Look = ReturnType<typeof themeLook>;
 
@@ -43,7 +44,9 @@ export function drawSeatCard(ctx: Ctx, seat: SeatId, state: GameState, links: Se
   glow(ctx, 0, -CARD.h / 2, 170, color, .12, .4);
   drawHeader(ctx, seat, color, look);
   if (cpu) { drawCpuHint(ctx, state, color, look); ctx.restore(); return; }
-  for (const choice of devicesFor(seat)) drawTile(ctx, seat, choice, choice === device, color, look);
+  for (const choice of devicesFor(seat)) {
+    if (seat !== DRIFT_PILOT || !driftScenario(state) || choice === 'phone') drawTile(ctx, seat, choice, choice === device, color, look);
+  }
   if (device === 'table') drawTableHint(ctx, look);
   else if (device === 'wiimote') drawWiimote(ctx, wiimote, color, look, time);
   else drawRemote(ctx, seat, device, state, links, color, look, time);
@@ -136,7 +139,8 @@ function drawRemote(ctx: Ctx, seat: SeatId, device: SeatDevice, state: GameState
   drawStatus(ctx, seat, state, color, tx, y + 30, width, time);
   ctx.fillStyle = look.ink;
   ctx.font = '600 19px system-ui';
-  const lines = ['Scannez avec', 'le téléphone.'];
+  const lines = device === 'phone' && seat.endsWith('-pilot') && state.seats[seat]?.connected
+    ? ['Volant au téléphone.', 'Drift sur la table.'] : ['Scannez avec', 'le téléphone.'];
   lines.forEach((line, index) => ctx.fillText(line, tx, y + 76 + index * 26, width));
   if (links) {
     ctx.fillStyle = look.ink + 'aa';
@@ -149,7 +153,7 @@ function drawRemote(ctx: Ctx, seat: SeatId, device: SeatDevice, state: GameState
 function drawStatus(ctx: Ctx, seat: SeatId, state: GameState, color: string, x: number, y: number, width: number, time: number): void {
   const slot = state.seats[seat];
   const [symbol, text, tone] = slot.connected ? ['●', 'Connecté', NEON.mint] : slot.taken ? ['◐', 'Absent', NEON.gold] : ['○', 'En attente', NEON.gold];
-  const pulse = slot.connected ? 1 : .6 + .4 * Math.sin(time * 4);
+  const pulse = slot.connected ? 1 : .92 + .08 * Math.sin(time * 4);
   ctx.save();
   ctx.globalAlpha = pulse;
   ctx.fillStyle = tone;

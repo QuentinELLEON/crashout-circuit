@@ -11,6 +11,7 @@ import { generatePreset } from '../../track/MapGenerator.js';
 import { COUNTDOWN_MS, TEAMS } from './rulesBasics.js';
 import { makeCar } from './initialState.js';
 import type { GameRules } from '../GameRules.js';
+import { driftScenario } from '../../protocol/pilotDrift.js';
 
 /** Installe le circuit, les voitures et les objets de la nouvelle course. */
 export function startRace(rules: GameRules, track = generatePreset(), waitForPlayers = false, presentation: TrackPresentation | null = null): void {
@@ -39,7 +40,7 @@ export function startRace(rules: GameRules, track = generatePreset(), waitForPla
   }
   for (const pad of Object.values(s.repairPads)) { pad.held = false; pad.startedAt = 0; }
   s.walls = []; s.arcs = []; s.boostGates = []; s.stones = [];
-  s.pickups = s.soloTest ? [] : track.pickupPositions.map(/* Construit chaque ramassable avec une pose sûre et un type adapté au tutoriel ou à la course. */ (pos, i) => ({
+  s.pickups = s.soloTest || driftScenario(s) ? [] : track.pickupPositions.map(/* Construit chaque ramassable avec une pose sûre et un type adapté au tutoriel ou à la course. */ (pos, i) => ({
     id: i, pos: clampToTrackRibbon(pos, track, 25), kind: s.tutorial || s.scenario ? (i%2===0?'slingshot':'boost') : rules.randomItem(), respawnAt: 0,
   }));
   s.winner = null;

@@ -8,11 +8,12 @@ import { TEAMS } from '../rules/session/rulesBasics.js';
 import type { GameRules } from '../rules/GameRules.js';
 import { ScenarioActors } from './ScenarioActors.js';
 import { scenarioLogCsv, type ScenarioLogEntry, type ScenarioLogKind } from './scenarioLog.js';
-import { applySetup, keepViolated, leaveSetup, giveStock, startPresetRace } from './stepSetup.js';
+import { applySetup, keepViolated, leaveSetup, giveStock, restoreCar, startPresetRace } from './stepSetup.js';
 import type { Need, ScenarioDefinition, ScenarioEvent, ScenarioEventKind, ScenarioStep } from './scenarioTypes.js';
 import { CopilotGuide } from './copilot/CopilotGuide.js';
 import { readingMs, VALIDATED_HOLD_MS } from './scenarioPacing.js';
 import { presentingTrack } from '../track/trackPresentation.js';
+import { DRIFT_PILOT, driftPractice, driftScenario } from '../protocol/pilotDrift.js';
 
 /** Retours de jeu existants que le moteur reconnaît comme événements de scénario. */
 const FEEDBACK_EVENTS: ReadonlySet<string> = new Set(['pickup', 'itemArmed', 'stoneWarning', 'stoneImpact', 'boostGate', 'boostHit',
@@ -55,6 +56,7 @@ export class ScenarioEngine {
     const state: GameState = this.rules.state;
     state.scenario = { id: this.def.id, mode: this.mode, steps: this.def.steps.map(step => step.id), step: 0,
       teams: { A: fresh(this.def.steps[0].needs.length), B: fresh(this.def.steps[0].needs.length) }, finished: false, question: null, notice: {} };
+    if (driftScenario(state)) state.seatDevices[DRIFT_PILOT] = 'phone';
     this.record('start', '', `${this.def.title} · ${this.mode === 'demo' ? 'démonstration' : 'évaluation'}`);
     if (this.guide) this.guide.start();
     else if (this.def.start === 'setup') this.rules.enterSetup();
@@ -319,6 +321,7 @@ export class ScenarioEngine {
     }
     this.tryEnter();
     if (!this.entered || this.guide?.pausedAt !== undefined) return;
+    if (driftPractice(this.rules.state)) restoreCar(this.rules, 'A');
     this.runDue(now, false);
     this.keepRules();
     if (this.guide?.pausedAt !== undefined) return;
@@ -363,6 +366,7 @@ export class ScenarioEngine {
 
   /** « Passer › » : valide l'étape pour l'équipe et le journalise avec l'étape, l'équipe et l'heure ; sur une étape déjà validée, passe à la suivante sans rien consigner. */
   skip(team: Team): void {
+    if (driftScenario(this.rules.state)) return;
     const step = this.step, mine = this.sc.teams[team];
     if (!step || !this.entered || this.sc.finished || (this.guide && this.guide.team !== team)) return;
     if (this.sc.validated) return this.advance();

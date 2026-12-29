@@ -96,7 +96,14 @@ try {
   assert.ok(grandPrixHtml.includes('data-spectator-view="grand-prix"'));
   assert.doesNotMatch(grandPrixHtml, /id="(?:emote-dock|audience-vote|theme-select|camera-menu)"/);
   assert.equal((await fetch(new URL('/watch', host))).status, 200);
+  assert.match(await (await fetch(new URL('/watch', host))).text(), /id="booth-mode"/);
+  assert.doesNotMatch(grandPrixHtml, /id="booth-mode"/);
   assert.equal((await fetch(new URL('/grand-prix', host))).status, 200);
+  for (const base of [host, spectatorUrl]) {
+    const commentary = await fetch(new URL('/commentateur', base));
+    assert.equal(commentary.status, 200);
+    assert.match(await commentary.text(), /Commentaire de course/);
+  }
   assert.equal((await fetch(new URL('/watch/?room=' + room, host))).status, 200);
   assert.equal((await (await fetch(new URL('/api/session', host))).json()).playerUrl, '/play');
   assert.equal(new URL((await (await fetch(new URL('/api/session', spectatorUrl))).json()).playerUrl).port, host.port);
@@ -113,6 +120,7 @@ try {
   await once(table, 'open', { signal });
   const [interactiveFrame, grandPrixFrame] = await Promise.all([frame(a, 'LOBBY'), frame(b, 'LOBBY')]);
   assert.deepEqual([interactiveFrame.track, grandPrixFrame.track], [null, null]);
+  assert.equal(grandPrixFrame.cars.A.checkpointIndex, 1);
   assert.ok(!('audiencePoll' in grandPrixFrame));
   const extra = Array.from({ length: 9 }, () => watch(events, signal));
   try {

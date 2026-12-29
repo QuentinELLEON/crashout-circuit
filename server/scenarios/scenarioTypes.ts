@@ -16,7 +16,8 @@ export type ScenarioEventKind =
   | 'deviceChosen' | 'setupConfirmed' | 'seatRefused' | 'seatDisconnected' | 'seatResumed' | 'seatTakenOver'
   | 'anchorPlaced' | 'strokeAccepted' | 'trackGenerated' | 'raceStarted' | 'logDownloaded'
   | 'remotePlaced' | 'remoteMoved' | 'remoteRemoved' | 'remoteRefused' | 'answer' | 'spectatorJoined' | 'emote' | 'viewChanged'
-  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc' | 'wiimoteLinked' | 'raceFinished' | 'raceLaunched';
+  | 'phoneArmed' | 'boostCrossed' | 'hybridShot' | 'stoneImpact' | 'remoteArc' | 'wiimoteLinked' | 'raceFinished' | 'raceLaunched'
+  | 'driftAim' | 'driftBoost';
 
 /** Événement rejouable : un retour de jeu réel ou, à défaut, l'action d'un acteur simulé (champ `by`). */
 export interface ScenarioEvent {

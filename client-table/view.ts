@@ -48,6 +48,7 @@ export interface LocalStroke {
 export interface FloatingEmote { emote: EmoteId; target: EmoteTarget; start: number; dur: number; seed: number }
 
 export interface View {
+  driftStroke: Partial<Record<Team, { start: Vec2; end: Vec2 }>>;
   emotes: FloatingEmote[];
   state: GameState | null;
   reducedMotion: boolean;
@@ -135,6 +136,7 @@ export function createView(now: () => number): View {
     localPads: {},
     localPedals: { A: false, B: false },
     strokes: new Map(),
+    driftStroke: {},
     sling: null,
     tangibleTouch: null,
     sticks: { A: { x: 0, y: 0, active: false }, B: { x: 0, y: 0, active: false } },

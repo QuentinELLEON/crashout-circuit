@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#11181e" />
+    <title>Commentaire de course · Crashout Circuit</title>
+    <link rel="stylesheet" href="./commentary/commentary.css" />
+    <link rel="stylesheet" href="./booth/booth.css" />
+  </head>
+  <body>
+    <main>
+      <header class="masthead">
+        <div>
+          <p class="brand">Crashout Circuit</p>
+          <h1>Commentaire de course</h1>
+        </div>
+        <div class="sources" role="group" aria-label="Source de course">
+          <button type="button" id="comment-live" aria-pressed="true">Direct</button>
+          <button type="button" id="comment-demo" aria-pressed="false">Lancer la démo</button>
+        </div>
+      </header>
+
+      <div class="columns">
+        <section class="track-card" aria-label="Course suivie">
+          <header class="track-head">
+            <p id="comment-connection" role="status">Recherche du salon…</p>
+            <span id="comment-phase">En attente</span>
+          </header>
+          <section class="caption" aria-label="Sous-titre">
+            <header><strong id="comment-role">Commentaire</strong>
+              <button type="button" id="comment-audio" aria-pressed="false">Activer les voix radio</button>
+            </header>
+            <p id="comment-caption" aria-live="polite" aria-atomic="true">En attente du prochain fait de course.</p>
+          </section>
+          <figure class="booth-demo">
+            <figcaption>
+              <span>Bip &amp; Clac</span>
+              <select id="booth-preview-theme" aria-label="Tenue des commentateurs"></select>
+            </figcaption>
+            <canvas id="booth-preview" class="booth-canvas" aria-label="Bip et Clac dans leur cabine" role="img"></canvas>
+          </figure>
+          <div class="track-map">
+            <canvas id="comment-map" aria-label="Plan du circuit et position des voitures" role="img"></canvas>
+            <p id="comment-waiting">Le circuit s’affichera lorsqu’il sera prêt.</p>
+          </div>
+          <div class="scores" aria-label="État des voitures">
+            <div class="score cyan" id="comment-team-a"><strong>Cyan</strong><span>—</span></div>
+            <div class="score rose" id="comment-team-b"><strong>Rose</strong><span>—</span></div>
+          </div>
+        </section>
+
+        <aside>
+          <section class="voice-card" aria-labelledby="voice-heading">
+            <h2 id="voice-heading">Bip et Clac</h2>
+            <button type="button" id="comment-audition">Écouter le duo</button>
+            <p id="comment-voices-status" role="status"></p>
+          </section>
+          <section class="voice-card radio-samples" id="essai-radio" aria-labelledby="radio-heading">
+            <h2 id="radio-heading">Essai voix radio</h2>
+            <p>Mêmes répliques, avec ou sans le traitement robotique.</p>
+            <div class="radio-sample">
+              <h3 id="radio-treated">Cabine radio</h3>
+              <audio controls preload="none" aria-labelledby="radio-treated" src="./commentary/samples/duo-radio.mp3"></audio>
+            </div>
+            <div class="radio-sample">
+              <h3 id="radio-clean">Voix claires</h3>
+              <audio controls preload="none" aria-labelledby="radio-clean" src="./commentary/samples/duo-voix-claires.mp3"></audio>
+            </div>
+            <details>
+              <summary>Transcription et crédits</summary>
+              <ol>
+                <li><strong>Bip.</strong> Contact établi. Bip à l’antenne ! Et c’est parti !</li>
+                <li><strong>Clac.</strong> Cyan entre dans le premier virage. Rose reste dans ses roues.</li>
+                <li><strong>Bip.</strong> Oh, le turbo de Rose ! Elle passe à l’extérieur !</li>
+                <li><strong>Clac.</strong> Dépassement confirmé. Bip, éloigne ton antenne de mon micro.</li>
+                <li><strong>Bip.</strong> Dernière ligne droite… et victoire de Rose !</li>
+                <li><strong>Clac.</strong> Résultat validé. Tu peux cesser de clignoter, Bip.</li>
+              </ol>
+              <p>Synthèse Piper à partir des modèles
+                <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD">SIWIS</a>
+                et <a href="https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/upmc/medium/MODEL_CARD">UPMC Pierre</a>.
+              </p>
+            </details>
+          </section>
+          <section class="history-card" aria-labelledby="history-heading">
+            <h2 id="history-heading">Dernières interventions</h2>
+            <ol id="comment-history" class="history" aria-label="Historique du commentaire"></ol>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="./commentary/main.ts"></script>
+  </body>
+</html>

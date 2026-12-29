@@ -1,7 +1,7 @@
 /** Rend une seule scène WebGL à travers les différents cadrages de course. */
 import { AmbientLight, BoxGeometry, Color, DirectionalLight, Fog, Mesh, MeshBasicMaterial,
   Group, PerspectiveCamera, PlaneGeometry, Scene, Vector3, WebGLRenderer } from 'three';
-import type { Material, Texture } from 'three';
+import type { BufferGeometry, Material, Texture } from 'three';
 import type { RaceViewState } from '../../server/protocol/raceView.js';
 import { isThemeId, type ThemeId } from '../../server/protocol/theme.js';
 import type { Team, TrackGeometry, Vec2 } from '../../server/types.js';
@@ -91,8 +91,11 @@ export class RaceScene {
     this.camera.up.set(0, shot.top ? 0 : 1, shot.top ? -1 : 0);
     this.camera.lookAt(...shot.target);
     const near = shot.top ? 32 : cockpit ? 2 : 8;
-    if (this.camera.fov !== shot.fov || this.camera.far !== shot.far || this.camera.near !== near) {
-      this.camera.fov = shot.fov;
+    const stretch = !reduced && !this.slow && this.pixelRetro && state.phase === 'RACE' && !state.cars[team].disabled
+      ? Math.max(0, Math.min(1, (state.cars[team].boostUntil - now) / 460)) : 0;
+    const fov = shot.fov + stretch * 5;
+    if (this.camera.fov !== fov || this.camera.far !== shot.far || this.camera.near !== near) {
+      this.camera.fov = fov;
       this.camera.far = shot.far;
       this.camera.near = near;
       this.camera.updateProjectionMatrix();
@@ -168,19 +171,23 @@ export class RaceScene {
   dispose(): void {
     this.venue.dispose();
     this.stage.dispose();
+    this.objects.dispose();
     this.sky.dispose();
     const materials = new Set<Material>(Object.values(this.roadMaterials)), textures = new Set<Texture>();
+    const geometries = new Set<BufferGeometry>();
     this.scene.traverse(node => {
       if (!(node instanceof Mesh)) return;
-      node.geometry.dispose();
+      geometries.add(node.geometry);
       (Array.isArray(node.material) ? node.material : [node.material]).forEach(material => materials.add(material));
     });
+    for (const geometry of geometries) geometry.dispose();
     for (const material of materials) {
       if ('map' in material && material.map) textures.add(material.map as Texture);
       material.dispose();
     }
     for (const texture of textures) texture.dispose();
     this.renderer.dispose();
+    if (!this.renderer.getContext().isContextLost()) this.renderer.forceContextLoss();
   }
 
   private makeNose(): void {

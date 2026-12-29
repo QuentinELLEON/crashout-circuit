@@ -18,7 +18,6 @@ import type {
   PhaseChangeMsg,
   FeedbackMsg,
   PongMsg,
-  StateMsg,
 } from '../types.js';
 import { config } from '../config.js';
 import { GameRules, createInitialState } from '../rules/GameRules.js';
@@ -31,6 +30,8 @@ import { handlePlayerCommand, releasePlayerControls, seatTeam } from './playerCo
 import { handleTableSession, handleTableGameplay, releaseTableSteering } from './tableCommands.js';
 import { handleOzCommand } from './ozCommands.js';
 import { HybridSlingshot } from '../rules/gameplay/HybridSlingshot.js';
+import { MAX_SOCKET_BACKLOG, publishState } from './snapshots/StateSnapshots.js';
+import { TableDrift } from './drift/TableDrift.js';
 
 /** Distingue les droits des connexions de table et de console opérateur. */
 export type ClientRole = 'table' | 'oz' | 'player';
@@ -40,6 +41,7 @@ interface ConnectedClient {
   ws: WebSocket;
   role: ClientRole;
   id: symbol;
+  trackVersion: number;
 }
 
 /** Regroupe les options de démarrage qui autorisent ou masquent les outils de développement. */
@@ -57,7 +59,7 @@ export class GameServer {
   private readonly playerSeats: PlayerSeats;
   private readonly mobilePads = new Set<SeatId>();
   private readonly hybridSlingshot: HybridSlingshot;
-  private broadcastTrackVersion = -1;
+  private readonly tableDrift: TableDrift;
   readonly room = makeRoomCode();
   readonly rules: GameRules;
   readonly physics: PhysicsLoop;
@@ -83,9 +85,11 @@ export class GameServer {
     };
     this.rules = new GameRules(this.state, host);
     this.hybridSlingshot = new HybridSlingshot(this.rules);
+    this.tableDrift = new TableDrift(this.rules);
     this.rules.soloByDefault = this.state.soloTest;
     this.physics = new PhysicsLoop(this.state, this.rules, /* Diffuse le snapshot demandé par la boucle de physique. */ () => this.broadcastTick());
     this.wss.on('connection', this.onConnection.bind(this));
+    this.wss.once('close', () => this.physics.stop());
     this.physics.start();
   }
 
@@ -95,15 +99,11 @@ export class GameServer {
     const role = socketRole(url.pathname);
     if (!role) { ws.close(1008); return; }
 
-    const client: ConnectedClient = { ws, role, id: Symbol(role) };
+    const client: ConnectedClient = { ws, role, id: Symbol(role), trackVersion: -1 };
     this.clients.add(client);
 
     // Send current state immediately
-    this.sendTo(ws, {
-      type: 'State',
-      t: Date.now(),
-      state: this.state,
-    } satisfies StateMsg);
+    publishState([client], this.state, Date.now(), true);
 
     /** Décode la commande du client puis applique les restrictions de son rôle. */
     ws.on('message', (data) => {
@@ -127,6 +127,7 @@ export class GameServer {
   private onDisconnect(client: ConnectedClient): void {
     this.clients.delete(client);
     this.hybridSlingshot.disconnect(client.id);
+    this.tableDrift.clear(client.id);
     if (client.role === 'player') {
       const seat = this.state.soloTest
         ? this.playerSeats.release(client.id)
@@ -164,6 +165,7 @@ export class GameServer {
       return;
     }
     if (client.role === 'table') {
+      if (msg.type === 'PilotDrift') { this.tableDrift.handle(client.id, msg); return; }
       if (msg.type === 'SlingshotFork') {
         if (this.state.scenario?.guide?.pausedAt !== undefined) this.rules.scenario?.resumeForInput(msg);
         this.hybridSlingshot.offer(client.id, msg);
@@ -333,6 +335,7 @@ export class GameServer {
   /** Change la phase et avertit tous les clients de la transition. */
   transitionTo(phase: Phase, data?: unknown): void {
     this.state.phase = phase;
+    this.tableDrift.clear();
     this.hybridSlingshot.sync();
     console.log(`[GameServer] Phase → ${phase}`);
     this.broadcast({
@@ -346,23 +349,18 @@ export class GameServer {
   /** Diffuse l’état courant en joignant la piste seulement lorsque sa version change. */
   // Synchronisation : snapshots allégés par tick, géométrie complète lors d’un changement.
   private broadcastTick(): void {
-    this.playerSeats.expire(Date.now());
+    const now = Date.now();
+    this.playerSeats.expire(now);
     if (this.rules.soloByDefault && this.state.phase === 'LOBBY') this.state.soloTest = soloSeatsAvailable(this.state);
     this.hybridSlingshot.sync();
-    const changed = this.broadcastTrackVersion !== this.state.trackVersion;
-    this.broadcast({
-      type: 'State',
-      t: Date.now(),
-      state: { ...this.state, track: changed ? this.state.track : null },
-    } satisfies StateMsg);
-    this.broadcastTrackVersion = this.state.trackVersion;
+    this.tableDrift.expire(now);
+    publishState(this.clients, this.state, now);
   }
 
   /** Diffuse un état complet comprenant la géométrie du circuit. */
   broadcastFull(): void {
     this.hybridSlingshot.sync();
-    this.broadcast({ type: 'State', t: Date.now(), state: this.state } satisfies StateMsg);
-    this.broadcastTrackVersion = this.state.trackVersion;
+    publishState(this.clients, this.state, Date.now(), true);
   }
 
   /** Expose l’état serveur courant pour les outils internes et les tests. */
@@ -379,9 +377,7 @@ export class GameServer {
   broadcast(msg: ServerMessage): void {
     const payload = JSON.stringify(msg);
     for (const client of this.clients) {
-      if (client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
-      }
+      this.sendPacket(client.ws, payload);
     }
   }
 
@@ -393,7 +389,7 @@ export class GameServer {
     for (const client of this.clients) {
       if (client.role !== 'player' || client.ws.readyState !== WebSocket.OPEN) continue;
       const seat = this.playerSeats.seatOf(client.id);
-      if (seat && (msg.target === seat || msg.target === seat[0])) client.ws.send(payload);
+      if (seat && (msg.target === seat || msg.target === seat[0])) this.sendPacket(client.ws, payload);
     }
   }
 
@@ -401,17 +397,20 @@ export class GameServer {
   sendToRole(role: ClientRole, msg: ServerMessage): void {
     const payload = JSON.stringify(msg);
     for (const client of this.clients) {
-      if (client.role === role && client.ws.readyState === WebSocket.OPEN) {
-        client.ws.send(payload);
-      }
+      if (client.role === role) this.sendPacket(client.ws, payload);
     }
   }
 
   /** Transmet le message au client demandé si sa connexion est ouverte. */
   private sendTo(ws: WebSocket, msg: ServerMessage): void {
-    if (ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(msg));
-    }
+    this.sendPacket(ws, JSON.stringify(msg));
+  }
+
+  /** Libère une connexion dont la file ne peut plus livrer les commandes de jeu à temps. */
+  private sendPacket(ws: WebSocket, payload: string): void {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    if (ws.bufferedAmount > MAX_SOCKET_BACKLOG) ws.terminate();
+    else ws.send(payload);
   }
 }
 

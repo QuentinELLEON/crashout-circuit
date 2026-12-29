@@ -38,6 +38,7 @@ try {
   const spectatorUrl = spectatorUrls.find((url: string) => url.includes('localhost'));
   assert.equal(spectators, false);
   assert.equal((await fetch(spectatorUrl)).status, 404, 'fermé : pas de page spectateur');
+  assert.equal((await fetch(new URL('/commentateur', base))).status, 200, 'la démonstration reste accessible hors direct');
   assert.equal((await fetch(new URL('/api/spectator?room=' + room, spectatorUrl))).status, 404);
   assert.equal((await fetch(base)).status, 200, 'fermé : la table s’ouvre sans lien privé');
 

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { SCENARIOS, supportsScenarioMode } from '../../../server/scenarios/catalog/index.js';
 import { TUTORIAL_BUTTON_ENABLED } from '../../../server/scenarios/tutorialButton.js';
+import { DRIFT_CAR_STEP, DRIFT_PILOT, DRIFT_SCENARIO } from '../../../server/protocol/pilotDrift.js';
 import { section, test, rig } from '../harness.js';
 import { scenarioRig, stepId, playDemo, advanceUntil, replay, logKinds, eventsFor } from './scenarioRig.js';
 
@@ -29,7 +30,7 @@ test('scenario catalogue is declarative and every step is validated by a real ev
       assert.ok(!/magicien|\boz\b/i.test(JSON.stringify(step)), `${where} : le Magicien d'Oz est hors périmètre`);
     }
   }
-  assert.deepEqual(SCENARIOS.map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
+  assert.deepEqual(SCENARIOS.map(def => def.id), ['S1', 'S2', 'S3', 'S4', 'S5', 'D1', 'N1', 'E1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8', 'N9', 'N10', 'P0', 'T1', 'T2']);
 });
 
 test('the parcours P0 only reuses steps of the other scenarios', () => {
@@ -64,8 +65,8 @@ test('a scenario refuses an unknown id or mode, and excludes the tutorial once s
 
 section('Scénarios guidés : démonstrations');
 
-// Un circuit dessiné par les joueurs (`drawCircuit: 'always'`) ne se joue pas seul : voir scenarioProvisoires.ts.
-for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial && candidate.drawCircuit !== 'always')) {
+// La création du circuit et le drift D1 nécessitent les actions des joueurs. Le test réseau pilot-drift.ts rejoue la prise réelle.
+for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial && candidate.drawCircuit !== 'always' && candidate.id !== DRIFT_SCENARIO)) {
   test(`${def.id} plays to the end in demonstration with simulated actors and no skip`, () => {
     const r = scenarioRig(def.id, 'demo');
     const seen = playDemo(r);
@@ -78,6 +79,21 @@ for (const def of SCENARIOS.filter(candidate => !candidate.copilotTutorial && ca
     assert.deepEqual(stamps, [...stamps].sort((a, b) => a - b), 'journal chronologique');
   });
 }
+
+test('D1 waits for the pilot phone and never simulates or skips the drift', () => {
+  const r = scenarioRig(DRIFT_SCENARIO, 'demo');
+  r.rules.confirmSetup();
+  r.advance(15_000);
+  assert.equal(r.state.phase, 'SETUP');
+  assert.equal(r.state.seatDevices[DRIFT_PILOT], 'phone');
+  r.state.seats[DRIFT_PILOT] = { taken: true, connected: true };
+  r.rules.confirmSetup();
+  r.advance(18_000);
+  assert.equal(stepId(r), DRIFT_CAR_STEP);
+  r.rules.scenario?.skip('A');
+  assert.deepEqual(r.state.scenario?.teams.A.progress, [0, 0]);
+  assert.ok(!logKinds(r).includes('actor'));
+});
 
 section('Scénarios guidés : mode Évaluation');
 

@@ -1,4 +1,4 @@
-/** Ouvre le flux public de Pierre et envoie les réactions sur la même origine. */
+/** Ouvre le flux public de la course et envoie les réactions sur la même origine. */
 import { readSession } from '../client-shared/sessionInfo.js';
 import type { RaceIncident, RaceViewState } from '../server/protocol/raceView.js';
 import type { EmoteId, EmoteMsg } from '../server/protocol/emotes.js';
@@ -8,8 +8,8 @@ import type { AudienceBonus, AudiencePoll } from '../server/protocol/audience.js
 interface SpectatorEvents {
   frame(packet: { state: RaceViewState; t: number }): void;
   incident(msg: RaceIncident): void;
-  emote(msg: EmoteMsg): void;
-  join(href: string): void;
+  emote?(msg: EmoteMsg): void;
+  join?(href: string): void;
   status(connected: boolean, message: string): void;
 }
 
@@ -18,18 +18,23 @@ export class SpectatorConnection {
   private viewer = '';
   private roomQuery = '';
   private retry = 0;
+  private revision = 0;
+  private active = false;
   private readonly voter: string | null;
 
   constructor(private readonly events: SpectatorEvents, interactive = true) {
     this.voter = interactive ? ballotIdentity() : null;
-    window.addEventListener('pagehide', this.close);
+    window.addEventListener('pagehide', () => { this.revision++; this.close(); });
     window.addEventListener('pageshow', event => {
-      if (event.persisted && this.roomQuery) this.connect();
+      if (event.persisted && this.active) void this.open();
     });
   }
 
   async open(): Promise<void> {
+    this.active = true;
+    const revision = ++this.revision;
     const info = await readSession().catch(() => undefined);
+    if (revision !== this.revision) return;
     if (!info) {
       this.events.status(false, 'Serveur injoignable · Reconnexion…');
       this.retry = window.setTimeout(this.rediscover, 2000);
@@ -38,7 +43,7 @@ export class SpectatorConnection {
     if (info.playerUrl) {
       const join = new URL(info.playerUrl, location.href);
       join.searchParams.set('room', info.room);
-      this.events.join(join.href);
+      this.events.join?.(join.href);
     }
     const raw = new URLSearchParams(location.search).get('room');
     const room = info.localNetwork ? info.room : raw?.trim().toUpperCase() || info.room;
@@ -81,7 +86,7 @@ export class SpectatorConnection {
     });
     stream.addEventListener('race', event => this.events.frame(JSON.parse(event.data)));
     stream.addEventListener('incident', event => this.events.incident(JSON.parse(event.data)));
-    if (this.voter) stream.addEventListener('emote', event => this.events.emote(JSON.parse(event.data)));
+    if (this.voter) stream.addEventListener('emote', event => this.events.emote?.(JSON.parse(event.data)));
     stream.onerror = () => {
       if (this.stream !== stream) return;
       this.viewer = '';
@@ -93,6 +98,13 @@ export class SpectatorConnection {
   private rediscover = (): void => {
     void this.open();
   };
+
+  /** Quitte le direct et ignore une éventuelle recherche de séance encore en cours. */
+  disconnect(): void {
+    this.active = false;
+    this.revision++;
+    this.close();
+  }
 
   private close = (): void => {
     clearTimeout(this.retry);

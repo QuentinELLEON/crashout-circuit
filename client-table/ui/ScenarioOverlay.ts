@@ -13,6 +13,7 @@ import { TEAM_COLOR, TEAM_NAME } from '../view.js';
 import { drawGestureDemo } from '../../client-shared/ui/gestureDemos.js';
 import { TUTORIAL_END_BUTTON, cardAt, wrap } from './TutorialOverlay.js';
 import { drawSpotlight } from './scenarioSpotlight.js';
+import { driftScenario } from '../../server/protocol/pilotDrift.js';
 
 type Ctx = CanvasRenderingContext2D;
 type Rect = { x: number; y: number; w: number; h: number };
@@ -65,6 +66,7 @@ export function scenarioButtonAt(state: GameState, p: Vec2): ScenarioButton | nu
   const sc = state.scenario;
   if (!sc) return null;
   if (sc.finished) return hit(p, TUTORIAL_END_BUTTON) ? { kind: 'end' } : null;
+  if (driftScenario(state)) return null;
   for (const team of ['A', 'B'] as const) {
     const question = scenarioQuestion(state, team, 'table');
     if (!question) continue;
@@ -85,6 +87,7 @@ export function inScenarioCard(state: GameState, p: Vec2): boolean {
   const sc = state.scenario;
   if (!sc) return false;
   if (sc.finished) return true;
+  if (driftScenario(state)) return false;
   const inCard = (at: PanelLayout, w: number, h: number): boolean => { const l = worldToLocal(at, p.x, p.y); return Math.abs(l.x) <= w / 2 && Math.abs(l.y) <= h / 2; };
   if (tablePanels(state).some(panel => scenarioQuestion(state, panel.team, 'table') && panel.role === 'copilot' && inCard(cardAt(panel.team, 'copilot'), QUESTION.w, QUESTION.h))) return true;
   const focus = scenarioFocus(state);
@@ -177,6 +180,7 @@ export function drawScenario(ctx: Ctx, state: GameState, now: number): void {
   const sc = state.scenario;
   if (!sc || state.phase === 'PAUSED') return;
   if (sc.finished) { drawEnd(ctx, scenarioProgress(state)?.title ?? ''); return; }
+  if (driftScenario(state)) return;
   const focus = scenarioFocus(state);
   if (focus) { spotlightFocus(ctx, state, focus); drawFocusCard(ctx, state, focus, now); }
   for (const team of ['A', 'B'] as const) drawQuestion(ctx, state, team);

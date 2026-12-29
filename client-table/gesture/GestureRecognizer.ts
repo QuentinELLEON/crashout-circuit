@@ -37,6 +37,7 @@ export class GestureRecognizer {
   connectWiimote: (team: Team) => void = () => {};
 
   strokeSeq = 0;
+  driftSeq = 0;
 
   padTouches = new Map<string, Set<number>>();
 

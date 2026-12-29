@@ -7,7 +7,7 @@ import type { Team, Vec2 } from '../../server/types.js';
 import { type PanelLayout } from '../../server/layout.js';
 
 /** Décrit l’usage réservé à un contact afin de ne pas mélanger commandes et gestes libres. */
-type Zone = 'tangible' | 'simsling' | 'steer' | 'pedal' | 'item' | 'pad' | 'stroke' | 'target' | 'result' | 'wiimote' | 'wiimoteConnect' | 'pause' | 'mode' | 'free' | 'rejected';
+type Zone = 'tangible' | 'simsling' | 'steer' | 'pedal' | 'item' | 'pad' | 'stroke' | 'target' | 'result' | 'wiimote' | 'wiimoteConnect' | 'pause' | 'mode' | 'free' | 'rejected' | 'drift';
 
 /** Suit un doigt, sa zone et son déplacement depuis sa pose jusqu’à sa consommation. */
 export interface Contact {
@@ -22,6 +22,7 @@ export interface Contact {
   connectTeam?: Team;
   panel?: PanelLayout;
   steer?: number;
+  drift?: { id: number; team: Team; angle: number; aimed: boolean };
   strokeTeam?: Team;
   strokeKey?: number; // unique per drawn stroke (a mouse reuses the same pointerId)
   outward?: Vec2; // border candidate: unit vector away from the centerline
